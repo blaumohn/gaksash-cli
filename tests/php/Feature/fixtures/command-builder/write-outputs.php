@@ -9,7 +9,12 @@
 declare(strict_types=1);
 
 $mode = $argv[1] ?? 'ok';
-$names = ['BUILD_CONTENT_PATH', 'BUILD_LANGS', 'BUILD_BASE_PATH', 'BUILD_OUT_DIR'];
+$names = [
+    'BUILD_CONTENT_PATH',
+    'BUILD_LANGS',
+    'BUILD_BASE_PATH',
+    'BUILD_OUT_DIR',
+];
 $values = [];
 foreach ($names as $name) {
     $values[$name] = (string) getenv($name);
@@ -30,7 +35,8 @@ foreach ($values as $name => $value) {
     $body .= $name . '=' . $value . "\n";
 }
 
-$langs = array_values(array_filter(array_map('trim', explode(',', $values['BUILD_LANGS']))));
+$parts = explode(',', $values['BUILD_LANGS']);
+$langs = array_values(array_filter(array_map('trim', $parts)));
 if ($mode === 'skip-last') {
     array_pop($langs);
 }

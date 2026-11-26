@@ -7,13 +7,14 @@ use App\Cli\Command\BuildCommand;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
- * Vertrag V2 Build → Runtime: Der Build der Demo-Inhalte erzeugt genau die
- * Dateien aus expected/build-artifacts.txt unter var/cache/html und
- * var/cache/templates.
+ * Vertrag V2 Build → Runtime: Der Build der Demo-Inhalte erzeugt genau
+ * die Dateien aus expected/build-artifacts.txt unter var/cache/html
+ * und var/cache/templates.
  */
 final class BuildArtifactContractFeatureTest extends FeatureTestCase
 {
-    private const EXPECTED_LIST = __DIR__ . '/expected/build-artifacts.txt';
+    private const EXPECTED_LIST =
+        __DIR__ . '/expected/build-artifacts.txt';
     private const ARTIFACT_DIRS = ['html', 'templates'];
     private const CONTENT_DIRS = ['blog', 'home', 'lebenslauf'];
 
@@ -22,7 +23,9 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
         $this->prepareDemoContent();
         $this->clearArtifactDirs();
 
-        $tester = new CommandTester(new BuildCommand(new CliContext($this->root)));
+        $tester = new CommandTester(
+            new BuildCommand(new CliContext($this->root))
+        );
         $exitCode = $tester->execute([
             'pipeline' => 'dev',
             'task'     => 'site',
@@ -45,7 +48,10 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
     {
         $fixtures = $this->projectRoot() . '/src/resources/fixtures';
         foreach (self::CONTENT_DIRS as $dir) {
-            $this->copyTree($fixtures . '/' . $dir, $this->root . '/src/resources/fixtures/' . $dir);
+            $this->copyTree(
+                $fixtures . '/' . $dir,
+                $this->root . '/src/resources/fixtures/' . $dir
+            );
         }
         $this->copyTree(
             $this->projectRoot() . '/src/resources/contact',
@@ -69,7 +75,9 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
     {
         $lines = file(self::EXPECTED_LIST, FILE_IGNORE_NEW_LINES);
         if ($lines === false) {
-            throw new RuntimeException('Erwartete Liste nicht lesbar: ' . self::EXPECTED_LIST);
+            throw new RuntimeException(
+                'Erwartete Liste nicht lesbar: ' . self::EXPECTED_LIST
+            );
         }
         $paths = array_values(array_filter(
             array_map('trim', $lines),
@@ -85,22 +93,37 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
     private function listBuiltArtifacts(): array
     {
         $cacheDir = $this->root . '/var/cache';
+        $offset = strlen($cacheDir) + 1;
         $paths = [];
         foreach (self::ARTIFACT_DIRS as $dir) {
             $base = $cacheDir . '/' . $dir;
             if (!is_dir($base)) {
                 continue;
             }
-            $iterator = new RecursiveIteratorIterator(
-                new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS)
+            $paths = array_merge(
+                $paths,
+                $this->artifactPaths($base, $offset)
             );
-            foreach ($iterator as $file) {
-                if ($file->isFile()) {
-                    $paths[] = substr($file->getPathname(), strlen($cacheDir) + 1);
-                }
-            }
         }
         sort($paths, SORT_STRING);
+        return $paths;
+    }
+
+    /** @return list<string> */
+    private function artifactPaths(string $base, int $offset): array
+    {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator(
+                $base,
+                FilesystemIterator::SKIP_DOTS
+            )
+        );
+        $paths = [];
+        foreach ($iterator as $file) {
+            if ($file->isFile()) {
+                $paths[] = substr($file->getPathname(), $offset);
+            }
+        }
         return $paths;
     }
 
@@ -108,14 +131,20 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
      * @param list<string> $missing
      * @param list<string> $unlisted
      */
-    private function describeMismatch(array $missing, array $unlisted): string
-    {
-        $lines = ['Build-Artefakte weichen von tests/php/Feature/expected/build-artifacts.txt ab.'];
+    private function describeMismatch(
+        array $missing,
+        array $unlisted
+    ): string {
+        $lines = [
+            'Build-Artefakte weichen von '
+                . 'tests/php/Feature/expected/build-artifacts.txt ab.',
+        ];
         $lines[] = 'Fehlt im Build:' . ($missing === [] ? ' -' : '');
         foreach ($missing as $path) {
             $lines[] = '  ' . $path;
         }
-        $lines[] = 'Nicht in der Liste:' . ($unlisted === [] ? ' -' : '');
+        $lines[] = 'Nicht in der Liste:'
+            . ($unlisted === [] ? ' -' : '');
         foreach ($unlisted as $path) {
             $lines[] = '  ' . $path;
         }
@@ -128,17 +157,22 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
             mkdir($dest, 0775, true);
         }
         $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS),
+            new RecursiveDirectoryIterator(
+                $source,
+                FilesystemIterator::SKIP_DOTS
+            ),
             RecursiveIteratorIterator::SELF_FIRST
         );
+        $offset = strlen($source) + 1;
         foreach ($iterator as $item) {
-            $target = $dest . '/' . substr($item->getPathname(), strlen($source) + 1);
-            if ($item->isDir()) {
-                if (!is_dir($target)) {
-                    mkdir($target, 0775, true);
-                }
-            } else {
+            $relative = substr($item->getPathname(), $offset);
+            $target = $dest . '/' . $relative;
+            if (!$item->isDir()) {
                 copy($item->getPathname(), $target);
+                continue;
+            }
+            if (!is_dir($target)) {
+                mkdir($target, 0775, true);
             }
         }
     }
@@ -149,11 +183,15 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
             return;
         }
         $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+            new RecursiveDirectoryIterator(
+                $path,
+                FilesystemIterator::SKIP_DOTS
+            ),
             RecursiveIteratorIterator::CHILD_FIRST
         );
         foreach ($iterator as $item) {
-            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+            $itemPath = $item->getPathname();
+            $item->isDir() ? rmdir($itemPath) : unlink($itemPath);
         }
         rmdir($path);
     }

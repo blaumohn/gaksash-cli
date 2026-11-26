@@ -17,32 +17,59 @@ final class BuildPlan
     /**
      * Einträge in Dateireihenfolge: Renderer-Klasse oder Befehl.
      *
-     * @param list<array{renderer: class-string<ContentRendererInterface>}
-     *     |array{number: int, argv: list<string>, outputs: list<string>}> $entries
+     * @param list<
+     *     array{renderer: class-string<ContentRendererInterface>}
+     *     |array{
+     *         number: int, argv: list<string>, outputs: list<string>
+     *     }
+     * > $entries
      */
     private function __construct(
         private readonly array $entries,
         private readonly string $rootPath
-    ) {}
+    ) {
+    }
 
     public static function load(string $rootPath): self
     {
-        $planPath = Path::join($rootPath, 'src', 'resources', 'build', 'build-plan.yaml');
-        $schemaPath = Path::join($rootPath, 'src', 'resources', 'schemas', 'build-plan.schema.json');
+        $planPath = Path::join(
+            $rootPath,
+            'src',
+            'resources',
+            'build',
+            'build-plan.yaml'
+        );
+        $schemaPath = Path::join(
+            $rootPath,
+            'src',
+            'resources',
+            'schemas',
+            'build-plan.schema.json'
+        );
 
         if (!is_file($planPath)) {
-            throw new \RuntimeException("Build-Plan fehlt: {$planPath}");
+            throw new \RuntimeException(
+                "Build-Plan fehlt: {$planPath}"
+            );
         }
 
         try {
             $data = Yaml::parseFile($planPath);
         } catch (ParseException $e) {
-            throw new \RuntimeException("Build-Plan: YAML-Fehler ({$planPath}): " . $e->getMessage(), 0, $e);
+            throw new \RuntimeException(
+                "Build-Plan: YAML-Fehler ({$planPath}): "
+                    . $e->getMessage(),
+                0,
+                $e
+            );
         }
 
         $errors = (new SchemaValidator($schemaPath))->validate($data);
         if ($errors !== []) {
-            throw new \RuntimeException("Build-Plan ungültig ({$planPath}): " . implode('; ', $errors));
+            throw new \RuntimeException(
+                "Build-Plan ungültig ({$planPath}): "
+                    . implode('; ', $errors)
+            );
         }
 
         $entries = [];
@@ -77,12 +104,22 @@ final class BuildPlan
     /**
      * @param array<string, mixed> $entry
      * @return array{renderer: class-string<ContentRendererInterface>}
-     *     |array{number: int, argv: list<string>, outputs: list<string>}
+     *     |array{
+     *         number: int, argv: list<string>, outputs: list<string>
+     *     }
      */
-    private static function entry(array $entry, int $number, string $planPath): array
-    {
+    private static function entry(
+        array $entry,
+        int $number,
+        string $planPath
+    ): array {
         if (isset($entry['renderer'])) {
-            return ['renderer' => self::rendererClass($entry['renderer'], $number, $planPath)];
+            $class = self::rendererClass(
+                $entry['renderer'],
+                $number,
+                $planPath
+            );
+            return ['renderer' => $class];
         }
         $outputs = array_values($entry['command']['outputs']);
         foreach ($outputs as $output) {
@@ -95,27 +132,39 @@ final class BuildPlan
         ];
     }
 
-    private static function checkOutput(string $output, int $number, string $planPath): void
-    {
+    private static function checkOutput(
+        string $output,
+        int $number,
+        string $planPath
+    ): void {
         $segments = preg_split('#[/\\\\]#', $output) ?: [];
-        if (Path::isAbsolute($output) || in_array('..', $segments, true)) {
+        if (
+            Path::isAbsolute($output)
+            || in_array('..', $segments, true)
+        ) {
             throw new \RuntimeException(
-                "Build-Plan, Eintrag {$number}: Ausgabe ungültig (absolut oder mit ..): {$output} ({$planPath})"
+                "Build-Plan, Eintrag {$number}: Ausgabe ungültig "
+                    . "(absolut oder mit ..): {$output} ({$planPath})"
             );
         }
     }
 
     /** @return class-string<ContentRendererInterface> */
-    private static function rendererClass(string $class, int $number, string $planPath): string
-    {
+    private static function rendererClass(
+        string $class,
+        int $number,
+        string $planPath
+    ): string {
         if (!class_exists($class)) {
             throw new \RuntimeException(
-                "Build-Plan, Eintrag {$number}: Renderer-Klasse unbekannt: {$class} ({$planPath})"
+                "Build-Plan, Eintrag {$number}: Renderer-Klasse "
+                    . "unbekannt: {$class} ({$planPath})"
             );
         }
         if (!is_subclass_of($class, ContentRendererInterface::class)) {
             throw new \RuntimeException(
-                "Build-Plan, Eintrag {$number}: {$class} implementiert ContentRendererInterface nicht ({$planPath})"
+                "Build-Plan, Eintrag {$number}: {$class} implementiert "
+                    . "ContentRendererInterface nicht ({$planPath})"
             );
         }
         return $class;

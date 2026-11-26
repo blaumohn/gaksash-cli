@@ -38,47 +38,77 @@ final class BuildPlanFeatureTest extends FeatureTestCase
 
     public function testRealPlanFileListsRenderersInBuildOrder(): void
     {
-        $renderers = BuildPlan::load($this->projectRoot())->renderers($this->config());
+        $plan = BuildPlan::load($this->projectRoot());
+        $renderers = $plan->renderers($this->config());
 
-        self::assertSame(self::EXPECTED_RENDERERS, array_map(static fn(object $r): string => $r::class, $renderers));
+        self::assertSame(
+            self::EXPECTED_RENDERERS,
+            array_map(
+                static fn (object $r): string => $r::class,
+                $renderers
+            )
+        );
     }
 
     public function testContentSectionsStayUnchanged(): void
     {
-        $service = SiteBuildService::create($this->config(), $this->root);
+        $service = SiteBuildService::create(
+            $this->config(),
+            $this->root
+        );
 
-        self::assertSame(['lebenslauf', 'blog', 'home', 'contact'], $service->contentSections());
+        self::assertSame(
+            ['lebenslauf', 'blog', 'home', 'contact'],
+            $service->contentSections()
+        );
     }
 
     public function testBuildSiteFailsForUnknownRendererClass(): void
     {
-        $this->writePlan($this->planWithEntry(3, 'App\\Cli\\Site\\GibtEsNichtRenderer'));
+        $class = 'App\\Cli\\Site\\GibtEsNichtRenderer';
+        $this->writePlan($this->planWithEntry(3, $class));
 
         [$exitCode, $display] = $this->runBuildSite();
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
         self::assertStringContainsString('Eintrag 3', $display);
-        self::assertStringContainsString('Renderer-Klasse unbekannt', $display);
-        self::assertStringContainsString('App\\Cli\\Site\\GibtEsNichtRenderer', $display);
+        self::assertStringContainsString(
+            'Renderer-Klasse unbekannt',
+            $display
+        );
+        self::assertStringContainsString(
+            'App\\Cli\\Site\\GibtEsNichtRenderer',
+            $display
+        );
         $this->assertNoStackTrace($display);
     }
 
-    public function testBuildSiteFailsForClassWithoutRendererInterface(): void
+    public function testRejectsClassWithoutRendererInterface(): void
     {
-        $this->writePlan($this->planWithEntry(1, LabelsValidator::class));
+        $plan = $this->planWithEntry(1, LabelsValidator::class);
+        $this->writePlan($plan);
 
         [$exitCode, $display] = $this->runBuildSite();
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
         self::assertStringContainsString('Eintrag 1', $display);
-        self::assertStringContainsString(LabelsValidator::class, $display);
-        self::assertStringContainsString('ContentRendererInterface', $display);
+        self::assertStringContainsString(
+            LabelsValidator::class,
+            $display
+        );
+        self::assertStringContainsString(
+            'ContentRendererInterface',
+            $display
+        );
         $this->assertNoStackTrace($display);
     }
 
     public function testBuildSiteFailsForUnknownEntryKey(): void
     {
-        $this->writePlan("builders:\n  - renderer: " . SiteHeaderRenderer::class . "\n    extra: x\n");
+        $this->writePlan(
+            "builders:\n  - renderer: " . SiteHeaderRenderer::class
+                . "\n    extra: x\n"
+        );
 
         [$exitCode, $display] = $this->runBuildSite();
 
@@ -103,7 +133,10 @@ final class BuildPlanFeatureTest extends FeatureTestCase
         [$exitCode, $display] = $this->runBuildSite();
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
-        self::assertStringContainsString('Build-Plan fehlt: ' . $this->planPath(), $this->flatten($display));
+        self::assertStringContainsString(
+            'Build-Plan fehlt: ' . $this->planPath(),
+            $this->flatten($display)
+        );
         $this->assertNoStackTrace($display);
     }
 
@@ -111,10 +144,16 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     {
         unlink($this->planPath());
 
-        [$exitCode, $display] = $this->runCommand(new TemplateCommand(new CliContext($this->root)), 'validate');
+        [$exitCode, $display] = $this->runCommand(
+            new TemplateCommand(new CliContext($this->root)),
+            'validate'
+        );
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
-        self::assertStringContainsString('Build-Plan fehlt: ' . $this->planPath(), $this->flatten($display));
+        self::assertStringContainsString(
+            'Build-Plan fehlt: ' . $this->planPath(),
+            $this->flatten($display)
+        );
         $this->assertNoStackTrace($display);
     }
 
@@ -122,7 +161,10 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     {
         $this->writePlan("other: []\n");
 
-        [$exitCode, $display] = $this->runCommand(new TemplateCommand(new CliContext($this->root)), 'validate');
+        [$exitCode, $display] = $this->runCommand(
+            new TemplateCommand(new CliContext($this->root)),
+            'validate'
+        );
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
         $this->assertSchemaError($display);
@@ -132,10 +174,16 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     {
         unlink($this->planPath());
 
-        [$exitCode, $display] = $this->runCommand(new PublishCommand(new CliContext($this->root)), null);
+        [$exitCode, $display] = $this->runCommand(
+            new PublishCommand(new CliContext($this->root)),
+            null
+        );
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
-        self::assertStringContainsString('Build-Plan fehlt: ' . $this->planPath(), $this->flatten($display));
+        self::assertStringContainsString(
+            'Build-Plan fehlt: ' . $this->planPath(),
+            $this->flatten($display)
+        );
         $this->assertNoStackTrace($display);
     }
 
@@ -143,7 +191,10 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     {
         $this->writePlan("other: []\n");
 
-        [$exitCode, $display] = $this->runCommand(new PublishCommand(new CliContext($this->root)), null);
+        [$exitCode, $display] = $this->runCommand(
+            new PublishCommand(new CliContext($this->root)),
+            null
+        );
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
         $this->assertSchemaError($display);
@@ -172,14 +223,21 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     {
         $classes = self::EXPECTED_RENDERERS;
         $classes[$number - 1] = $class;
-        $lines = array_map(static fn(string $c): string => '  - renderer: ' . $c, $classes);
+        $lines = array_map(
+            static fn (string $class): string =>
+                '  - renderer: ' . $class,
+            $classes
+        );
         return "builders:\n" . implode("\n", $lines) . "\n";
     }
 
     /** @return array{int, string} */
     private function runBuildSite(): array
     {
-        return $this->runCommand(new BuildCommand(new CliContext($this->root)), 'site');
+        return $this->runCommand(
+            new BuildCommand(new CliContext($this->root)),
+            'site'
+        );
     }
 
     /** @return array{int, string} */
@@ -197,8 +255,14 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     private function assertSchemaError(string $display): void
     {
         $flat = $this->flatten($display);
-        self::assertStringContainsString('Build-Plan ungültig (' . $this->planPath() . '):', $flat);
-        self::assertMatchesRegularExpression('/Build-Plan ungültig \([^)]+\): \S/', $flat);
+        self::assertStringContainsString(
+            'Build-Plan ungültig (' . $this->planPath() . '):',
+            $flat
+        );
+        self::assertMatchesRegularExpression(
+            '/Build-Plan ungültig \([^)]+\): \S/',
+            $flat
+        );
         $this->assertNoStackTrace($display);
     }
 
@@ -206,7 +270,10 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     {
         self::assertStringNotContainsString('#0 ', $display);
         self::assertStringNotContainsString('Stack trace', $display);
-        self::assertStringNotContainsString('RuntimeException', $display);
+        self::assertStringNotContainsString(
+            'RuntimeException',
+            $display
+        );
     }
 
     private function flatten(string $display): string

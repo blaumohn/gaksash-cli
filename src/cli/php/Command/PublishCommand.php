@@ -39,7 +39,10 @@ final class PublishCommand extends BasePipelineCommand
     private function runBuild(\App\Cli\ConfigValues $config, OutputInterface $output): bool
     {
         try {
-            $service = SiteBuildService::create($config, $this->appRoot());
+            $service = SiteBuildService::create(
+                $config,
+                $this->appRoot()
+            );
             $service->build($output);
         } catch (\RuntimeException $e) {
             $output->writeln('<error>' . $e->getMessage() . '</error>');

@@ -9,11 +9,12 @@ use Symfony\Component\Process\Exception\ExceptionInterface;
 use Symfony\Component\Process\Process;
 
 /**
- * Builder-Art „Befehl“: startet ein externes Programm ohne Shell und prüft
- * danach die im Build-Plan erklärten Ausgaben.
+ * Builder-Art „Befehl“: startet ein externes Programm ohne Shell
+ * und prüft danach die im Build-Plan erklärten Ausgaben.
  *
- * Vertrag zum Programm: Arbeitsordner ist der App-Root; Eingaben sind nur
- * BUILD_CONTENT_PATH, BUILD_LANGS, BUILD_BASE_PATH und BUILD_OUT_DIR.
+ * Vertrag zum Programm: Arbeitsordner ist der App-Root. Eingaben
+ * sind nur BUILD_CONTENT_PATH, BUILD_LANGS, BUILD_BASE_PATH und
+ * BUILD_OUT_DIR.
  */
 final class CommandBuilder implements ContentRendererInterface
 {
@@ -23,7 +24,8 @@ final class CommandBuilder implements ContentRendererInterface
 
     /**
      * @param list<string> $argv
-     * @param list<string> $outputs Pfade relativ zu BUILD_OUT_DIR, Platzhalter {lang}
+     * @param list<string> $outputs Pfade relativ zu BUILD_OUT_DIR
+     *     mit Platzhalter {lang}
      */
     public function __construct(
         private readonly int $number,
@@ -31,15 +33,23 @@ final class CommandBuilder implements ContentRendererInterface
         private readonly array $outputs,
         private readonly ConfigValues $config,
         private readonly string $rootPath
-    ) {}
+    ) {
+    }
 
     public function render(OutputInterface $output): void
     {
         $outDir = Path::join($this->rootPath, 'var', 'cache', 'html');
-        $expected = $this->expectedFiles($outDir, $this->resolveLangs());
+        $langs = $this->resolveLangs();
+        $expected = $this->expectedFiles($outDir, $langs);
         $this->removeFiles($expected);
 
-        $process = new Process($this->argv, $this->rootPath, $this->environment($outDir), null, self::TIMEOUT_SECONDS);
+        $process = new Process(
+            $this->argv,
+            $this->rootPath,
+            $this->environment($outDir),
+            null,
+            self::TIMEOUT_SECONDS
+        );
         try {
             $process->run();
         } catch (ExceptionInterface $e) {
@@ -53,18 +63,26 @@ final class CommandBuilder implements ContentRendererInterface
         $exitCode = $process->getExitCode();
         if ($exitCode !== 0) {
             throw new \RuntimeException(
-                "{$this->label()} endete mit Exit-Code {$exitCode}: " . $this->stderrTail($process->getErrorOutput())
+                "{$this->label()} endete mit Exit-Code {$exitCode}: "
+                    . $this->stderrTail($process->getErrorOutput())
             );
         }
 
-        $missing = array_values(array_filter($expected, static fn(string $path): bool => !is_file($path)));
+        $missing = array_values(array_filter(
+            $expected,
+            static fn (string $path): bool => !is_file($path)
+        ));
         if ($missing !== []) {
             throw new \RuntimeException(
-                "{$this->label()} hat erklärte Ausgaben nicht erzeugt: " . implode(', ', $missing)
+                "{$this->label()} hat erklärte Ausgaben nicht erzeugt: "
+                    . implode(', ', $missing)
             );
         }
 
-        $output->writeln("Befehl {$this->argv[0]}: " . count($expected) . ' Ausgaben erzeugt');
+        $output->writeln(
+            "Befehl {$this->argv[0]}: " . count($expected)
+                . ' Ausgaben erzeugt'
+        );
     }
 
     public function sectionKey(): ?string
@@ -85,7 +103,8 @@ final class CommandBuilder implements ContentRendererInterface
 
     private function label(): string
     {
-        return "Build-Plan, Eintrag {$this->number}: Befehl {$this->argv[0]}";
+        return "Build-Plan, Eintrag {$this->number}: "
+            . "Befehl {$this->argv[0]}";
     }
 
     /** @return array<string, string> */
@@ -111,7 +130,11 @@ final class CommandBuilder implements ContentRendererInterface
         $files = [];
         foreach ($this->outputs as $relative) {
             $variants = str_contains($relative, '{lang}')
-                ? array_map(static fn(string $lang): string => str_replace('{lang}', $lang, $relative), $langs)
+                ? array_map(
+                    static fn (string $lang): string =>
+                        str_replace('{lang}', $lang, $relative),
+                    $langs
+                )
                 : [$relative];
             foreach ($variants as $variant) {
                 $files[] = Path::join($outDir, $variant);
@@ -125,7 +148,10 @@ final class CommandBuilder implements ContentRendererInterface
     {
         foreach ($files as $file) {
             if (is_file($file) && !unlink($file)) {
-                throw new \RuntimeException("{$this->label()}: Ausgabe nicht entfernbar: {$file}");
+                throw new \RuntimeException(
+                    "{$this->label()}: Ausgabe nicht entfernbar: "
+                        . $file
+                );
             }
         }
     }
@@ -134,7 +160,8 @@ final class CommandBuilder implements ContentRendererInterface
     private function resolveLangs(): array
     {
         $langs = [];
-        foreach (explode(',', $this->config->get('CONTENT_LANGS')) as $part) {
+        $parts = explode(',', $this->config->get('CONTENT_LANGS'));
+        foreach ($parts as $part) {
             $value = strtolower(trim($part));
             if ($value !== '') {
                 $langs[] = $value;
@@ -142,7 +169,9 @@ final class CommandBuilder implements ContentRendererInterface
         }
         $langs = array_values(array_unique($langs));
         if ($langs === []) {
-            throw new \RuntimeException('Konfiguration ungültig: CONTENT_LANGS');
+            throw new \RuntimeException(
+                'Konfiguration ungültig: CONTENT_LANGS'
+            );
         }
         return $langs;
     }
@@ -153,6 +182,7 @@ final class CommandBuilder implements ContentRendererInterface
             array_map('trim', preg_split('/\R/', $stderr) ?: []),
             static fn(string $line): bool => $line !== ''
         ));
-        return implode("\n", array_slice($lines, -self::STDERR_TAIL_LINES));
+        $tail = array_slice($lines, -self::STDERR_TAIL_LINES);
+        return implode("\n", $tail);
     }
 }

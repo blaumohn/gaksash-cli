@@ -23,13 +23,17 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * Builder-Art „Befehl“ im Build-Plan: CommandBuilder startet ein externes
- * Programm und prüft die erklärten Ausgaben.
+ * Builder-Art „Befehl“ im Build-Plan: CommandBuilder startet ein
+ * externes Programm und prüft die erklärten Ausgaben.
  */
 final class CommandBuilderFeatureTest extends FeatureTestCase
 {
-    private const FIXTURE = 'tests/php/Feature/fixtures/command-builder/write-outputs.php';
-    private const OUTPUTS = ['command-fixture/{lang}.txt', 'command-fixture/all.txt'];
+    private const FIXTURE = 'tests/php/Feature/fixtures/'
+        . 'command-builder/write-outputs.php';
+    private const OUTPUTS = [
+        'command-fixture/{lang}.txt',
+        'command-fixture/all.txt',
+    ];
     private const CONTENT_DIRS = [
         'src/resources/fixtures/blog',
         'src/resources/fixtures/home',
@@ -60,25 +64,29 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         copy($this->projectRoot() . '/' . self::FIXTURE, $target);
     }
 
-    public function testCommandEntryWritesOutputsBetweenRenderers(): void
+    public function testCommandWritesOutputsBetweenRenderers(): void
     {
         $this->copyDemoContent();
         $this->writeFullPlan('ok');
 
-        [$exitCode, $display] = $this->runBuildSiteFrom(dirname($this->root));
+        $cwd = dirname($this->root);
+        [$exitCode, $display] = $this->runBuildSiteFrom($cwd);
 
         self::assertSame(Command::SUCCESS, $exitCode, $display);
         foreach (['de', 'es', 'all'] as $name) {
-            self::assertFileExists($this->outFile("command-fixture/{$name}.txt"));
+            $path = $this->outFile("command-fixture/{$name}.txt");
+            self::assertFileExists($path);
         }
+        $contentPath = $this->root . '/src/resources/fixtures';
+        $outputPath = $this->outFile('command-fixture/de.txt');
         self::assertSame(
             [
-                'BUILD_CONTENT_PATH=' . $this->root . '/src/resources/fixtures',
+                'BUILD_CONTENT_PATH=' . $contentPath,
                 'BUILD_LANGS=de,es',
                 'BUILD_BASE_PATH=/',
                 'BUILD_OUT_DIR=' . $this->root . '/var/cache/html',
             ],
-            file($this->outFile('command-fixture/de.txt'), FILE_IGNORE_NEW_LINES)
+            file($outputPath, FILE_IGNORE_NEW_LINES)
         );
         self::assertFileExists($this->outFile('cv-public.de.html'));
         self::assertFileExists($this->outFile('blog/de/index.html'));
@@ -96,25 +104,41 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
             ['renderer' => SiteFooterRenderer::class],
         ]);
 
-        $renderers = BuildPlan::load($this->root)->renderers($this->config());
+        $plan = BuildPlan::load($this->root);
+        $renderers = $plan->renderers($this->config());
 
         self::assertSame(
-            [SiteHeaderRenderer::class, CommandBuilder::class, SiteFooterRenderer::class],
-            array_map(static fn(object $r): string => $r::class, $renderers)
+            [
+                SiteHeaderRenderer::class,
+                CommandBuilder::class,
+                SiteFooterRenderer::class,
+            ],
+            array_map(
+                static fn (object $r): string => $r::class,
+                $renderers
+            )
         );
-        self::assertDirectoryDoesNotExist($this->outFile('command-fixture'));
+        self::assertDirectoryDoesNotExist(
+            $this->outFile('command-fixture')
+        );
     }
 
-    public function testValidateAcceptsCommandEntryWithoutStartingIt(): void
+    public function testValidateAcceptsCommandWithoutRunningIt(): void
     {
         $this->copyDemoContent();
         $this->writeFullPlan('ok');
         $output = new BufferedOutput();
 
-        $valid = SiteValidateService::create($this->config(), $this->root)->validate($output);
+        $service = SiteValidateService::create(
+            $this->config(),
+            $this->root
+        );
+        $valid = $service->validate($output);
 
         self::assertTrue($valid, $output->fetch());
-        self::assertDirectoryDoesNotExist($this->outFile('command-fixture'));
+        self::assertDirectoryDoesNotExist(
+            $this->outFile('command-fixture')
+        );
     }
 
     public function testBuildSiteFailsForNonZeroExitCode(): void
@@ -126,10 +150,16 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
         $flat = $this->flatten($display);
-        self::assertStringContainsString('Eintrag ' . self::COMMAND_NUMBER, $flat);
+        self::assertStringContainsString(
+            'Eintrag ' . self::COMMAND_NUMBER,
+            $flat
+        );
         self::assertStringContainsString(PHP_BINARY, $flat);
         self::assertStringContainsString('Exit-Code 3', $flat);
-        self::assertStringContainsString('Fixture-Fehler: absichtlich', $flat);
+        self::assertStringContainsString(
+            'Fixture-Fehler: absichtlich',
+            $flat
+        );
         $this->assertNoStackTrace($display);
     }
 
@@ -142,12 +172,18 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
         $flat = $this->flatten($display);
-        self::assertStringContainsString('Eintrag ' . self::COMMAND_NUMBER, $flat);
-        self::assertStringContainsString($this->outFile('command-fixture/es.txt'), $flat);
+        self::assertStringContainsString(
+            'Eintrag ' . self::COMMAND_NUMBER,
+            $flat
+        );
+        self::assertStringContainsString(
+            $this->outFile('command-fixture/es.txt'),
+            $flat
+        );
         $this->assertNoStackTrace($display);
     }
 
-    public function testBuildSiteFailsForMissingOutputDespiteLeftover(): void
+    public function testBuildFailsOnMissingOutputDespiteLeftover(): void
     {
         $this->copyDemoContent();
         $this->writeFullPlan('skip-last');
@@ -158,7 +194,10 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         [$exitCode, $display] = $this->runBuildSite();
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
-        self::assertStringContainsString($leftover, $this->flatten($display));
+        self::assertStringContainsString(
+            $leftover,
+            $this->flatten($display)
+        );
         self::assertFileDoesNotExist($leftover);
         $this->assertNoStackTrace($display);
     }
@@ -200,19 +239,33 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     private function assertInvalidOutput(string $value): void
     {
         $entry = $this->commandEntry('ok');
-        $entry['command']['outputs'] = ['command-fixture/{lang}.txt', $value];
-        $this->writePlan([['renderer' => SiteHeaderRenderer::class], $entry]);
+        $entry['command']['outputs'] = [
+            'command-fixture/{lang}.txt',
+            $value,
+        ];
+        $this->writePlan([
+            ['renderer' => SiteHeaderRenderer::class],
+            $entry,
+        ]);
 
         [$exitCode, $display] = $this->runBuildSite();
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
         $flat = $this->flatten($display);
-        self::assertStringContainsString('Build-Plan, Eintrag 2: Ausgabe ungültig', $flat);
+        self::assertStringContainsString(
+            'Build-Plan, Eintrag 2: Ausgabe ungültig',
+            $flat
+        );
         self::assertStringContainsString($value, $flat);
         $this->assertNoStackTrace($display);
     }
 
-    /** @return array{command: array{argv: list<string>, outputs: list<string>}} */
+    /**
+     * @return array{command: array{
+     *     argv: list<string>,
+     *     outputs: list<string>
+     * }}
+     */
     private function commandEntry(string $mode): array
     {
         return [
@@ -225,7 +278,8 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 
     private function writeFullPlan(string $mode): void
     {
-        $toEntry = static fn(string $class): array => ['renderer' => $class];
+        $toEntry = static fn (string $class): array =>
+            ['renderer' => $class];
         $this->writePlan(array_merge(
             array_map($toEntry, self::RENDERERS_BEFORE),
             [$this->commandEntry($mode)],
@@ -264,7 +318,10 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     private function copyDemoContent(): void
     {
         foreach (self::CONTENT_DIRS as $dir) {
-            $this->copyTree($this->projectRoot() . '/' . $dir, $this->root . '/' . $dir);
+            $this->copyTree(
+                $this->projectRoot() . '/' . $dir,
+                $this->root . '/' . $dir
+            );
         }
     }
 
@@ -274,11 +331,16 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
             mkdir($dest, 0775, true);
         }
         $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS),
+            new RecursiveDirectoryIterator(
+                $source,
+                FilesystemIterator::SKIP_DOTS
+            ),
             RecursiveIteratorIterator::SELF_FIRST
         );
+        $offset = strlen($source) + 1;
         foreach ($iterator as $item) {
-            $target = $dest . '/' . substr($item->getPathname(), strlen($source) + 1);
+            $relative = substr($item->getPathname(), $offset);
+            $target = $dest . '/' . $relative;
             if ($item->isDir()) {
                 is_dir($target) || mkdir($target, 0775, true);
                 continue;
@@ -290,8 +352,13 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     /** @return array{int, string} */
     private function runBuildSite(): array
     {
-        $tester = new CommandTester(new BuildCommand(new CliContext($this->root)));
-        $exitCode = $tester->execute(['pipeline' => 'dev', 'task' => 'site']);
+        $tester = new CommandTester(
+            new BuildCommand(new CliContext($this->root))
+        );
+        $exitCode = $tester->execute([
+            'pipeline' => 'dev',
+            'task' => 'site',
+        ]);
         return [$exitCode, $tester->getDisplay()];
     }
 
@@ -315,8 +382,14 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     private function assertSchemaError(string $display): void
     {
         $flat = $this->flatten($display);
-        self::assertStringContainsString('Build-Plan ungültig (' . $this->planPath() . '):', $flat);
-        self::assertMatchesRegularExpression('/Build-Plan ungültig \([^)]+\): \S/', $flat);
+        self::assertStringContainsString(
+            'Build-Plan ungültig (' . $this->planPath() . '):',
+            $flat
+        );
+        self::assertMatchesRegularExpression(
+            '/Build-Plan ungültig \([^)]+\): \S/',
+            $flat
+        );
         $this->assertNoStackTrace($display);
     }
 
@@ -324,7 +397,10 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     {
         self::assertStringNotContainsString('#0 ', $display);
         self::assertStringNotContainsString('Stack trace', $display);
-        self::assertStringNotContainsString('RuntimeException', $display);
+        self::assertStringNotContainsString(
+            'RuntimeException',
+            $display
+        );
     }
 
     private function flatten(string $display): string
