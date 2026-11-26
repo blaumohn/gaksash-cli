@@ -20,5 +20,18 @@
       "message": { "value": { "de": "Nachricht", "en": "Message", "es": "Mensaje",            "pt": "Mensagem" } },
       "submit":  { "value": { "de": "Senden",    "en": "Send",    "es": "Enviar",             "pt": "Enviar" } }
     }
+  },
+  "blog": {
+    "value": { "de": "Blog", "en": "Blog", "es": "Blog", "pt": "Blog" },
+    "childLabels": {
+      "all_posts": {
+        "value": {
+          "de": "Alle Posts",
+          "en": "All posts",
+          "es": "Todas las publicaciones",
+          "pt": "Todas as publicações"
+        }
+      }
+    }
   }
 }

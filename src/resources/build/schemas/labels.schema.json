@@ -2,10 +2,11 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["cv", "contact"],
+  "required": ["cv", "contact", "blog"],
   "properties": {
     "cv":      { "$ref": "#/definitions/labelGroup" },
-    "contact": { "$ref": "#/definitions/labelGroup" }
+    "contact": { "$ref": "#/definitions/labelGroup" },
+    "blog":    { "$ref": "#/definitions/labelGroup" }
   },
   "definitions": {
     "labelGroup": {

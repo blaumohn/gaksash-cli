@@ -7,6 +7,7 @@ use App\Cli\Site\BlogIndexRenderer;
 use App\Cli\Site\BlogPostRenderer;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\Filesystem\Path;
 
 final class BlogFeatureTest extends FeatureTestCase
 {
@@ -86,19 +87,7 @@ final class BlogFeatureTest extends FeatureTestCase
 
     public function testRenderedBlogLinksKeepTheirLanguage(): void
     {
-        $blogDir = $this->root . '/src/resources/fixtures/blog';
-        mkdir($blogDir, 0775, true);
-        copy($this->projectRoot() . '/src/resources/fixtures/blog/blog.yaml', $blogDir . '/blog.yaml');
-        copy(
-            $this->projectRoot() . '/src/resources/fixtures/blog/blog-beispiel.yaml',
-            $blogDir . '/blog-beispiel.yaml'
-        );
-
-        $config = new ConfigValues([
-            'CONTENT_LANGS' => 'de,es',
-            'APP_BASE_PATH' => '/',
-            'CONTENT_PATH' => 'src/resources/fixtures',
-        ]);
+        $config = $this->prepareBlog('de,es');
         $output = new NullOutput();
         (new BlogIndexRenderer($config, $this->root))->render($output);
         (new BlogPostRenderer($config, $this->root))->render($output);
@@ -109,9 +98,68 @@ final class BlogFeatureTest extends FeatureTestCase
             $indexHtml
         );
 
-        $postHtml = (string) file_get_contents(
-            $this->root . '/var/cache/html/blog/de/beispiel-beitrag-eins.html'
+        $htmlDir = $this->root . '/var/cache/html/blog';
+        $postFile = 'beispiel-beitrag-eins.html';
+        $deHtml = (string) file_get_contents("$htmlDir/de/$postFile");
+        $esHtml = (string) file_get_contents("$htmlDir/es/$postFile");
+        self::assertStringContainsString(
+            '<a href="/blog?lang=de">← Alle Posts</a>',
+            $deHtml
         );
-        self::assertStringContainsString('href="/blog?lang=de"', $postHtml);
+        self::assertStringContainsString(
+            '<a href="/blog?lang=es">← Todas las publicaciones</a>',
+            $esHtml
+        );
+        self::assertStringNotContainsString('← Alle Posts', $esHtml);
+    }
+
+    public function testRenderingFailsWithoutSpanishTranslation(): void
+    {
+        $config = $this->prepareBlog('es');
+        $path = $this->root . '/src/resources/build/labels.json';
+        $data = json_decode((string) file_get_contents($path), true);
+        unset($data['blog']['childLabels']['all_posts']['value']['es']);
+        $json = json_encode($data, JSON_THROW_ON_ERROR);
+        file_put_contents($path, $json);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(
+            'Übersetzung für Sprache es fehlt.'
+        );
+        (new BlogPostRenderer($config, $this->root))
+            ->render(new NullOutput());
+    }
+
+    public function testRenderingFailsWithoutBackLinkLabel(): void
+    {
+        $config = $this->prepareBlog('es');
+        $path = $this->root . '/src/resources/build/labels.json';
+        $labels = json_decode((string) file_get_contents($path), true);
+        unset($labels['blog']['childLabels']['all_posts']);
+        $json = json_encode($labels, JSON_THROW_ON_ERROR);
+        file_put_contents($path, $json);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Label blog.all_posts fehlt.');
+        (new BlogPostRenderer($config, $this->root))
+            ->render(new NullOutput());
+    }
+
+    private function prepareBlog(string $languages): ConfigValues
+    {
+        $fixtures = 'src/resources/fixtures';
+        $blogDir = Path::join($this->root, $fixtures, 'blog');
+        mkdir($blogDir, 0775, true);
+        $post = 'blog-beispiel.yaml';
+        copy(
+            Path::join($this->projectRoot(), $fixtures, 'blog', $post),
+            Path::join($blogDir, $post)
+        );
+
+        return new ConfigValues([
+            'CONTENT_LANGS' => $languages,
+            'APP_BASE_PATH' => '/',
+            'CONTENT_PATH' => $fixtures,
+        ]);
     }
 }

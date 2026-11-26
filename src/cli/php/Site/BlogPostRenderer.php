@@ -44,8 +44,16 @@ final class BlogPostRenderer extends BlogRendererBase
             $output->writeln("Blog: keine YAML-Dateien gefunden in {$dataPath}.");
             return;
         }
+        $labelsPath = Path::join(
+            $this->rootPath,
+            'src',
+            'resources',
+            'build',
+            'labels.json'
+        );
+        $catalog = LabelCatalog::fromJsonFile($labelsPath);
         foreach ($this->resolveLangs() as $lang) {
-            $this->renderForLang($posts, $lang, $output);
+            $this->renderForLang($posts, $lang, $catalog, $output);
         }
     }
 
@@ -66,12 +74,24 @@ final class BlogPostRenderer extends BlogRendererBase
         return $valid;
     }
 
-    private function renderForLang(array $posts, string $lang, OutputInterface $output): void
-    {
+    private function renderForLang(
+        array $posts,
+        string $lang,
+        LabelCatalog $catalog,
+        OutputInterface $output
+    ): void {
+        $labels = $catalog->forLanguage($lang);
+        $blogLabels = $labels['blog']['childLabels'] ?? [];
+        $allPostsLabel = $blogLabels['all_posts']['value'] ?? null;
+        if ($allPostsLabel === null) {
+            throw new \RuntimeException('Label blog.all_posts fehlt.');
+        }
+
         $base = [
-            'lang'        => $lang,
-            'site_header' => $this->loadHeaderFragment($lang),
-            'site_footer' => $this->loadFooterFragment($lang),
+            'lang'            => $lang,
+            'site_header'     => $this->loadHeaderFragment($lang),
+            'site_footer'     => $this->loadFooterFragment($lang),
+            'all_posts_label' => $allPostsLabel,
         ];
         foreach ($posts as $post) {
             if ($post['status'] !== 'published') {
