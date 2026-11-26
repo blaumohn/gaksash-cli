@@ -53,10 +53,19 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 ### V2 Build → Runtime
 
-- Regelt: Der Build legt fertige Seiten und Bruchstücke unter var/cache/html
-  ab, die Runtime liefert sie aus. Die halb-statische Kontaktvorlage liegt
-  unter var/cache/templates, das CSS unter public/css.
-- Stand: implizit, kein Vertragstest; Ablage und Leser teilen nur Pfade.
+- Regelt: build site schreibt die Artefakte, die die Runtime ausliefert.
+  Artefakt-Arten und Orte:
+  - ganze Seite: var/cache/html, z. B. home/<lang>/index.html,
+    blog/<lang>/<slug>.html, cv-public.<lang>.html.
+  - Bruchstück: var/cache/html, z. B. site-header.<lang>.html,
+    error-<key>.<lang>.html, lang-select-*.
+  - halb-statische Vorlage: var/cache/templates/contact/<lang>.twig, zur
+    Laufzeit von Twig gerendert.
+  - Asset: CSS unter public/css; entsteht über build css bzw. build:css in
+    `package.json`, nicht über build site, und ist deshalb nicht Teil der
+    Liste.
+- Stand: gebaut; Ablage und Leser teilen Pfade, die Liste der Artefakte ist
+  festgehalten und geprüft.
 - Beleg:
   - Code (Schreiber): `src/cli/php/Site/BaseContentRenderer.php`,
     `src/cli/php/Site/BlogRendererBase.php`,
@@ -73,7 +82,10 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/Http/Task/Cv/CvPublishTaskHandler.php` nach var/cache/html.
     `src/cli/php/Token/LocalTokenCli.php` liest nur: Es reicht SiteHtmlCache
     an CvTokenSubjectResolver::hasPrivate weiter.
-  - Test: offen (Vertragstest folgt in app-844.3.1).
+  - Test: `tests/php/Feature/BuildArtifactContractFeatureTest.php` baut die
+    Demo-Inhalte mit build site und vergleicht die Dateien unter
+    var/cache/html und var/cache/templates mit der Liste
+    `tests/php/Feature/expected/build-artifacts.txt`.
     `tests/php/SiteHtmlCacheTest.php` prüft nur den Cache. Ende-zu-Ende-Belege:
     `tests/php/Feature/CvFeatureTest.php`, `tests/php/Feature/HomeFeatureTest.php`,
     `tests/php/Feature/BlogFeatureTest.php`.
@@ -127,8 +139,6 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 ## Offen
 
-- V2: Vertragstest für die Ablage zwischen Build und Runtime fehlt
-  (app-844.3.1).
 - V4: Site-Definition als eine Deklaration fehlt; ein Vertragstest fehlt.
 - V6: Aufgabennamen und Handler tragen Lebenslauf-Namen statt
   inhaltsneutraler Namen.

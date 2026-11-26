@@ -1,0 +1,160 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Cli\CliContext;
+use App\Cli\Command\BuildCommand;
+use Symfony\Component\Console\Tester\CommandTester;
+
+/**
+ * Vertrag V2 Build → Runtime: Der Build der Demo-Inhalte erzeugt genau die
+ * Dateien aus expected/build-artifacts.txt unter var/cache/html und
+ * var/cache/templates.
+ */
+final class BuildArtifactContractFeatureTest extends FeatureTestCase
+{
+    private const EXPECTED_LIST = __DIR__ . '/expected/build-artifacts.txt';
+    private const ARTIFACT_DIRS = ['html', 'templates'];
+    private const CONTENT_DIRS = ['blog', 'home', 'lebenslauf'];
+
+    public function testSiteBuildWritesExactlyTheListedArtifacts(): void
+    {
+        $this->prepareDemoContent();
+        $this->clearArtifactDirs();
+
+        $tester = new CommandTester(new BuildCommand(new CliContext($this->root)));
+        $exitCode = $tester->execute([
+            'pipeline' => 'dev',
+            'task'     => 'site',
+        ]);
+
+        self::assertSame(0, $exitCode, $tester->getDisplay());
+
+        $expected = $this->readExpectedArtifacts();
+        $actual = $this->listBuiltArtifacts();
+        $missing = array_values(array_diff($expected, $actual));
+        $unlisted = array_values(array_diff($actual, $expected));
+
+        self::assertTrue(
+            $missing === [] && $unlisted === [],
+            $this->describeMismatch($missing, $unlisted)
+        );
+    }
+
+    private function prepareDemoContent(): void
+    {
+        $fixtures = $this->projectRoot() . '/src/resources/fixtures';
+        foreach (self::CONTENT_DIRS as $dir) {
+            $this->copyTree($fixtures . '/' . $dir, $this->root . '/src/resources/fixtures/' . $dir);
+        }
+        $this->copyTree(
+            $this->projectRoot() . '/src/resources/contact',
+            $this->root . '/src/resources/contact'
+        );
+    }
+
+    private function clearArtifactDirs(): void
+    {
+        foreach (self::ARTIFACT_DIRS as $dir) {
+            $path = $this->root . '/var/cache/' . $dir;
+            $this->removeTree($path);
+            mkdir($path, 0775, true);
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function readExpectedArtifacts(): array
+    {
+        $lines = file(self::EXPECTED_LIST, FILE_IGNORE_NEW_LINES);
+        if ($lines === false) {
+            throw new RuntimeException('Erwartete Liste nicht lesbar: ' . self::EXPECTED_LIST);
+        }
+        $paths = array_values(array_filter(
+            array_map('trim', $lines),
+            static fn (string $line): bool => $line !== ''
+        ));
+        sort($paths, SORT_STRING);
+        return $paths;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function listBuiltArtifacts(): array
+    {
+        $cacheDir = $this->root . '/var/cache';
+        $paths = [];
+        foreach (self::ARTIFACT_DIRS as $dir) {
+            $base = $cacheDir . '/' . $dir;
+            if (!is_dir($base)) {
+                continue;
+            }
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS)
+            );
+            foreach ($iterator as $file) {
+                if ($file->isFile()) {
+                    $paths[] = substr($file->getPathname(), strlen($cacheDir) + 1);
+                }
+            }
+        }
+        sort($paths, SORT_STRING);
+        return $paths;
+    }
+
+    /**
+     * @param list<string> $missing
+     * @param list<string> $unlisted
+     */
+    private function describeMismatch(array $missing, array $unlisted): string
+    {
+        $lines = ['Build-Artefakte weichen von tests/php/Feature/expected/build-artifacts.txt ab.'];
+        $lines[] = 'Fehlt im Build:' . ($missing === [] ? ' -' : '');
+        foreach ($missing as $path) {
+            $lines[] = '  ' . $path;
+        }
+        $lines[] = 'Nicht in der Liste:' . ($unlisted === [] ? ' -' : '');
+        foreach ($unlisted as $path) {
+            $lines[] = '  ' . $path;
+        }
+        return implode("\n", $lines);
+    }
+
+    private function copyTree(string $source, string $dest): void
+    {
+        if (!is_dir($dest)) {
+            mkdir($dest, 0775, true);
+        }
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST
+        );
+        foreach ($iterator as $item) {
+            $target = $dest . '/' . substr($item->getPathname(), strlen($source) + 1);
+            if ($item->isDir()) {
+                if (!is_dir($target)) {
+                    mkdir($target, 0775, true);
+                }
+            } else {
+                copy($item->getPathname(), $target);
+            }
+        }
+    }
+
+    private function removeTree(string $path): void
+    {
+        if (!is_dir($path)) {
+            return;
+        }
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterator as $item) {
+            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+        }
+        rmdir($path);
+    }
+}
