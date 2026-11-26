@@ -1,0 +1,334 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Cli\CliContext;
+use App\Cli\Command\BuildCommand;
+use App\Cli\ConfigValues;
+use App\Cli\Site\BlogIndexRenderer;
+use App\Cli\Site\BlogPostRenderer;
+use App\Cli\Site\BuildPlan;
+use App\Cli\Site\CommandBuilder;
+use App\Cli\Site\ContactContentRenderer;
+use App\Cli\Site\CvContentRenderer;
+use App\Cli\Site\ErrorRenderer;
+use App\Cli\Site\HomeContentRenderer;
+use App\Cli\Site\LangSelectRenderer;
+use App\Cli\Site\SiteFooterRenderer;
+use App\Cli\Site\SiteHeaderRenderer;
+use App\Cli\Site\SiteValidateService;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Yaml\Yaml;
+
+/**
+ * Builder-Art „Befehl“ im Build-Plan: CommandBuilder startet ein externes
+ * Programm und prüft die erklärten Ausgaben.
+ */
+final class CommandBuilderFeatureTest extends FeatureTestCase
+{
+    private const FIXTURE = 'tests/php/Feature/fixtures/command-builder/write-outputs.php';
+    private const OUTPUTS = ['command-fixture/{lang}.txt', 'command-fixture/all.txt'];
+    private const CONTENT_DIRS = [
+        'src/resources/fixtures/blog',
+        'src/resources/fixtures/home',
+        'src/resources/fixtures/lebenslauf',
+        'src/resources/contact',
+    ];
+    private const RENDERERS_BEFORE = [
+        SiteHeaderRenderer::class,
+        SiteFooterRenderer::class,
+        LangSelectRenderer::class,
+        ErrorRenderer::class,
+        CvContentRenderer::class,
+    ];
+    private const RENDERERS_AFTER = [
+        BlogIndexRenderer::class,
+        BlogPostRenderer::class,
+        HomeContentRenderer::class,
+        ContactContentRenderer::class,
+    ];
+    /** Nummer des Befehlseintrags im vollständigen Plan. */
+    private const COMMAND_NUMBER = 6;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $target = $this->root . '/' . self::FIXTURE;
+        mkdir(dirname($target), 0775, true);
+        copy($this->projectRoot() . '/' . self::FIXTURE, $target);
+    }
+
+    public function testCommandEntryWritesOutputsBetweenRenderers(): void
+    {
+        $this->copyDemoContent();
+        $this->writeFullPlan('ok');
+
+        [$exitCode, $display] = $this->runBuildSiteFrom(dirname($this->root));
+
+        self::assertSame(Command::SUCCESS, $exitCode, $display);
+        foreach (['de', 'es', 'all'] as $name) {
+            self::assertFileExists($this->outFile("command-fixture/{$name}.txt"));
+        }
+        self::assertSame(
+            [
+                'BUILD_CONTENT_PATH=' . $this->root . '/src/resources/fixtures',
+                'BUILD_LANGS=de,es',
+                'BUILD_BASE_PATH=/',
+                'BUILD_OUT_DIR=' . $this->root . '/var/cache/html',
+            ],
+            file($this->outFile('command-fixture/de.txt'), FILE_IGNORE_NEW_LINES)
+        );
+        self::assertFileExists($this->outFile('cv-public.de.html'));
+        self::assertFileExists($this->outFile('blog/de/index.html'));
+        self::assertStringContainsString(
+            'Befehl ' . PHP_BINARY . ': 3 Ausgaben erzeugt',
+            $display
+        );
+    }
+
+    public function testRenderersKeepFileOrderAndStartNothing(): void
+    {
+        $this->writePlan([
+            ['renderer' => SiteHeaderRenderer::class],
+            $this->commandEntry('ok'),
+            ['renderer' => SiteFooterRenderer::class],
+        ]);
+
+        $renderers = BuildPlan::load($this->root)->renderers($this->config());
+
+        self::assertSame(
+            [SiteHeaderRenderer::class, CommandBuilder::class, SiteFooterRenderer::class],
+            array_map(static fn(object $r): string => $r::class, $renderers)
+        );
+        self::assertDirectoryDoesNotExist($this->outFile('command-fixture'));
+    }
+
+    public function testValidateAcceptsCommandEntryWithoutStartingIt(): void
+    {
+        $this->copyDemoContent();
+        $this->writeFullPlan('ok');
+        $output = new BufferedOutput();
+
+        $valid = SiteValidateService::create($this->config(), $this->root)->validate($output);
+
+        self::assertTrue($valid, $output->fetch());
+        self::assertDirectoryDoesNotExist($this->outFile('command-fixture'));
+    }
+
+    public function testBuildSiteFailsForNonZeroExitCode(): void
+    {
+        $this->copyDemoContent();
+        $this->writeFullPlan('fail');
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::FAILURE, $exitCode, $display);
+        $flat = $this->flatten($display);
+        self::assertStringContainsString('Eintrag ' . self::COMMAND_NUMBER, $flat);
+        self::assertStringContainsString(PHP_BINARY, $flat);
+        self::assertStringContainsString('Exit-Code 3', $flat);
+        self::assertStringContainsString('Fixture-Fehler: absichtlich', $flat);
+        $this->assertNoStackTrace($display);
+    }
+
+    public function testBuildSiteFailsForMissingOutput(): void
+    {
+        $this->copyDemoContent();
+        $this->writeFullPlan('skip-last');
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::FAILURE, $exitCode, $display);
+        $flat = $this->flatten($display);
+        self::assertStringContainsString('Eintrag ' . self::COMMAND_NUMBER, $flat);
+        self::assertStringContainsString($this->outFile('command-fixture/es.txt'), $flat);
+        $this->assertNoStackTrace($display);
+    }
+
+    public function testBuildSiteFailsForMissingOutputDespiteLeftover(): void
+    {
+        $this->copyDemoContent();
+        $this->writeFullPlan('skip-last');
+        $leftover = $this->outFile('command-fixture/es.txt');
+        mkdir(dirname($leftover), 0775, true);
+        file_put_contents($leftover, "aus frueherem Lauf\n");
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::FAILURE, $exitCode, $display);
+        self::assertStringContainsString($leftover, $this->flatten($display));
+        self::assertFileDoesNotExist($leftover);
+        $this->assertNoStackTrace($display);
+    }
+
+    public function testBuildSiteFailsForEntryWithBothKeys(): void
+    {
+        $entry = $this->commandEntry('ok');
+        $entry['renderer'] = SiteHeaderRenderer::class;
+        $this->writePlan([$entry]);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::FAILURE, $exitCode, $display);
+        $this->assertSchemaError($display);
+    }
+
+    public function testBuildSiteFailsForEmptyArgv(): void
+    {
+        $entry = $this->commandEntry('ok');
+        $entry['command']['argv'] = [];
+        $this->writePlan([$entry]);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::FAILURE, $exitCode, $display);
+        $this->assertSchemaError($display);
+    }
+
+    public function testBuildSiteFailsForOutputWithParentSegment(): void
+    {
+        $this->assertInvalidOutput('command-fixture/../../escape.txt');
+    }
+
+    public function testBuildSiteFailsForAbsoluteOutput(): void
+    {
+        $this->assertInvalidOutput('/tmp/command-fixture.txt');
+    }
+
+    private function assertInvalidOutput(string $value): void
+    {
+        $entry = $this->commandEntry('ok');
+        $entry['command']['outputs'] = ['command-fixture/{lang}.txt', $value];
+        $this->writePlan([['renderer' => SiteHeaderRenderer::class], $entry]);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::FAILURE, $exitCode, $display);
+        $flat = $this->flatten($display);
+        self::assertStringContainsString('Build-Plan, Eintrag 2: Ausgabe ungültig', $flat);
+        self::assertStringContainsString($value, $flat);
+        $this->assertNoStackTrace($display);
+    }
+
+    /** @return array{command: array{argv: list<string>, outputs: list<string>}} */
+    private function commandEntry(string $mode): array
+    {
+        return [
+            'command' => [
+                'argv' => [PHP_BINARY, self::FIXTURE, $mode],
+                'outputs' => self::OUTPUTS,
+            ],
+        ];
+    }
+
+    private function writeFullPlan(string $mode): void
+    {
+        $toEntry = static fn(string $class): array => ['renderer' => $class];
+        $this->writePlan(array_merge(
+            array_map($toEntry, self::RENDERERS_BEFORE),
+            [$this->commandEntry($mode)],
+            array_map($toEntry, self::RENDERERS_AFTER)
+        ));
+    }
+
+    /** @param list<array<string, mixed>> $builders */
+    private function writePlan(array $builders): void
+    {
+        file_put_contents(
+            $this->root . '/src/resources/build/build-plan.yaml',
+            Yaml::dump(['builders' => $builders], 4)
+        );
+    }
+
+    private function planPath(): string
+    {
+        return $this->root . '/src/resources/build/build-plan.yaml';
+    }
+
+    private function outFile(string $relative): string
+    {
+        return $this->root . '/var/cache/html/' . $relative;
+    }
+
+    private function config(): ConfigValues
+    {
+        return new ConfigValues([
+            'CONTENT_LANGS' => 'de,es',
+            'APP_BASE_PATH' => '/',
+            'CONTENT_PATH' => 'src/resources/fixtures',
+        ]);
+    }
+
+    private function copyDemoContent(): void
+    {
+        foreach (self::CONTENT_DIRS as $dir) {
+            $this->copyTree($this->projectRoot() . '/' . $dir, $this->root . '/' . $dir);
+        }
+    }
+
+    private function copyTree(string $source, string $dest): void
+    {
+        if (!is_dir($dest)) {
+            mkdir($dest, 0775, true);
+        }
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST
+        );
+        foreach ($iterator as $item) {
+            $target = $dest . '/' . substr($item->getPathname(), strlen($source) + 1);
+            if ($item->isDir()) {
+                is_dir($target) || mkdir($target, 0775, true);
+                continue;
+            }
+            copy($item->getPathname(), $target);
+        }
+    }
+
+    /** @return array{int, string} */
+    private function runBuildSite(): array
+    {
+        $tester = new CommandTester(new BuildCommand(new CliContext($this->root)));
+        $exitCode = $tester->execute(['pipeline' => 'dev', 'task' => 'site']);
+        return [$exitCode, $tester->getDisplay()];
+    }
+
+    /**
+     * Startet build site aus einem fremden Arbeitsordner, damit der
+     * relative Skriptpfad nur über den App-Root als Arbeitsordner gilt.
+     *
+     * @return array{int, string}
+     */
+    private function runBuildSiteFrom(string $cwd): array
+    {
+        $previous = (string) getcwd();
+        chdir($cwd);
+        try {
+            return $this->runBuildSite();
+        } finally {
+            chdir($previous);
+        }
+    }
+
+    private function assertSchemaError(string $display): void
+    {
+        $flat = $this->flatten($display);
+        self::assertStringContainsString('Build-Plan ungültig (' . $this->planPath() . '):', $flat);
+        self::assertMatchesRegularExpression('/Build-Plan ungültig \([^)]+\): \S/', $flat);
+        $this->assertNoStackTrace($display);
+    }
+
+    private function assertNoStackTrace(string $display): void
+    {
+        self::assertStringNotContainsString('#0 ', $display);
+        self::assertStringNotContainsString('Stack trace', $display);
+        self::assertStringNotContainsString('RuntimeException', $display);
+    }
+
+    private function flatten(string $display): string
+    {
+        return (string) preg_replace('/\s*\n\s*/', '', $display);
+    }
+}

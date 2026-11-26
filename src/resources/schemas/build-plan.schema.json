@@ -8,12 +8,40 @@
       "type": "array",
       "minItems": 1,
       "items": {
-        "type": "object",
-        "required": ["renderer"],
-        "additionalProperties": false,
-        "properties": {
-          "renderer": { "type": "string", "minLength": 1 }
-        }
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["renderer"],
+            "additionalProperties": false,
+            "properties": {
+              "renderer": { "type": "string", "minLength": 1 }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["command"],
+            "additionalProperties": false,
+            "properties": {
+              "command": {
+                "type": "object",
+                "required": ["argv", "outputs"],
+                "additionalProperties": false,
+                "properties": {
+                  "argv": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "type": "string", "minLength": 1 }
+                  },
+                  "outputs": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "type": "string", "minLength": 1 }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   }

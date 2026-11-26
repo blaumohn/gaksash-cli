@@ -106,15 +106,24 @@ die CI-Geheimnisse und das Deploy-Ziel.
 ### V4 Site-Definition
 
 - Regelt: Welche Seitentypen eine Site hat, mit Renderer, Route und
-  Dev-Beobachter je Typ.
+  Dev-Beobachter je Typ. Der Build-Plan kennt zwei Builder-Arten: renderer
+  (PHP-Renderer-Klasse) und command (externes Programm mit argv und
+  outputs). Ein command-Eintrag startet ohne Shell im App-Root; die einzige
+  Übergabe an das Programm sind die Umgebungsvariablen BUILD_CONTENT_PATH,
+  BUILD_LANGS, BUILD_BASE_PATH und BUILD_OUT_DIR. Die erklärten Ausgaben
+  (relativ zu BUILD_OUT_DIR, Platzhalter {lang}) werden vor dem Start
+  entfernt und nach dem Lauf geprüft; Exit-Code ungleich 0 oder eine
+  fehlende Ausgabe bricht den Build ab.
 - Stand: fehlt, Renderer-Liste deklariert; Routen und Dev-Beobachter noch
   verstreut.
 - Beleg:
   - Code: Renderer-Liste in `src/resources/build/build-plan.yaml` mit Schema
     `src/resources/schemas/build-plan.schema.json`, geladen von
-    `src/cli/php/Site/BuildPlan.php`; Routen in `src/Http/Routes.php`,
+    `src/cli/php/Site/BuildPlan.php`; Befehle in
+    `src/cli/php/Site/CommandBuilder.php`; Routen in `src/Http/Routes.php`,
     Beobachter in `src/cli/py/dev/dev.py` (setup_watchers).
-  - Test: `tests/php/Feature/BuildPlanFeatureTest.php`
+  - Test: `tests/php/Feature/BuildPlanFeatureTest.php`,
+    `tests/php/Feature/CommandBuilderFeatureTest.php`
 
 ### V5 Deploy
 

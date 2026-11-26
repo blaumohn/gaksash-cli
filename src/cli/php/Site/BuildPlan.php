@@ -14,9 +14,14 @@ use Symfony\Component\Yaml\Yaml;
  */
 final class BuildPlan
 {
-    /** @param list<class-string<ContentRendererInterface>> $rendererClasses */
+    /**
+     * Einträge in Dateireihenfolge: Renderer-Klasse oder Befehl.
+     *
+     * @param list<array{renderer: class-string<ContentRendererInterface>}
+     *     |array{number: int, argv: list<string>, outputs: list<string>}> $entries
+     */
     private function __construct(
-        private readonly array $rendererClasses,
+        private readonly array $entries,
         private readonly string $rootPath
     ) {}
 
@@ -40,22 +45,64 @@ final class BuildPlan
             throw new \RuntimeException("Build-Plan ungültig ({$planPath}): " . implode('; ', $errors));
         }
 
-        $classes = [];
+        $entries = [];
         foreach ($data['builders'] as $index => $entry) {
-            $classes[] = self::rendererClass($entry['renderer'], $index + 1, $planPath);
+            $entries[] = self::entry($entry, $index + 1, $planPath);
         }
 
-        return new self($classes, $rootPath);
+        return new self($entries, $rootPath);
     }
 
     /** @return ContentRendererInterface[] */
     public function renderers(ConfigValues $config): array
     {
         $renderers = [];
-        foreach ($this->rendererClasses as $class) {
-            $renderers[] = new $class($config, $this->rootPath);
+        foreach ($this->entries as $entry) {
+            if (isset($entry['renderer'])) {
+                $class = $entry['renderer'];
+                $renderers[] = new $class($config, $this->rootPath);
+                continue;
+            }
+            $renderers[] = new CommandBuilder(
+                $entry['number'],
+                $entry['argv'],
+                $entry['outputs'],
+                $config,
+                $this->rootPath
+            );
         }
         return $renderers;
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     * @return array{renderer: class-string<ContentRendererInterface>}
+     *     |array{number: int, argv: list<string>, outputs: list<string>}
+     */
+    private static function entry(array $entry, int $number, string $planPath): array
+    {
+        if (isset($entry['renderer'])) {
+            return ['renderer' => self::rendererClass($entry['renderer'], $number, $planPath)];
+        }
+        $outputs = array_values($entry['command']['outputs']);
+        foreach ($outputs as $output) {
+            self::checkOutput($output, $number, $planPath);
+        }
+        return [
+            'number' => $number,
+            'argv' => array_values($entry['command']['argv']),
+            'outputs' => $outputs,
+        ];
+    }
+
+    private static function checkOutput(string $output, int $number, string $planPath): void
+    {
+        $segments = preg_split('#[/\\\\]#', $output) ?: [];
+        if (Path::isAbsolute($output) || in_array('..', $segments, true)) {
+            throw new \RuntimeException(
+                "Build-Plan, Eintrag {$number}: Ausgabe ungültig (absolut oder mit ..): {$output} ({$planPath})"
+            );
+        }
     }
 
     /** @return class-string<ContentRendererInterface> */
