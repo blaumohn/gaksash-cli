@@ -1,0 +1,12 @@
+# Build-Plan der Vorlage: Builder in Ausführungsreihenfolge.
+# Schema: src/resources/schemas/build-plan.schema.json
+builders:
+  - renderer: App\Cli\Site\SiteHeaderRenderer
+  - renderer: App\Cli\Site\SiteFooterRenderer
+  - renderer: App\Cli\Site\LangSelectRenderer
+  - renderer: App\Cli\Site\ErrorRenderer
+  - renderer: App\Cli\Site\CvContentRenderer
+  - renderer: App\Cli\Site\BlogIndexRenderer
+  - renderer: App\Cli\Site\BlogPostRenderer
+  - renderer: App\Cli\Site\HomeContentRenderer
+  - renderer: App\Cli\Site\ContactContentRenderer

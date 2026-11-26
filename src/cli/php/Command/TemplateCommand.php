@@ -34,7 +34,12 @@ final class TemplateCommand extends BasePipelinePhaseCommand
 
     private function runValidate(OutputInterface $output): int
     {
-        $service = SiteValidateService::create($this->commandConfig(), $this->appRoot());
+        try {
+            $service = SiteValidateService::create($this->commandConfig(), $this->appRoot());
+        } catch (\RuntimeException $e) {
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
+            return Command::FAILURE;
+        }
         return $service->validate($output) ? Command::SUCCESS : Command::FAILURE;
     }
 }

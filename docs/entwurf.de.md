@@ -18,7 +18,8 @@ Inhaltsunabhängige Technik: Konfiguration, HTTP-Laufzeit, Build-Ablauf,
 Deploy und Aufgabenkanal. Beispiele: `src/resources/pipeline-config/manifest.yaml`,
 `src/Http/SiteHtmlCache.php`, `src/Http/Routes.php`,
 `src/cli/php/Site/SiteBuildService.php`, `src/cli/py/deploy/`,
-`src/Http/Task/TaskRunner.php`. Routen und Renderer-Liste enthalten noch
+`src/Http/Task/TaskRunner.php`. Die Renderer-Liste steht in der
+Vorlage-Datei `src/resources/build/build-plan.yaml`; die Routen enthalten noch
 die Seitentypen der Vorlage (V4).
 
 ### Vorlage
@@ -106,12 +107,14 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 - Regelt: Welche Seitentypen eine Site hat, mit Renderer, Route und
   Dev-Beobachter je Typ.
-- Stand: fehlt als Deklaration; die Angaben sind heute verstreut.
+- Stand: fehlt, Renderer-Liste deklariert; Routen und Dev-Beobachter noch
+  verstreut.
 - Beleg:
-  - Code: Renderer-Liste in `src/cli/php/Site/SiteBuildService.php` (create),
-    Routen in `src/Http/Routes.php`, Beobachter in `src/cli/py/dev/dev.py`
-    (setup_watchers).
-  - Test: offen
+  - Code: Renderer-Liste in `src/resources/build/build-plan.yaml` mit Schema
+    `src/resources/schemas/build-plan.schema.json`, geladen von
+    `src/cli/php/Site/BuildPlan.php`; Routen in `src/Http/Routes.php`,
+    Beobachter in `src/cli/py/dev/dev.py` (setup_watchers).
+  - Test: `tests/php/Feature/BuildPlanFeatureTest.php`
 
 ### V5 Deploy
 
@@ -139,6 +142,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 ## Offen
 
-- V4: Site-Definition als eine Deklaration fehlt; ein Vertragstest fehlt.
+- V4: Renderer-Liste ist deklariert; Routen und Dev-Beobachter stehen noch
+  nicht in einer Deklaration.
 - V6: Aufgabennamen und Handler tragen Lebenslauf-Namen statt
   inhaltsneutraler Namen.

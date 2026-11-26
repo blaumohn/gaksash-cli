@@ -12,17 +12,7 @@ final class SiteBuildService
 
     public static function create(ConfigValues $config, string $rootPath): self
     {
-        return new self([
-            new SiteHeaderRenderer($config, $rootPath),
-            new SiteFooterRenderer($config, $rootPath),
-            new LangSelectRenderer($config, $rootPath),
-            new ErrorRenderer($config, $rootPath),
-            new CvContentRenderer($config, $rootPath),
-            new BlogIndexRenderer($config, $rootPath),
-            new BlogPostRenderer($config, $rootPath),
-            new HomeContentRenderer($config, $rootPath),
-            new ContactContentRenderer($config, $rootPath),
-        ]);
+        return new self(BuildPlan::load($rootPath)->renderers($config));
     }
 
     public function build(OutputInterface $output): void

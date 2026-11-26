@@ -40,6 +40,14 @@ abstract class FeatureTestCase extends TestCase
             $this->root . '/src/resources/build/schemas'
         );
         $this->copyFile(
+            $this->projectRoot() . '/src/resources/build/build-plan.yaml',
+            $this->root . '/src/resources/build/build-plan.yaml'
+        );
+        $this->copyFile(
+            $this->projectRoot() . '/src/resources/schemas/build-plan.schema.json',
+            $this->root . '/src/resources/schemas/build-plan.schema.json'
+        );
+        $this->copyFile(
             $this->projectRoot() . '/src/resources/nav.yaml',
             $this->root . '/src/resources/nav.yaml'
         );

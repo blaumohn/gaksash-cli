@@ -58,13 +58,13 @@ final class BuildCommand extends BasePipelinePhaseCommand
         if (!$this->compileRuntimeConfig($output)) {
             return Command::FAILURE;
         }
-        $validator = SiteValidateService::create($this->commandConfig(), $this->appRoot());
-        if (!$validator->validate($output)) {
-            $output->writeln('<error>Site-Inhalte ungültig — Build abgebrochen.</error>');
-            return Command::FAILURE;
-        }
-        $service = SiteBuildService::create($this->commandConfig(), $this->appRoot());
         try {
+            $validator = SiteValidateService::create($this->commandConfig(), $this->appRoot());
+            if (!$validator->validate($output)) {
+                $output->writeln('<error>Site-Inhalte ungültig — Build abgebrochen.</error>');
+                return Command::FAILURE;
+            }
+            $service = SiteBuildService::create($this->commandConfig(), $this->appRoot());
             $service->build($output);
         } catch (\RuntimeException $e) {
             $output->writeln('<error>' . $e->getMessage() . '</error>');
