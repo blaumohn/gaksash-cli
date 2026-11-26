@@ -20,3 +20,7 @@ $featureTestCase = __DIR__ . '/Feature/FeatureTestCase.php';
 if (is_file($featureTestCase)) {
     require_once $featureTestCase;
 }
+
+if (is_file(__DIR__ . '/Support/PageComparison.php')) {
+    require_once __DIR__ . '/Support/PageComparison.php';
+}
