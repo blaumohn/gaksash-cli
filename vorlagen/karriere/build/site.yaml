@@ -1,5 +1,10 @@
-# Site-Definition der Vorlage: Seiten, die die Runtime ausliefert.
+# Site-Definition der Vorlage: Seiten, die die Runtime ausliefert, und
+# Module des Gerüsts mit ihrem Pfad. Fehlt ein Modul, hat die Site keinen
+# Weg dafür.
 # Schema: src/resources/schemas/site.schema.json
+modules:
+  - module: contact
+    path: /contact
 pages:
   - path: /
     artifact: home/{lang}/index.html

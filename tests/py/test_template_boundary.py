@@ -6,6 +6,10 @@ Befehle in Paketdateien, auch wenn ein Pfad aus Segmenten
 zusammengesetzt ist ('src', 'resources', 'templates' oder
 'src' . '/resources'). Zulässig sind Konfiguration, Vorlage, Doku
 und Tests. Die öffentliche JS-Ausgabe ist keine Quellreferenz.
+
+Den Kontakt-Pfad erklärt die Vorlage in ihrer Site-Definition; das
+Gerüst nennt ihn nicht als Zeichenkette. Der Modulname contact bleibt
+zulässig.
 """
 
 import re
@@ -42,6 +46,8 @@ REPLACED_SOURCES = [
 EXECUTABLE_SUFFIXES = (".php", ".py", ".sh", ".js", ".cjs", ".mjs")
 PACKAGE_FILES = ("package.json", "composer.json")
 END = r"""(?=[/"'\s]|$)"""
+# Kontakt-Pfad als Zeichenkettenbeginn, nicht der Modulname contact.
+CONTACT_PATH = re.compile(r"""["']/contact(?=["'/?\s]|$)""")
 
 
 def boundary_pattern():
@@ -105,6 +111,37 @@ class ScaffoldBoundaryTest(unittest.TestCase):
         self.assertIsNone(
             pattern.search(joined_segments("'resources', 'schemas'"))
         )
+
+    def test_contact_pattern_finds_path_not_module_name(self):
+        samples = [
+            "$app->group('/contact', function ($group) {",
+            '$url = "/contact?lang=de";',
+            "$path = '/contact/';",
+        ]
+        for sample in samples:
+            with self.subTest(sample=sample):
+                self.assertTrue(first_match(CONTACT_PATH, sample))
+        allowed = [
+            '"@generated/contact/{$lang}.twig"',
+            "->setName('contact.form')",
+            "'contact_post_' . $ipHash",
+            "'contact.schema.json'",
+        ]
+        for sample in allowed:
+            with self.subTest(sample=sample):
+                self.assertIsNone(first_match(CONTACT_PATH, sample))
+
+    def test_scaffold_names_no_contact_path(self):
+        findings = []
+        for rel in scaffold_files():
+            path = ROOT / rel
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            match = first_match(CONTACT_PATH, text)
+            if match:
+                findings.append(f"{rel}: {match.group(0)}")
+        self.assertEqual([], findings)
 
     def test_public_entry_point_is_scanned(self):
         self.assertIn("public/index.php", list(scaffold_files()))

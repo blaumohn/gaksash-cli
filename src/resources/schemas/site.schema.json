@@ -26,6 +26,24 @@
           "token_view": { "type": "boolean" }
         }
       }
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["module", "path"],
+        "additionalProperties": false,
+        "properties": {
+          "module": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*(?![\\s\\S])"
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^/(?:[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*)?(?![\\s\\S])"
+          }
+        }
+      }
     }
   }
 }

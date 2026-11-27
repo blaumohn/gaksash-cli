@@ -9,13 +9,22 @@ use Symfony\Component\Yaml\Yaml;
 
 final class SiteDefinition
 {
+    /** Module des Gerüsts, die eine Vorlage mit Pfad erklären kann. */
+    public const KNOWN_MODULES = ['contact'];
+
+    /** Feste Wege des Gerüsts; kein Seiten- oder Modulpfad belegt sie. */
+    public const RESERVED_PATHS = ['/captcha.png', '/tasks/dispatch'];
+
     /**
      * @param list<array{
      *     path: string, artifact: string, token_view: bool
      * }> $pages
+     * @param array<string, string> $modules Modulname => Pfad
      */
-    private function __construct(private readonly array $pages)
-    {
+    private function __construct(
+        private readonly array $pages,
+        private readonly array $modules
+    ) {
     }
 
     /**
@@ -60,15 +69,14 @@ final class SiteDefinition
         }
 
         $pages = [];
-        foreach ($data->pages as $page) {
+        foreach ($data->pages as $index => $page) {
             $path = $page->path;
             $artifact = $page->artifact;
+            $entry = "pages[{$index}]";
             if (isset($pages[$path])) {
-                throw new RuntimeException(
-                    "Site-Definition: Doppelter Pfad {$path} "
-                        . "({$sitePath})"
-                );
+                throw self::duplicatePath($path, $entry, $sitePath);
             }
+            self::assertNotReserved($path, $entry, $sitePath);
             if (
                 str_contains($artifact, '{slug}')
                 && !str_contains($path, '{slug}')
@@ -85,7 +93,101 @@ final class SiteDefinition
             ];
         }
 
-        return new self(array_values($pages));
+        $modules = self::loadModules($data, $pages, $sitePath);
+
+        return new self(array_values($pages), $modules);
+    }
+
+    /**
+     * @param object $data geprüfte Site-Definition
+     * @param array<string, mixed> $pages Seiten nach Pfad
+     * @return array<string, string> Modulname => Pfad
+     */
+    private static function loadModules(
+        object $data,
+        array $pages,
+        string $sitePath
+    ): array {
+        $modules = [];
+        foreach ($data->modules ?? [] as $index => $module) {
+            $name = $module->module;
+            $path = $module->path;
+            $entry = "modules[{$index}]";
+            if (!in_array($name, self::KNOWN_MODULES, true)) {
+                throw new RuntimeException(
+                    "Site-Definition: unbekanntes Modul {$name} "
+                        . "in {$entry} ({$sitePath})"
+                );
+            }
+            if (isset($modules[$name])) {
+                throw new RuntimeException(
+                    "Site-Definition: doppeltes Modul {$name} "
+                        . "in {$entry} ({$sitePath})"
+                );
+            }
+            $taken = isset($pages[$path])
+                || in_array($path, $modules, true);
+            if ($taken) {
+                throw self::duplicatePath($path, $entry, $sitePath);
+            }
+            self::assertNotReserved($path, $entry, $sitePath);
+            $modules[$name] = $path;
+        }
+        return $modules;
+    }
+
+    private static function duplicatePath(
+        string $path,
+        string $entry,
+        string $sitePath
+    ): RuntimeException {
+        return new RuntimeException(
+            "Site-Definition: doppelter Pfad {$path} "
+                . "in {$entry} ({$sitePath})"
+        );
+    }
+
+    /**
+     * Ein Pfad belegt einen festen Weg bei gleicher Segmentzahl, wenn
+     * jedes Segment gleich oder {slug} ist.
+     */
+    private static function assertNotReserved(
+        string $path,
+        string $entry,
+        string $sitePath
+    ): void {
+        foreach (self::RESERVED_PATHS as $reserved) {
+            if (self::covers($path, $reserved)) {
+                throw new RuntimeException(
+                    "Site-Definition: Pfad {$path} in {$entry} belegt "
+                        . "{$reserved}, fester Gerüst-Weg ({$sitePath})"
+                );
+            }
+        }
+    }
+
+    private static function covers(string $path, string $reserved): bool
+    {
+        $segments = explode('/', ltrim($path, '/'));
+        $fixed = explode('/', ltrim($reserved, '/'));
+        if (count($fixed) !== count($segments)) {
+            return false;
+        }
+        foreach ($segments as $i => $segment) {
+            if ($segment !== '{slug}' && $segment !== $fixed[$i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Deklarierter Pfad des Moduls oder null, wenn die Vorlage das
+     * Modul nicht erklärt.
+     */
+    public function modulePath(string $module): ?string
+    {
+        return $this->modules[$module] ?? null;
     }
 
     /** @return list<array{path: string, artifact: string, token_view: bool}> */

@@ -21,9 +21,11 @@ Deploy und Aufgabenkanal. Beispiele: `src/resources/pipeline-config/manifest.yam
 `src/Http/Task/TaskRunner.php`, `src/Http/TemplateRoot.php`. Die
 Renderer-Liste steht in der Vorlage-Datei `vorlagen/karriere/build/build-plan.yaml`. Die
 Seiten stehen in der Vorlage-Datei `vorlagen/karriere/build/site.yaml`.
-`src/Http/Routes.php` registriert daraus die Seiten und fest nur die
-Gerüst-Module Kontakt, CAPTCHA und Aufgaben. Das ausführbare Gerüst nennt
-keine konkrete Vorlage; `tests/py/test_template_boundary.py` prüft das.
+`src/Http/Routes.php` registriert daraus die Seiten und den Kontakt-Weg
+(Eintrag modules, bei der Karriere-Vorlage /contact); fest bleiben nur
+/captcha.png und /tasks/dispatch. Das ausführbare Gerüst nennt keine
+konkrete Vorlage und keinen Kontakt-Pfad;
+`tests/py/test_template_boundary.py` prüft beides.
 
 ### Vorlage
 
@@ -144,7 +146,11 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 - Regelt: Welche Renderer und Seiten eine Site hat und welche Dev-Beobachter
   je Seitentyp laufen. Die Site-Definition legt für jede Seite Pfad,
-  Artefakt und optional `token_view` fest.
+  Artefakt und optional `token_view` fest. Der optionale Eintrag modules
+  erklärt, unter welchem Pfad ein Modul des Gerüsts erreichbar ist
+  (bekannt ist nur contact); fehlt er, hat die Site keinen Kontakt-Weg.
+  Unbekannte oder doppelte Module, doppelte Pfade und Pfade auf den festen
+  Gerüst-Wegen /captcha.png und /tasks/dispatch brechen das Laden ab.
   Der Build-Plan kennt zwei Builder-Arten: renderer
   (PHP-Renderer-Klasse) und command (externes Programm mit argv und
   outputs). Ein command-Eintrag startet ohne Shell im App-Root; die einzige
@@ -160,8 +166,10 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/resources/schemas/build-plan.schema.json`, geladen von
     `src/cli/php/Site/BuildPlan.php`; Befehle in
     `src/cli/php/Site/CommandBuilder.php`. `src/Http/SiteDefinition.php` lädt
-    `vorlagen/karriere/build/site.yaml` und prüft sie gegen
-    `src/resources/schemas/site.schema.json`.
+    `vorlagen/karriere/build/site.yaml` mit Seiten und modules und prüft
+    sie gegen `src/resources/schemas/site.schema.json`;
+    `src/Http/Routes.php` registriert daraus die Kontakt-Wege vor den
+    Seiten.
     Die Auslieferung übernehmen `src/Http/Actions/PageAction.php` und
     `src/Http/Middleware/TokenViewMiddleware.php`.
     Beobachter in `src/cli/py/dev/dev.py` (setup_watchers) für die
@@ -171,6 +179,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `tests/php/Feature/CommandBuilderFeatureTest.php`,
     `tests/php/Feature/SiteDefinitionFeatureTest.php`,
     `tests/php/Feature/PageDeliveryFeatureTest.php`,
+    `tests/php/Feature/ContactRouteFeatureTest.php`,
+    `tests/py/test_template_boundary.py`,
     `tests/py/test_template_slot_apache.py`, `tests/py/test_dev_template_root.py`
 
 ### V5 Deploy

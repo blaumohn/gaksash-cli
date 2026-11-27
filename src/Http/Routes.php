@@ -21,6 +21,17 @@ final class Routes
             $context->templateRoot,
             $context->appRoot
         );
+
+        $contact = $site->modulePath('contact');
+        if ($contact !== null) {
+            $app->get($contact, new ContactFormAction($context))
+                ->setName('contact.form')
+                ->add($lang);
+            $app->post($contact, new ContactSubmitAction($context))
+                ->setName('contact.submit')
+                ->add($lang);
+        }
+
         foreach ($site->pages() as $page) {
             $path = str_replace('{slug}', '{slug:[A-Za-z0-9_-]+}', $page['path']);
             $route = $app->get($path, new PageAction($context, $page['artifact']));
@@ -29,11 +40,6 @@ final class Routes
             }
             $route->add($lang);
         }
-
-        $app->group('/contact', function ($group) use ($context, $lang) {
-            $group->get('', new ContactFormAction($context))->setName('contact.form')->add($lang);
-            $group->post('', new ContactSubmitAction($context))->setName('contact.submit')->add($lang);
-        });
 
         $app->get('/captcha.png', new CaptchaPngAction($context))
             ->setName('captcha.png');

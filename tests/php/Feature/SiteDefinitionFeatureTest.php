@@ -86,6 +86,31 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
             ['pages' => [['path' => 'blog/{slug}'] + $page]],
         ];
         yield from self::invalidArtifacts($page);
+        yield from self::invalidModules($page);
+    }
+
+    private static function invalidModules(array $page): iterable
+    {
+        $module = ['module' => 'contact', 'path' => '/kontakt'];
+        $cases = [
+            '{slug} im Modulpfad' => [
+                ['path' => '/k/{slug}'] + $module,
+            ],
+            'unbekannter Schlüssel im Modul' => [
+                $module + ['unexpected' => true],
+            ],
+            'Modul ohne Pfad' => [['module' => 'contact']],
+            'Modul ohne Name' => [['path' => '/kontakt']],
+            'Modulpfad ohne führenden Schrägstrich' => [
+                ['path' => 'kontakt'] + $module,
+            ],
+            'Module als Zuordnung' => (object) ['contact' => $module],
+        ];
+        foreach ($cases as $case => $modules) {
+            yield $case => [
+                ['pages' => [$page], 'modules' => $modules],
+            ];
+        }
     }
 
     private static function invalidArtifacts(array $page): iterable
@@ -104,6 +129,156 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
                 ['pages' => [['artifact' => $artifact] + $page]],
             ];
         }
+    }
+
+    public function testKarriereDeclaresContactPath(): void
+    {
+        $site = SiteDefinition::load(
+            $this->projectTemplateRoot(),
+            $this->projectRoot()
+        );
+
+        self::assertSame('/contact', $site->modulePath('contact'));
+    }
+
+    public function testDefinitionWithoutModulesHasNoContactPath(): void
+    {
+        $site = $this->loadDefinition([
+            'pages' => [
+                ['path' => '/', 'artifact' => 'home/{lang}.html'],
+            ],
+        ]);
+
+        self::assertNull($site->modulePath('contact'));
+        self::assertCount(1, $site->pages());
+    }
+
+    /** @param list<string> $parts */
+    #[DataProvider('rejectedModules')]
+    public function testRejectsModuleWithReason(
+        array $definition,
+        array $parts
+    ): void {
+        try {
+            $this->loadDefinition($definition);
+            self::fail('RuntimeException erwartet');
+        } catch (RuntimeException $e) {
+            $parts[] = $this->root . self::SITE_FILE;
+            foreach ($parts as $part) {
+                self::assertStringContainsString(
+                    $part,
+                    $e->getMessage()
+                );
+            }
+        }
+    }
+
+    public static function rejectedModules(): iterable
+    {
+        $page = ['path' => '/cv', 'artifact' => 'cv.{lang}.html'];
+        $contact = ['module' => 'contact', 'path' => '/kontakt'];
+        yield 'unbekanntes Modul' => [
+            [
+                'pages' => [$page],
+                'modules' => [
+                    ['module' => 'newsletter', 'path' => '/n'],
+                ],
+            ],
+            ['newsletter', 'modules[0]', 'unbekanntes Modul'],
+        ];
+        yield 'doppeltes Modul' => [
+            [
+                'pages' => [$page],
+                'modules' => [$contact, ['path' => '/k2'] + $contact],
+            ],
+            ['contact', 'modules[1]', 'doppeltes Modul'],
+        ];
+        yield 'Modulpfad gleicht Seitenpfad' => [
+            [
+                'pages' => [$page],
+                'modules' => [['path' => '/cv'] + $contact],
+            ],
+            ['/cv', 'modules[0]', 'doppelter Pfad'],
+        ];
+        yield 'Seitenpfad doppelt' => [
+            ['pages' => [$page, $page]],
+            ['/cv', 'pages[1]', 'doppelter Pfad'],
+        ];
+        $reserved = ['/tasks/dispatch', 'fester Gerüst-Weg'];
+        yield 'Seitenpfad /tasks/dispatch' => [
+            ['pages' => [['path' => '/tasks/dispatch'] + $page]],
+            ['pages[0]', ...$reserved],
+        ];
+        yield 'Seitenpfad /tasks/{slug}' => [
+            [
+                'pages' => [[
+                    'path' => '/tasks/{slug}',
+                    'artifact' => 't/{lang}/{slug}.html',
+                ]],
+            ],
+            ['/tasks/{slug}', 'pages[0]', ...$reserved],
+        ];
+        yield 'Seitenpfad /{slug}/dispatch' => [
+            [
+                'pages' => [[
+                    'path' => '/{slug}/dispatch',
+                    'artifact' => 't/{lang}/{slug}.html',
+                ]],
+            ],
+            ['/{slug}/dispatch', 'pages[0]', ...$reserved],
+        ];
+        yield 'Modulpfad /tasks/dispatch' => [
+            [
+                'pages' => [$page],
+                'modules' => [['path' => '/tasks/dispatch'] + $contact],
+            ],
+            ['modules[0]', ...$reserved],
+        ];
+    }
+
+    #[DataProvider('allowedNearReservedPaths')]
+    public function testAllowsPathNearReservedRoute(string $path): void
+    {
+        $page = ['path' => '/', 'artifact' => 'home/{lang}.html'];
+        $site = $this->loadDefinition([
+            'pages' => [['path' => $path] + $page],
+            'modules' => [
+                ['module' => 'contact', 'path' => $path . '/k'],
+            ],
+        ]);
+
+        self::assertSame($path, $site->pages()[0]['path']);
+        self::assertSame($path . '/k', $site->modulePath('contact'));
+    }
+
+    public static function allowedNearReservedPaths(): iterable
+    {
+        yield '/tasks' => ['/tasks'];
+        yield '/tasks/dispatch/x' => ['/tasks/dispatch/x'];
+    }
+
+    public function testAllowsModulePathBelowSlugPage(): void
+    {
+        $site = $this->loadDefinition([
+            'pages' => [[
+                'path' => '/blog/{slug}',
+                'artifact' => 'blog/{lang}/{slug}.html',
+            ]],
+            'modules' => [
+                ['module' => 'contact', 'path' => '/blog/kontakt'],
+            ],
+        ]);
+
+        self::assertSame('/blog/kontakt', $site->modulePath('contact'));
+    }
+
+    private function loadDefinition(array $definition): SiteDefinition
+    {
+        file_put_contents(
+            $this->root . self::SITE_FILE,
+            Yaml::dump($definition, 4, flags: Yaml::DUMP_OBJECT_AS_MAP)
+        );
+        return SiteDefinition::load($this->templateRoot(), $this->root);
     }
 
     public function testRejectsMalformedYaml(): void
