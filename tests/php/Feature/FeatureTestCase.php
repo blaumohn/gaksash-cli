@@ -39,16 +39,18 @@ abstract class FeatureTestCase extends TestCase
             $this->projectRoot() . '/src/resources/build/schemas',
             $this->root . '/src/resources/build/schemas'
         );
-        $plan = '/src/resources/build/build-plan.yaml';
-        $this->copyFile(
-            $this->projectRoot() . $plan,
-            $this->root . $plan
-        );
-        $schema = '/src/resources/schemas/build-plan.schema.json';
-        $this->copyFile(
-            $this->projectRoot() . $schema,
-            $this->root . $schema
-        );
+        $definitionFiles = [
+            '/src/resources/build/build-plan.yaml',
+            '/src/resources/schemas/build-plan.schema.json',
+            '/src/resources/build/site.yaml',
+            '/src/resources/schemas/site.schema.json',
+        ];
+        foreach ($definitionFiles as $file) {
+            $this->copyFile(
+                $this->projectRoot() . $file,
+                $this->root . $file
+            );
+        }
         $this->copyFile(
             $this->projectRoot() . '/src/resources/nav.yaml',
             $this->root . '/src/resources/nav.yaml'
@@ -195,7 +197,7 @@ abstract class FeatureTestCase extends TestCase
         );
     }
 
-    private function copyDir(string $source, string $dest): void
+    protected function copyDir(string $source, string $dest): void
     {
         if (!is_dir($dest)) {
             mkdir($dest, 0775, true);

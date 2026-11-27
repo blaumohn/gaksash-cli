@@ -2,14 +2,13 @@
 
 namespace App\Http;
 
-use App\Http\Actions\BlogAction;
 use App\Http\Actions\TaskAction;
 use App\Http\Actions\CaptchaPngAction;
 use App\Http\Actions\ContactFormAction;
 use App\Http\Actions\ContactSubmitAction;
-use App\Http\Actions\CvAction;
-use App\Http\Actions\HomeAction;
+use App\Http\Actions\PageAction;
 use App\Http\Middleware\LangMiddleware;
+use App\Http\Middleware\TokenViewMiddleware;
 use Slim\App;
 
 final class Routes
@@ -18,12 +17,15 @@ final class Routes
     {
         $lang = new LangMiddleware($context);
 
-        $app->get('/', new HomeAction($context))->setName('home')->add($lang);
-        $app->get('/cv', new CvAction($context))->setName('cv')->add($lang);
-
-        $blog = new BlogAction($context);
-        $app->get('/blog', [$blog, 'invokeIndex'])->setName('blog.index')->add($lang);
-        $app->get('/blog/{slug}', [$blog, 'invokePost'])->setName('blog.post')->add($lang);
+        $site = SiteDefinition::load($context->appRoot);
+        foreach ($site->pages() as $page) {
+            $path = str_replace('{slug}', '{slug:[A-Za-z0-9_-]+}', $page['path']);
+            $route = $app->get($path, new PageAction($context, $page['artifact']));
+            if ($page['token_view']) {
+                $route->add(new TokenViewMiddleware($context));
+            }
+            $route->add($lang);
+        }
 
         $app->group('/contact', function ($group) use ($context, $lang) {
             $group->get('', new ContactFormAction($context))->setName('contact.form')->add($lang);

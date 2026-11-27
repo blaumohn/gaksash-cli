@@ -19,8 +19,9 @@ Deploy und Aufgabenkanal. Beispiele: `src/resources/pipeline-config/manifest.yam
 `src/Http/SiteHtmlCache.php`, `src/Http/Routes.php`,
 `src/cli/php/Site/SiteBuildService.php`, `src/cli/py/deploy/`,
 `src/Http/Task/TaskRunner.php`. Die Renderer-Liste steht in der
-Vorlage-Datei `src/resources/build/build-plan.yaml`; die Routen enthalten noch
-die Seitentypen der Vorlage (V4).
+Vorlage-Datei `src/resources/build/build-plan.yaml`. Die Seiten stehen in der
+Vorlage-Datei `src/resources/build/site.yaml`. `src/Http/Routes.php` registriert
+daraus die Seiten und fest nur die Gerüst-Module Kontakt, CAPTCHA und Aufgaben.
 
 ### Vorlage
 
@@ -105,8 +106,10 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 ### V4 Site-Definition
 
-- Regelt: Welche Seitentypen eine Site hat, mit Renderer, Route und
-  Dev-Beobachter je Typ. Der Build-Plan kennt zwei Builder-Arten: renderer
+- Regelt: Welche Renderer und Seiten eine Site hat und welche Dev-Beobachter
+  je Seitentyp laufen. Die Site-Definition legt für jede Seite Pfad,
+  Artefakt und optional `token_view` fest.
+  Der Build-Plan kennt zwei Builder-Arten: renderer
   (PHP-Renderer-Klasse) und command (externes Programm mit argv und
   outputs). Ein command-Eintrag startet ohne Shell im App-Root; die einzige
   Übergabe an das Programm sind die Umgebungsvariablen BUILD_CONTENT_PATH,
@@ -114,16 +117,22 @@ die CI-Geheimnisse und das Deploy-Ziel.
   (relativ zu BUILD_OUT_DIR, Platzhalter {lang}) werden vor dem Start
   entfernt und nach dem Lauf geprüft; Exit-Code ungleich 0 oder eine
   fehlende Ausgabe bricht den Build ab.
-- Stand: fehlt, Renderer-Liste deklariert; Routen und Dev-Beobachter noch
-  verstreut.
+- Stand: fehlt als vollständige Deklaration: Renderer-Liste und Seiten
+  deklariert; Dev-Beobachter und Navigationspfade noch verstreut.
 - Beleg:
   - Code: Renderer-Liste in `src/resources/build/build-plan.yaml` mit Schema
     `src/resources/schemas/build-plan.schema.json`, geladen von
     `src/cli/php/Site/BuildPlan.php`; Befehle in
-    `src/cli/php/Site/CommandBuilder.php`; Routen in `src/Http/Routes.php`,
+    `src/cli/php/Site/CommandBuilder.php`. `src/Http/SiteDefinition.php` lädt
+    `src/resources/build/site.yaml` und prüft sie gegen
+    `src/resources/schemas/site.schema.json`.
+    Die Auslieferung übernehmen `src/Http/Actions/PageAction.php` und
+    `src/Http/Middleware/TokenViewMiddleware.php`.
     Beobachter in `src/cli/py/dev/dev.py` (setup_watchers).
   - Test: `tests/php/Feature/BuildPlanFeatureTest.php`,
-    `tests/php/Feature/CommandBuilderFeatureTest.php`
+    `tests/php/Feature/CommandBuilderFeatureTest.php`,
+    `tests/php/Feature/SiteDefinitionFeatureTest.php`,
+    `tests/php/Feature/PageDeliveryFeatureTest.php`
 
 ### V5 Deploy
 
@@ -151,7 +160,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 ## Offen
 
-- V4: Renderer-Liste ist deklariert; Routen und Dev-Beobachter stehen noch
-  nicht in einer Deklaration.
+- V4: Dev-Beobachter in `src/cli/py/dev/dev.py` und fest verdrahtete
+  Navigationspfade in `src/cli/php/Site/SiteHeaderRenderer.php` (`$routes`).
 - V6: Aufgabennamen und Handler tragen Lebenslauf-Namen statt
   inhaltsneutraler Namen.

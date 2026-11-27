@@ -14,11 +14,13 @@ abstract class Action
 
     protected function renderError(ResponseInterface $response, string $key, string $lang, int $status): ResponseInterface
     {
-        $html = $this->context->htmlCache->getErrorFragmentForLang($key, $lang);
-        if ($html === null) {
-            throw new \RuntimeException("Error-Fragment fehlt ({$key}, {$lang}). ErrorRenderer muss zuerst laufen.");
-        }
-        return ResponseHelper::html($response, $html, $status);
+        return ResponseHelper::errorFragment(
+            $response,
+            $this->context->htmlCache,
+            $key,
+            $lang,
+            $status
+        );
     }
 
     protected function notFound(ResponseInterface $response, string $lang): ResponseInterface

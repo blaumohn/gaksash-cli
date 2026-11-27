@@ -7,6 +7,23 @@ use Slim\Psr7\Factory\StreamFactory;
 
 final class ResponseHelper
 {
+    public static function errorFragment(
+        ResponseInterface $response,
+        SiteHtmlCache $cache,
+        string $key,
+        string $lang,
+        int $status
+    ): ResponseInterface {
+        $html = $cache->getErrorFragmentForLang($key, $lang);
+        if ($html === null) {
+            throw new \RuntimeException(
+                "Error-Fragment fehlt ({$key}, {$lang}). "
+                    . 'ErrorRenderer muss zuerst laufen.'
+            );
+        }
+        return self::html($response, $html, $status);
+    }
+
     public static function html(ResponseInterface $response, string $html, int $status = 200): ResponseInterface
     {
         $response->getBody()->write($html);

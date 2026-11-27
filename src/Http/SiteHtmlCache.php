@@ -17,24 +17,18 @@ final class SiteHtmlCache
         $this->storage->ensureDir($this->cacheDir);
     }
 
-    public function getHomeHtmlForLang(string $lang): ?string
+    public function getPageHtml(string $relativePath): ?string
     {
-        return $this->storage->readText(Path::join($this->cacheDir, 'home', $lang, 'index.html'));
-    }
-
-    public function getBlogIndexHtmlForLang(string $lang): ?string
-    {
-        return $this->storage->readText(Path::join($this->cacheDir, 'blog', $lang, 'index.html'));
-    }
-
-    public function getBlogPostHtmlForLang(string $lang, string $slug): ?string
-    {
-        return $this->storage->readText(Path::join($this->cacheDir, 'blog', $lang, $slug . '.html'));
-    }
-
-    public function getPublicHtmlForLang(string $lang): ?string
-    {
-        return $this->storage->readText($this->publicPath($lang));
+        $path = Path::normalize($relativePath);
+        if (
+            str_contains($path, '..') || Path::isAbsolute($path)
+            || preg_match('/^[A-Za-z]:/', $path)
+        ) {
+            throw new \InvalidArgumentException(
+                "Ungültiger Artefaktpfad: {$relativePath}"
+            );
+        }
+        return $this->storage->readText(Path::join($this->cacheDir, $path));
     }
 
     public function getPrivateHtmlForLang(string $profile, string $lang): ?string

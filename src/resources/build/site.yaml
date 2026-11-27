@@ -1,0 +1,12 @@
+# Site-Definition der Vorlage: Seiten, die die Runtime ausliefert.
+# Schema: src/resources/schemas/site.schema.json
+pages:
+  - path: /
+    artifact: home/{lang}/index.html
+  - path: /cv
+    artifact: cv-public.{lang}.html
+    token_view: true
+  - path: /blog
+    artifact: blog/{lang}/index.html
+  - path: /blog/{slug}
+    artifact: blog/{lang}/{slug}.html
