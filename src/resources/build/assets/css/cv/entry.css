@@ -83,6 +83,10 @@
       gap: 0;
     }
 
+    .employment-company {
+      break-after: avoid;
+    }
+
     .section-experience {
       --experience-marker-inline-size: 0.5em;
       --experience-marker-stroke-size: 0.125rem;
@@ -204,7 +208,6 @@
 
     .skill-group {
       margin-bottom: 0;
-      break-inside: avoid;
     }
 
     .skill-level {
