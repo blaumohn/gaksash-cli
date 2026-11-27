@@ -39,6 +39,18 @@ variable-groups:
           Leere Werte, absolute Pfade und ..-Segmente sind unzulässig.
         example: "vorlagen/meine-vorlage"
 
+  site:
+    SITE_NAME:
+      sources: [file, local, cli]
+      meta:
+        desc: "Anzeigename der Site, den Vorlagen zeigen, z. B. in der Kopfzeile"
+        notes: >-
+          Wert je Pipeline. dev und preview tragen einen Demo-Wert im Repo;
+          der prod-Wert kommt nur aus .local/prod.yaml, der CLI oder der
+          GitHub-Umgebungsvariable SITE_NAME. Nicht mit name_kurz aus dem
+          Inhalt einer Vorlage oder mit SMTP_FROM_NAME verwechseln.
+        example: "Schuh-Studio Beispiel"
+
   content:
     CONTENT_PATH:
       meta:
@@ -198,6 +210,7 @@ phases:
     app:
       - APP_BASE_PATH
       - TEMPLATE_PATH
+    site: "*"
     content: "*"
 
   runtime:

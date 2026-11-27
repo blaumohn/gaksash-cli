@@ -210,6 +210,7 @@ final class BuildPlanFeatureTest extends FeatureTestCase
             'APP_BASE_PATH' => '/',
             'CONTENT_PATH' => 'vorlagen/karriere/fixtures',
             'TEMPLATE_PATH' => self::TEMPLATE_PATH,
+            'SITE_NAME' => 'Alex B.',
         ]);
     }
 

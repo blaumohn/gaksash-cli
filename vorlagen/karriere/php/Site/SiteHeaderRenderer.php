@@ -11,7 +11,7 @@ final class SiteHeaderRenderer extends BaseContentRenderer
 {
     public function render(OutputInterface $output): void
     {
-        $siteName = $this->loadSiteNameKurz();
+        $siteName = $this->config->get('SITE_NAME');
         $nav = $this->loadNav();
         $twig = $this->buildTwig();
         $storage = $this->buildStorage();

@@ -4,6 +4,9 @@ app:
   TRUST_PROXY: 0
   APP_LOG_CHANNEL: stderr
 
+site:
+  SITE_NAME: "Alex B."
+
 content:
   CONTENT_PATH: vorlagen/karriere/fixtures
   CONTENT_LANGS: "de,es"

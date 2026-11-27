@@ -147,6 +147,14 @@ cli config prod init
 The generated `.local/prod.yaml` carries a description and an example per
 variable as comments ([background](https://ysdani.com/blog/pipeline-spec-in-action)).
 
+Among them is `SITE_NAME` (group `site`), the display name of the site in the
+header. The repo holds no value for `prod`: you set it yourself, in
+`.local/prod.yaml` or as the GitHub variable `SITE_NAME` of the `prod`
+environment. Without it the deploy already stops in the step "Setup (prod)".
+Existing installations with a `.local/prod.yaml` add the value themselves,
+because `cli config prod init` stops there and leaves the file unchanged;
+`cli config prod lint` reports the missing value.
+
 After that: with real content instead of fixtures.
 
 The content is already local: `cli setup … --with-sample-content` (from the

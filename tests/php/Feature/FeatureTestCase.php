@@ -65,6 +65,7 @@ abstract class FeatureTestCase extends TestCase
             'APP_BASE_PATH' => '/',
             'CONTENT_PATH' => self::TEMPLATE_PATH . '/fixtures',
             'TEMPLATE_PATH' => self::TEMPLATE_PATH,
+            'SITE_NAME' => 'Alex B.',
         ]);
         $output = new NullOutput();
         $template = $this->templateRoot();

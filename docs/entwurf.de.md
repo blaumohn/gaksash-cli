@@ -56,6 +56,19 @@ die CI-Geheimnisse und das Deploy-Ziel.
   relativer Verzeichnispfad im App-Root außerhalb von public/, ohne
   Standardwert; dev, preview und prod wählen die mitgelieferte Vorlage
   explizit. CONTENT_PATH bleibt die eigenständige Wahl der Instanzdaten.
+  SITE_NAME (Gruppe site) ist der Anzeigename der Site, den Vorlagen zeigen;
+  die Karriere-Vorlage setzt ihn in die Kopfzeile, name_kurz bleibt Inhalt
+  der Vorlage für Lebenslauf, Fußzeile und Markdown. SITE_NAME gilt nur in
+  der Phase build und hat keinen Standardwert. dev und preview tragen den
+  Demo-Wert „Alex B.“ in den Pipeline-Dateien; prod hat im Repo keinen Wert,
+  der Mensch setzt ihn in .local/prod.yaml, per CLI oder als
+  GitHub-Variable SITE_NAME der Umgebung (deploy.yml reicht sie in der
+  Gruppe site an bin/cd weiter). Fehlt der prod-Wert, bricht der Deploy im
+  ersten Schritt „Setup (prod)“ mit „Fehlende Pflicht-Variable: SITE_NAME“
+  ab, weil die Bibliothek den Snapshot aller Phasen prüft. Bei einer
+  bestehenden .local/prod.yaml bricht cli config prod init ab und lässt sie
+  unverändert; cli config prod lint meldet dann den fehlenden Wert, und der
+  Mensch ergänzt SITE_NAME selbst.
 - Stand: gebaut
 - Beleg:
   - Code: `src/resources/pipeline-config/manifest.yaml`,
@@ -64,9 +77,13 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/resources/pipeline-config/prod.yaml`; Paket pipeline-config-spec/lib
     in `composer.json`.
     Auflösung der Vorlagenwurzel in `src/Http/TemplateRoot.php`.
+    Kopfzeile aus SITE_NAME in
+    `vorlagen/karriere/php/Site/SiteHeaderRenderer.php`, Weitergabe im Deploy
+    in `.github/workflows/deploy.yml`.
   - Test: `tests/php/ConfigCompiledTest.php`, `tests/php/ConfigCommandTest.php`,
     `tests/php/PipelineCommandConfigTest.php`, `tests/php/TemplateRootTest.php`,
-    `tests/php/Feature/TemplateRootFeatureTest.php`
+    `tests/php/Feature/TemplateRootFeatureTest.php`,
+    `tests/php/SiteHeaderRendererTest.php`
 
 ### V2 Build → Runtime
 
