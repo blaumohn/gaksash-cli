@@ -9,6 +9,8 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,7 +18,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from cli.py.dev.watchers import template_root  # noqa: E402
-from tests.py.template_app import make_app  # noqa: E402
+from tests.py.ports import free_port  # noqa: E402
+from tests.py.template_app import (  # noqa: E402
+    error_cases,
+    make_app,
+    template_root_error,
+)
 
 TEMPLATE = "vorlagen/andere"
 
@@ -53,19 +60,51 @@ class TemplateApp:
 
 
 class TemplateRootResolveTest(unittest.TestCase):
+    """resolve nutzt die Regeln und Meldungen von TemplateRoot."""
+
     def test_value_wins_over_environment(self):
         with tempfile.TemporaryDirectory() as base:
-            app = TemplateApp(base)
+            app = make_app(base, TEMPLATE)
             with patch.dict(os.environ, {"TEMPLATE_PATH": "fehlt"}):
                 self.assertEqual(
-                    str(app.template),
-                    template_root.resolve(str(app.app), TEMPLATE),
+                    os.path.realpath(app / TEMPLATE),
+                    template_root.resolve(str(app), TEMPLATE),
                 )
 
-    def test_missing_root_names_template_path(self):
+    def test_environment_is_used_without_value(self):
         with tempfile.TemporaryDirectory() as base:
-            with self.assertRaisesRegex(RuntimeError, "TEMPLATE_PATH"):
-                template_root.resolve(base, "vorlagen/fehlt")
+            app = make_app(base, TEMPLATE)
+            with patch.dict(os.environ, {"TEMPLATE_PATH": TEMPLATE}):
+                self.assertEqual(
+                    os.path.realpath(app / TEMPLATE),
+                    template_root.resolve(str(app)),
+                )
+
+    def test_empty_environment_value_is_checked(self):
+        with tempfile.TemporaryDirectory() as base:
+            app = make_app(base, TEMPLATE)
+            with (
+                patch.dict(os.environ, {"TEMPLATE_PATH": ""}),
+                self.assertRaises(RuntimeError) as raised,
+            ):
+                template_root.resolve(str(app))
+            self.assertEqual(
+                template_root_error(app, ""), str(raised.exception)
+            )
+
+    def test_error_cases_raise_message(self):
+        with tempfile.TemporaryDirectory() as base:
+            app = make_app(base, TEMPLATE)
+            for name, value in error_cases(app, TEMPLATE):
+                with (
+                    self.subTest(name),
+                    self.assertRaises(RuntimeError) as raised,
+                ):
+                    template_root.resolve(str(app), value)
+                self.assertEqual(
+                    template_root_error(app, value),
+                    str(raised.exception),
+                )
 
     def test_css_entries_point_into_selected_root(self):
         with tempfile.TemporaryDirectory() as base:
@@ -119,6 +158,20 @@ def contains(path, text):
     return path.is_file() and text in path.read_text(encoding="utf-8")
 
 
+def http_status(url):
+    """Status von GET url; Accept-Language vermeidet die Sprachwahl."""
+    request = urllib.request.Request(
+        url, headers={"Accept-Language": "de"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=2) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+    except OSError:
+        return None
+
+
 class DevServerTest(unittest.TestCase):
     """Gestarteter Dev-Server mit Vorlagenwahl aus .local/dev.yaml."""
 
@@ -127,12 +180,23 @@ class DevServerTest(unittest.TestCase):
             content = f"{TEMPLATE}/fixtures"
             app = make_app(base, TEMPLATE, LOCAL_YAML.format(content=content))
             log = Path(base) / "dev.log"
+            port = free_port()
+            url = f"http://127.0.0.1:{port}/"
             server = Running(
                 ["php", "bin/cli", "python", "dev", "--phase", "build",
-                 "src/cli/py/dev/dev.py", "--", "--build"],
+                 "src/cli/py/dev/dev.py", "--", "--build",
+                 "--port", str(port)],
                 app, log,
             )
             try:
+                self.assertTrue(
+                    wait_for(lambda: http_status(url) == 200, 60),
+                    f"{url}: {http_status(url)}\n{log.read_text()}",
+                )
+                self.assertTrue(
+                    wait_for(lambda: contains(log, url), 10),
+                    log.read_text(),
+                )
                 home = app / "var/cache/html/home/de/index.html"
                 css_out = app / "public/css/site.css"
                 self.assertTrue(

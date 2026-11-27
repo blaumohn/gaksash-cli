@@ -79,23 +79,6 @@ final class ConfigCommandTest extends TestCase
         self::assertStringContainsString('Config OK. Pipeline: preview', $tester->getDisplay());
     }
 
-    public function testInitFailsWhenLocalConfigAlreadyExists(): void
-    {
-        $root = $this->tempRoot();
-        $localFile = $root . self::LOCAL_PROD;
-        mkdir(dirname($localFile));
-        file_put_contents($localFile, "app:\n  APP_ROOT_URL: existing\n");
-        $tester = $this->runIn($root, [
-            'pipeline' => 'prod',
-            'action'   => 'init',
-        ]);
-        self::assertSame(1, $tester->getStatusCode());
-        self::assertStringContainsString(
-            'Config-Datei existiert bereits',
-            $tester->getDisplay()
-        );
-    }
-
     public function testProdLintFailsWithoutSiteName(): void
     {
         $tester = $this->runIn($this->tempRoot(), [
@@ -182,7 +165,7 @@ final class ConfigCommandTest extends TestCase
         self::assertContains($example, $block);
     }
 
-    public function testInitKeepsExistingProdFileAndLintFails(): void
+    public function testInitFailsOnExistingProdFileKeepsItAndLintReportsSiteName(): void
     {
         $root = $this->tempRoot();
         $file = $root . self::LOCAL_PROD;

@@ -1,9 +1,11 @@
-"""Ausführbares Gerüst nennt weder die Karriere-Wurzel noch abgelöste Quellorte.
+"""Ausführbares Gerüst nennt weder die Karriere-Wurzel noch
+abgelöste Quellorte.
 
-Geprüft werden PHP, Python, Shell, JS (auch unter public/) und Befehle in
-Paketdateien, auch wenn ein Pfad aus Segmenten zusammengesetzt ist
-('src', 'resources', 'templates' oder 'src' . '/resources'). Zulässig sind Konfiguration, Vorlage, Doku und
-Tests. Die öffentliche JS-Ausgabe ist keine Quellreferenz.
+Geprüft werden PHP, Python, Shell, JS (auch unter public/) und
+Befehle in Paketdateien, auch wenn ein Pfad aus Segmenten
+zusammengesetzt ist ('src', 'resources', 'templates' oder
+'src' . '/resources'). Zulässig sind Konfiguration, Vorlage, Doku
+und Tests. Die öffentliche JS-Ausgabe ist keine Quellreferenz.
 """
 
 import re
@@ -29,7 +31,8 @@ REPLACED_SOURCES = [
     *(f"src/cli/php/Site/{name}.php" for name in [
         "BlogIndexRenderer", "BlogPostRenderer", "BlogRendererBase",
         "ContactContentRenderer", "CvContentRenderer", "ErrorRenderer",
-        "HomeContentRenderer", "LangSelectRenderer", "SiteFooterRenderer",
+        "HomeContentRenderer", "LangSelectRenderer",
+        "SiteFooterRenderer",
         "SiteHeaderRenderer",
     ]),
     "src/Http/Cv/CvContent.php",
@@ -58,7 +61,8 @@ def joined_segments(text):
 
 def scaffold_files():
     listed = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+        ["git", "ls-files", "--cached", "--others",
+         "--exclude-standard"],
         cwd=ROOT, capture_output=True, text=True, check=True,
     ).stdout.split()
     for rel in sorted(set(listed)):
@@ -70,12 +74,22 @@ def scaffold_files():
             continue
         if rel.startswith("src/resources/pipeline-config/"):
             continue
-        if top in ("bin", "scripts") or rel.endswith(EXECUTABLE_SUFFIXES):
+        if (top in ("bin", "scripts")
+                or rel.endswith(EXECUTABLE_SUFFIXES)):
             yield rel
 
 
+def first_match(pattern, text):
+    """Treffer im Text oder in seinen zusammengesetzten Segmenten."""
+    for candidate in (text, joined_segments(text)):
+        match = pattern.search(candidate)
+        if match:
+            return match
+    return None
+
+
 class ScaffoldBoundaryTest(unittest.TestCase):
-    def test_pattern_detects_literal_and_joined_paths(self):
+    def test_pattern_finds_literal_and_joined(self):
         pattern = boundary_pattern()
         samples = [
             "cp -r " + TEMPLATE_ROOT + "/fixtures .",
@@ -95,7 +109,7 @@ class ScaffoldBoundaryTest(unittest.TestCase):
     def test_public_entry_point_is_scanned(self):
         self.assertIn("public/index.php", list(scaffold_files()))
 
-    def test_scaffold_code_names_no_template_paths(self):
+    def test_scaffold_names_no_template_paths(self):
         pattern = boundary_pattern()
         findings = []
         count = 0
@@ -105,11 +119,9 @@ class ScaffoldBoundaryTest(unittest.TestCase):
                 continue
             count += 1
             text = path.read_text(encoding="utf-8", errors="replace")
-            for candidate in (text, joined_segments(text)):
-                match = pattern.search(candidate)
-                if match:
-                    findings.append(f"{rel}: {match.group(0)}")
-                    break
+            match = first_match(pattern, text)
+            if match:
+                findings.append(f"{rel}: {match.group(0)}")
         self.assertGreater(count, 50)
         self.assertEqual([], findings)
 

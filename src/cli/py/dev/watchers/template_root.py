@@ -7,39 +7,38 @@ import subprocess
 ENTRIES_FILE = os.path.join("build", "assets", "css", "entries.json")
 
 
-def template_path(value=None):
-    """Konfigurierten Wert liefern.
+def _root_command(value):
+    """php bin/cli template dev root [WERT] mit der Wertherkunft.
 
-    Reihenfolge: übergebener Wert, Umgebungsvariable TEMPLATE_PATH,
-    sonst `php bin/cli config dev get TEMPLATE_PATH --phase build`.
+    Ein übergebener Wert (auch leer) geht vor, sonst die gesetzte
+    Umgebungsvariable TEMPLATE_PATH (auch leer). Ohne beide prüft
+    der Befehl den Wert der Pipeline-Konfiguration.
     """
-    for candidate in (value, os.environ.get("TEMPLATE_PATH")):
-        if candidate and candidate.strip():
-            return candidate.strip()
-    out = subprocess.run(
-        ["php", "bin/cli", "config", "dev", "get", "TEMPLATE_PATH",
-         "--phase", "build"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    lines = [line.strip() for line in out.splitlines() if line.strip()]
-    if not lines:
-        raise RuntimeError(
-            "TEMPLATE_PATH: kein Wert aus der Konfiguration"
-        )
-    return lines[-1]
+    cmd = ["php", "bin/cli", "template", "dev", "root"]
+    if value is None:
+        value = os.environ.get("TEMPLATE_PATH")
+    if value is not None:
+        cmd.append(value)
+    return cmd
 
 
 def resolve(root_path, value=None):
-    """Absolute Vorlagenwurzel; fehlende Wurzel ist ein Fehler."""
-    configured = template_path(value)
-    resolved = os.path.join(root_path, configured)
-    if not os.path.isdir(resolved):
+    """Kanonische Vorlagenwurzel nach App\\Http\\TemplateRoot.
+
+    Wirft RuntimeError mit der Meldung von TemplateRoot.
+    """
+    result = subprocess.run(
+        _root_command(value),
+        cwd=root_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
         raise RuntimeError(
-            f"TEMPLATE_PATH: Vorlagenwurzel fehlt: {resolved}"
+            result.stderr.strip() or result.stdout.strip()
         )
-    return resolved
+    return result.stdout.strip()
 
 
 def css_entries(template_root):

@@ -1,28 +1,35 @@
 // CSS-Einstiege der gewählten Vorlage (build/assets/css/entries.json).
 // Aufruf: node scripts/template-css.mjs build|lint
-// Vorlagenwahl: Umgebungsvariable TEMPLATE_PATH (von Pipeline-Kommandos
-// weitergegeben), sonst `php bin/cli config dev get TEMPLATE_PATH --phase build`.
-import { execFileSync, spawnSync } from 'node:child_process';
+// Vorlagenwurzel: `php bin/cli template dev root [WERT]` mit den Regeln von
+// App\Http\TemplateRoot. Ist die Umgebungsvariable TEMPLATE_PATH gesetzt
+// (auch leer), wird ihr Wert als WERT geprüft, sonst gilt die
+// Pipeline-Konfiguration.
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 
 const ENTRIES_FILE = path.join('build', 'assets', 'css', 'entries.json');
 
-function templatePath() {
-  const fromEnv = (process.env.TEMPLATE_PATH ?? '').trim();
-  if (fromEnv !== '') {
-    return fromEnv;
+class TemplateRootError extends Error {}
+
+function templateRoot() {
+  const args = ['bin/cli', 'template', 'dev', 'root'];
+  if (process.env.TEMPLATE_PATH !== undefined) {
+    args.push(process.env.TEMPLATE_PATH);
   }
-  const out = execFileSync(
-    'php',
-    ['bin/cli', 'config', 'dev', 'get', 'TEMPLATE_PATH', '--phase', 'build'],
-    { encoding: 'utf8' },
-  );
-  const value = out.trim().split('\n').pop()?.trim() ?? '';
-  if (value === '') {
-    throw new Error('TEMPLATE_PATH: kein Wert aus der Pipeline-Konfiguration');
+  const result = spawnSync('php', args, { encoding: 'utf8' });
+  if (result.error) {
+    throw result.error;
   }
-  return value;
+  if (result.status !== 0) {
+    throw new TemplateRootError(result.stderr);
+  }
+  const lines = result.stdout.split('\n').filter((line) => line.trim() !== '');
+  if (lines.length !== 1) {
+    throw new Error(`template root: unerwartete Ausgabe: ${result.stdout}`);
+  }
+  return lines[0].trim();
 }
 
 function readEntries(templateRoot) {
@@ -74,8 +81,12 @@ if (!task) {
   process.exit(2);
 }
 try {
-  process.exit(task(templatePath()));
+  process.exit(task(templateRoot()));
 } catch (error) {
-  console.error(error.message);
+  if (error instanceof TemplateRootError) {
+    process.stderr.write(error.message);
+  } else {
+    console.error(error.message);
+  }
   process.exit(1);
 }

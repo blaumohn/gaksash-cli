@@ -26,17 +26,14 @@ sys.path.insert(0, str(ROOT / "src"))
 from cli.py.deploy.sftp_deploy_uploader import (  # noqa: E402
     SftpDeployUploader,
 )
+from tests.py.ports import free_port  # noqa: E402
 
 APACHE = Path("/usr/sbin/apache2")
 MODULES = Path("/usr/lib/apache2/modules")
 TEMPLATE = "vorlagen/zweite-wurzel"
+PROBE = "probe-84448.txt"
+PROBE_BYTES = b"Gegenprobe 84448: nicht gesperrt\n"
 APP_COPY = ["src", "bin", "scripts", "public", "composer.json"]
-
-
-def free_port():
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
 
 
 def fetch(url):
@@ -122,6 +119,8 @@ class PackedSlotApacheTest(unittest.TestCase):
                     "tmp/ratelimit", "log"]:
             (cls.slot / "var" / sub).mkdir(parents=True, exist_ok=True)
         (cls.tmp / "deploy" / "log").mkdir(exist_ok=True)
+        probe = cls.slot / Path(TEMPLATE).parent / PROBE
+        probe.write_bytes(PROBE_BYTES)
 
     @classmethod
     def _start_apache(cls):
@@ -208,6 +207,13 @@ DirectoryIndex index.php
                 self.assertTrue((self.slot / TEMPLATE / rel).is_file())
                 status, _body = self._slot(f"/{TEMPLATE}/{rel}")
                 self.assertEqual(403, status)
+
+    def test_unlocked_template_parent_is_served(self):
+        parent = Path(TEMPLATE).parent
+        self.assertFalse((self.slot / parent / ".htaccess").exists())
+        status, body = self._slot(f"/{parent}/{PROBE}")
+        self.assertEqual(200, status, body[-2000:])
+        self.assertEqual(PROBE_BYTES, body)
 
 
 class SlotUploaderTemplateLockTest(unittest.TestCase):

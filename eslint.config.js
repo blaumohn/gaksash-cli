@@ -14,6 +14,7 @@ export default [
     files: [
       'eslint.config.js',
       'playwright.config.js',
+      'scripts/**/*.mjs',
       'tests/**/*.js',
       'tests/**/*.mjs'
     ],

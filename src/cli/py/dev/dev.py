@@ -15,6 +15,8 @@ logger = logging.getLogger(__name__)
 
 ROOT_PATH = os.getcwd()
 DEV_PIPELINE = "dev"
+DEFAULT_PORT = 8080
+HOST = "127.0.0.1"
 
 
 def main():
@@ -29,7 +31,7 @@ def main():
         supervisor = ProcessSupervisor()
         supervisor.install_signal_handlers()
 
-        start_php_server(root_path, supervisor)
+        start_php_server(root_path, supervisor, args.port)
         file_watcher = setup_watchers(
             supervisor,
             root_path
@@ -42,7 +44,20 @@ def main():
         sys.exit(1)
 
 
-def parse_args():
+def port_value(raw):
+    """Port 1 bis 65535, sonst Abbruch mit --port und dem Wert."""
+    try:
+        port = int(raw, 10)
+    except ValueError:
+        port = 0
+    if not 1 <= port <= 65535:
+        raise argparse.ArgumentTypeError(
+            f"ungültiger Port {raw!r} (erlaubt: 1 bis 65535)"
+        )
+    return port
+
+
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description="Dev-Server mit Watchern starten."
     )
@@ -51,11 +66,20 @@ def parse_args():
         action="store_true",
         help="CV-Build vor dem Start ausfuehren.",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--port",
+        type=port_value,
+        default=DEFAULT_PORT,
+        help=(
+            f"Port des PHP-Servers auf {HOST}"
+            " (Vorgabe: %(default)s)."
+        ),
+    )
+    return parser.parse_args(argv)
 
 
 def resolve_root_path():
-    return ROOT_PATH
+    return os.path.realpath(ROOT_PATH)
 
 
 def ensure_initial_build(args, root_path):
@@ -86,16 +110,18 @@ def setup_watchers(supervisor, root_path):
     return file_watcher
 
 
-def start_php_server(root_path, supervisor):
+def start_php_server(root_path, supervisor, port):
     cmd = [
         "php",
         "-S",
-        "127.0.0.1:8080",
+        f"{HOST}:{port}",
         "-t",
         "public",
         "scripts/php-dev-server-router.php",
     ]
-    return supervisor.start("php-server", cmd, cwd=root_path)
+    process = supervisor.start("php-server", cmd, cwd=root_path)
+    print(f"[dev] Dev-Server: http://{HOST}:{port}/", flush=True)
+    return process
 
 
 def start_css_watch(supervisor, template):
