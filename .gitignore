@@ -1,6 +1,7 @@
 AGENTS.md
 /vendor/
 /public/css
+/public/js
 /.phpunit.result.cache
 /.venv/
 /test-results/

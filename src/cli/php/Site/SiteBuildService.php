@@ -3,20 +3,33 @@
 namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
+use App\Http\TemplateRoot;
 use Symfony\Component\Console\Output\OutputInterface;
 
 final class SiteBuildService
 {
     /** @param ContentRendererInterface[] $renderers */
-    public function __construct(private readonly array $renderers) {}
+    public function __construct(
+        private readonly array $renderers,
+        private readonly ?StaticAssetCopier $staticAssets = null
+    ) {
+    }
 
     public static function create(ConfigValues $config, string $rootPath): self
     {
-        return new self(BuildPlan::load($rootPath)->renderers($config));
+        $templateRoot = TemplateRoot::resolve(
+            $rootPath,
+            $config->get(TemplateRoot::KEY)
+        );
+        return new self(
+            BuildPlan::load($rootPath, $templateRoot)->renderers($config),
+            new StaticAssetCopier($rootPath, $templateRoot)
+        );
     }
 
     public function build(OutputInterface $output): void
     {
+        $this->staticAssets?->copy($output);
         foreach ($this->renderers as $renderer) {
             $renderer->render($output);
         }

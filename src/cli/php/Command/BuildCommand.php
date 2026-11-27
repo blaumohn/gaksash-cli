@@ -4,6 +4,7 @@ namespace App\Cli\Command;
 
 use App\Cli\Site\SiteBuildService;
 use App\Cli\Site\SiteValidateService;
+use App\Http\TemplateRoot;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -93,7 +94,18 @@ final class BuildCommand extends BasePipelinePhaseCommand
 
     private function runCssBuild(OutputInterface $output): int
     {
-        $process = new Process(['npm', 'run', 'build:css'], $this->appRoot());
+        try {
+            $templatePath = $this->commandConfig()->get(TemplateRoot::KEY);
+            TemplateRoot::resolve($this->appRoot(), $templatePath);
+        } catch (\RuntimeException $e) {
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
+            return Command::FAILURE;
+        }
+        $process = new Process(
+            ['npm', 'run', 'build:css'],
+            $this->appRoot(),
+            [TemplateRoot::KEY => $templatePath]
+        );
         $process->run(function (string $type, string $buffer) use ($output): void {
             $output->write($buffer);
         });

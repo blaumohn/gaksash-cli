@@ -5,17 +5,17 @@ declare(strict_types=1);
 use App\Cli\CliContext;
 use App\Cli\Command\BuildCommand;
 use App\Cli\ConfigValues;
-use App\Cli\Site\BlogIndexRenderer;
-use App\Cli\Site\BlogPostRenderer;
+use Vorlage\Karriere\Site\BlogIndexRenderer;
+use Vorlage\Karriere\Site\BlogPostRenderer;
 use App\Cli\Site\BuildPlan;
 use App\Cli\Site\CommandBuilder;
-use App\Cli\Site\ContactContentRenderer;
-use App\Cli\Site\CvContentRenderer;
-use App\Cli\Site\ErrorRenderer;
-use App\Cli\Site\HomeContentRenderer;
-use App\Cli\Site\LangSelectRenderer;
-use App\Cli\Site\SiteFooterRenderer;
-use App\Cli\Site\SiteHeaderRenderer;
+use Vorlage\Karriere\Site\ContactContentRenderer;
+use Vorlage\Karriere\Site\CvContentRenderer;
+use Vorlage\Karriere\Site\ErrorRenderer;
+use Vorlage\Karriere\Site\HomeContentRenderer;
+use Vorlage\Karriere\Site\LangSelectRenderer;
+use Vorlage\Karriere\Site\SiteFooterRenderer;
+use Vorlage\Karriere\Site\SiteHeaderRenderer;
 use App\Cli\Site\SiteValidateService;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -35,10 +35,10 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         'command-fixture/all.txt',
     ];
     private const CONTENT_DIRS = [
-        'src/resources/fixtures/blog',
-        'src/resources/fixtures/home',
-        'src/resources/fixtures/lebenslauf',
-        'src/resources/contact',
+        'vorlagen/karriere/fixtures/blog',
+        'vorlagen/karriere/fixtures/home',
+        'vorlagen/karriere/fixtures/lebenslauf',
+        'vorlagen/karriere/contact',
     ];
     private const RENDERERS_BEFORE = [
         SiteHeaderRenderer::class,
@@ -77,7 +77,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
             $path = $this->outFile("command-fixture/{$name}.txt");
             self::assertFileExists($path);
         }
-        $contentPath = $this->root . '/src/resources/fixtures';
+        $contentPath = $this->root . '/vorlagen/karriere/fixtures';
         $outputPath = $this->outFile('command-fixture/de.txt');
         self::assertSame(
             [
@@ -104,7 +104,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
             ['renderer' => SiteFooterRenderer::class],
         ]);
 
-        $plan = BuildPlan::load($this->root);
+        $plan = BuildPlan::load($this->root, $this->templateRoot());
         $renderers = $plan->renderers($this->config());
 
         self::assertSame(
@@ -291,14 +291,14 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     private function writePlan(array $builders): void
     {
         file_put_contents(
-            $this->root . '/src/resources/build/build-plan.yaml',
+            $this->root . '/vorlagen/karriere/build/build-plan.yaml',
             Yaml::dump(['builders' => $builders], 4)
         );
     }
 
     private function planPath(): string
     {
-        return $this->root . '/src/resources/build/build-plan.yaml';
+        return $this->root . '/vorlagen/karriere/build/build-plan.yaml';
     }
 
     private function outFile(string $relative): string
@@ -311,7 +311,8 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         return new ConfigValues([
             'CONTENT_LANGS' => 'de,es',
             'APP_BASE_PATH' => '/',
-            'CONTENT_PATH' => 'src/resources/fixtures',
+            'CONTENT_PATH' => 'vorlagen/karriere/fixtures',
+            'TEMPLATE_PATH' => self::TEMPLATE_PATH,
         ]);
     }
 

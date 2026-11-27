@@ -1,5 +1,6 @@
 app:
   APP_BASE_PATH: "/"
+  TEMPLATE_PATH: vorlagen/karriere
   TRUST_PROXY: 1
   APP_LOG_CHANNEL: file
 

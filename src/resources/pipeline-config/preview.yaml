@@ -1,10 +1,11 @@
 app:
   APP_BASE_PATH: "/"
+  TEMPLATE_PATH: vorlagen/karriere
   TRUST_PROXY: 1
   APP_LOG_CHANNEL: stack
 
 content:
-  CONTENT_PATH: src/resources/fixtures
+  CONTENT_PATH: vorlagen/karriere/fixtures
   CONTENT_LANGS: "de,es"
 
 captcha:

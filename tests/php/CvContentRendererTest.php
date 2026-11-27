@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use App\Cli\ConfigValues;
-use App\Cli\Site\CvContentRenderer;
-use App\Http\Contact\ContactContent;
-use App\Http\Cv\CvContent;
-use App\Http\Cv\CvViewModelBuilder;
+use Vorlage\Karriere\Site\CvContentRenderer;
+use Vorlage\Karriere\Contact\ContactContent;
+use Vorlage\Karriere\Cv\CvContent;
+use Vorlage\Karriere\Cv\CvViewModelBuilder;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
 
@@ -204,7 +204,11 @@ final class CvContentRendererTest extends TestCase
 
     private function renderer(): CvContentRenderer
     {
-        return new CvContentRenderer(new ConfigValues(['APP_BASE_PATH' => '/']), $this->projectRoot());
+        return new CvContentRenderer(
+            new ConfigValues(['APP_BASE_PATH' => '/']),
+            $this->projectRoot(),
+            $this->projectRoot() . '/vorlagen/karriere'
+        );
     }
 
     private function projectRoot(): string
@@ -214,13 +218,13 @@ final class CvContentRendererTest extends TestCase
 
     private function validFixturePath(): string
     {
-        return dirname(__DIR__, 2) . '/src/resources/fixtures/lebenslauf/daten-demo.yaml';
+        return dirname(__DIR__, 2) . '/vorlagen/karriere/fixtures/lebenslauf/daten-demo.yaml';
     }
 
     private function contactData(): array
     {
         return Yaml::parseFile(
-            dirname(__DIR__, 2) . '/src/resources/fixtures/lebenslauf/kontaktdaten.yaml'
+            dirname(__DIR__, 2) . '/vorlagen/karriere/fixtures/lebenslauf/kontaktdaten.yaml'
         );
     }
 

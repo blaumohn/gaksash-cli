@@ -1,8 +1,10 @@
 <?php
 
-namespace App\Cli\Site;
+namespace Vorlage\Karriere\Site;
 
-use App\Http\Contact\ContactContent;
+use App\Cli\Site\BaseContentRenderer;
+use App\Cli\Site\LabelCatalog;
+use Vorlage\Karriere\Contact\ContactContent;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Yaml\Yaml;
@@ -79,7 +81,7 @@ final class ContactContentRenderer extends BaseContentRenderer
 
     private function labelsPath(): string
     {
-        return Path::join($this->rootPath, 'src', 'resources', 'build', 'labels.json');
+        return Path::join($this->templateRoot, 'build', 'labels.json');
     }
 
     private function generateTemplate(array $text): string
@@ -133,7 +135,7 @@ final class ContactContentRenderer extends BaseContentRenderer
 
     private function dataPath(): string
     {
-        return Path::join($this->rootPath, 'src', 'resources', 'contact', 'contact.yaml');
+        return Path::join($this->templateRoot, 'contact', 'contact.yaml');
     }
 
     private function templatePath(string $lang): string

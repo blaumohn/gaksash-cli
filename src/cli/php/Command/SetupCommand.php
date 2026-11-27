@@ -4,6 +4,7 @@ namespace App\Cli\Command;
 
 use App\Cli\PythonResolver;
 use App\Cli\Setup\SampleContentCopier;
+use App\Http\TemplateRoot;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -90,7 +91,11 @@ final class SetupCommand extends BasePipelinePhaseCommand
 
     private function sampleContentCopier(): SampleContentCopier
     {
-        return new SampleContentCopier($this->appRoot());
+        $templateRoot = TemplateRoot::resolve(
+            $this->appRoot(),
+            $this->commandConfig()->get(TemplateRoot::KEY)
+        );
+        return new SampleContentCopier($this->appRoot(), $templateRoot);
     }
 
     private function installPythonDeps(InputInterface $input, OutputInterface $output): bool

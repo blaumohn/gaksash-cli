@@ -36,13 +36,13 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
     private function buildDemoSite(): void
     {
         foreach (['blog', 'home', 'lebenslauf'] as $dir) {
-            $path = '/src/resources/fixtures/' . $dir;
+            $path = '/vorlagen/karriere/fixtures/' . $dir;
             $this->copyDir(
                 $this->projectRoot() . $path,
                 $this->root . $path
             );
         }
-        $contact = '/src/resources/contact';
+        $contact = '/vorlagen/karriere/contact';
         $this->copyDir(
             $this->projectRoot() . $contact,
             $this->root . $contact
@@ -120,7 +120,7 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
 
     public function testSiteDefinitionControlsRouteAndTokenView(): void
     {
-        $path = $this->root . '/src/resources/build/site.yaml';
+        $path = $this->root . '/vorlagen/karriere/build/site.yaml';
         file_put_contents($path, <<<'YAML'
             pages:
               - path: /profil

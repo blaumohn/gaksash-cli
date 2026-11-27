@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Contact;
+namespace Vorlage\Karriere\Contact;
 
 use App\Http\Lang\I18nResourceInterface;
 use App\Http\Lang\LanguageProjection;

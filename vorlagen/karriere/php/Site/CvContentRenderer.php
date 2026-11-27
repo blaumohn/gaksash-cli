@@ -1,11 +1,13 @@
 <?php
 
-namespace App\Cli\Site;
+namespace Vorlage\Karriere\Site;
 
+use App\Cli\Site\BaseContentRenderer;
+use App\Cli\Site\LabelCatalog;
 use App\Cli\ConfigValues;
-use App\Http\Contact\ContactContent;
-use App\Http\Cv\CvContent;
-use App\Http\Cv\CvViewModelBuilder;
+use Vorlage\Karriere\Contact\ContactContent;
+use Vorlage\Karriere\Cv\CvContent;
+use Vorlage\Karriere\Cv\CvViewModelBuilder;
 use App\Http\SchemaValidator;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
@@ -24,14 +26,17 @@ final class CvContentRenderer extends BaseContentRenderer
     private CvViewModelBuilder $viewBuilder;
     private string $labelsPath;
 
-    public function __construct(ConfigValues $config, string $rootPath)
-    {
-        parent::__construct($config, $rootPath);
+    public function __construct(
+        ConfigValues $config,
+        string $rootPath,
+        string $templateRoot
+    ) {
+        parent::__construct($config, $rootPath, $templateRoot);
         $this->htmlCache = $this->buildStorage();
         $this->validator = $this->buildValidator();
         $this->twig = $this->buildTwig();
         $this->viewBuilder = new CvViewModelBuilder();
-        $this->labelsPath = Path::join($rootPath, 'src', 'resources', 'build', 'labels.json');
+        $this->labelsPath = Path::join($templateRoot, 'build', 'labels.json');
     }
 
     public function sectionKey(): ?string
@@ -359,7 +364,7 @@ final class CvContentRenderer extends BaseContentRenderer
 
     private function buildValidator(): SchemaValidator
     {
-        $schema = Path::join($this->rootPath, 'src', 'resources', 'build', 'schemas', self::CV_SCHEMA);
+        $schema = Path::join($this->templateRoot, 'build', 'schemas', self::CV_SCHEMA);
         return new SchemaValidator($schema);
     }
 

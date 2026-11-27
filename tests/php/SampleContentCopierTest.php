@@ -24,7 +24,10 @@ final class SampleContentCopierTest extends TestCase
 
     public function testCopiesSampleContentToFixedTarget(): void
     {
-        $copier = new SampleContentCopier($this->root);
+        $copier = new SampleContentCopier(
+            $this->root,
+            $this->root . '/vorlagen/karriere'
+        );
 
         $target = $copier->copy();
 
@@ -35,7 +38,10 @@ final class SampleContentCopierTest extends TestCase
 
     public function testFailsWhenTargetAlreadyExists(): void
     {
-        $copier = new SampleContentCopier($this->root);
+        $copier = new SampleContentCopier(
+            $this->root,
+            $this->root . '/vorlagen/karriere'
+        );
         mkdir($copier->targetPath(), 0775, true);
 
         $this->expectException(\RuntimeException::class);
@@ -51,7 +57,7 @@ final class SampleContentCopierTest extends TestCase
             'home/home.yaml'             => "titel: Startseite\n",
         ];
         foreach ($fixtures as $rel => $content) {
-            $path = $this->root . '/src/resources/fixtures/' . $rel;
+            $path = $this->root . '/vorlagen/karriere/fixtures/' . $rel;
             $this->ensureDir(dirname($path));
             file_put_contents($path, $content);
         }

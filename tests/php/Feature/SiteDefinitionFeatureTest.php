@@ -8,11 +8,14 @@ use Symfony\Component\Yaml\Yaml;
 
 final class SiteDefinitionFeatureTest extends FeatureTestCase
 {
-    private const SITE_FILE = '/src/resources/build/site.yaml';
+    private const SITE_FILE = '/vorlagen/karriere/build/site.yaml';
 
     public function testDeclaredPagesMatchBuildArtifacts(): void
     {
-        $pages = SiteDefinition::load($this->projectRoot())->pages();
+        $pages = SiteDefinition::load(
+            $this->projectTemplateRoot(),
+            $this->projectRoot()
+        )->pages();
         $artifacts = file(
             __DIR__ . '/expected/build-artifacts.txt',
             FILE_IGNORE_NEW_LINES
@@ -57,7 +60,7 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage($path);
-        SiteDefinition::load($this->root);
+        SiteDefinition::load($this->templateRoot(), $this->root);
     }
 
     public static function invalidDefinitions(): iterable
@@ -110,7 +113,7 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage($path);
-        SiteDefinition::load($this->root);
+        SiteDefinition::load($this->templateRoot(), $this->root);
     }
 
     public function testRejectsMissingFile(): void
@@ -120,6 +123,6 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage($path);
-        SiteDefinition::load($this->root);
+        SiteDefinition::load($this->templateRoot(), $this->root);
     }
 }

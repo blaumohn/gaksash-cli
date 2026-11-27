@@ -6,11 +6,14 @@ use Symfony\Component\Filesystem\Path;
 
 final class SampleContentCopier
 {
-    private string $rootPath;
-
-    public function __construct(string $rootPath)
-    {
-        $this->rootPath = $rootPath;
+    /**
+     * @param string $rootPath App-Root (Ziel .local/content)
+     * @param string $templateRoot aufgelöste Vorlagenwurzel (Demo-Quelle)
+     */
+    public function __construct(
+        private readonly string $rootPath,
+        private readonly string $templateRoot
+    ) {
     }
 
     public function copy(): string
@@ -25,7 +28,7 @@ final class SampleContentCopier
 
     public function sourcePath(): string
     {
-        return Path::join($this->rootPath, 'src', 'resources', 'fixtures');
+        return Path::join($this->templateRoot, 'fixtures');
     }
 
     public function targetPath(): string

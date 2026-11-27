@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Cli\ConfigValues;
-use App\Cli\Site\ContactContentRenderer;
+use Vorlage\Karriere\Site\ContactContentRenderer;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Symfony\Component\Console\Output\NullOutput;
 
@@ -18,8 +18,8 @@ final class ContactFeatureTest extends FeatureTestCase
 
     private function copyContactResource(): void
     {
-        $src = $this->projectRoot() . '/src/resources/contact/contact.yaml';
-        $dest = $this->root . '/src/resources/contact/contact.yaml';
+        $src = $this->projectRoot() . '/vorlagen/karriere/contact/contact.yaml';
+        $dest = $this->root . '/vorlagen/karriere/contact/contact.yaml';
         if (!is_dir(dirname($dest))) {
             mkdir(dirname($dest), 0775, true);
         }
@@ -30,10 +30,14 @@ final class ContactFeatureTest extends FeatureTestCase
     {
         $config = new ConfigValues([
             'CONTENT_LANGS' => 'de,es',
-            'CONTENT_PATH' => 'src/resources/fixtures',
+            'CONTENT_PATH' => 'vorlagen/karriere/fixtures',
             'APP_BASE_PATH' => '/',
         ]);
-        $renderer = new ContactContentRenderer($config, $this->root);
+        $renderer = new ContactContentRenderer(
+            $config,
+            $this->root,
+            $this->templateRoot()
+        );
         $renderer->render(new NullOutput());
     }
 
@@ -41,10 +45,14 @@ final class ContactFeatureTest extends FeatureTestCase
     {
         $config = new ConfigValues([
             'CONTENT_LANGS' => ' , ',
-            'CONTENT_PATH' => 'src/resources/fixtures',
+            'CONTENT_PATH' => 'vorlagen/karriere/fixtures',
             'APP_BASE_PATH' => '/',
         ]);
-        $renderer = new ContactContentRenderer($config, $this->root);
+        $renderer = new ContactContentRenderer(
+            $config,
+            $this->root,
+            $this->templateRoot()
+        );
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Konfiguration ungültig: CONTENT_LANGS');

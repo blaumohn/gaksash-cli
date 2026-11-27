@@ -10,7 +10,7 @@ final class MarkdownContentRendererTest extends TestCase
 {
     public function testRendersTwigBeforeMarkdown(): void
     {
-        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/src/resources/templates');
+        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/vorlagen/karriere/templates');
         TwigFactory::configure($twig, '/basis');
         $renderer = new MarkdownContentRenderer($twig);
 
@@ -27,7 +27,7 @@ final class MarkdownContentRendererTest extends TestCase
 
     public function testStripsRawHtmlAndUnsafeLinks(): void
     {
-        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/src/resources/templates');
+        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/vorlagen/karriere/templates');
         $renderer = new MarkdownContentRenderer($twig);
 
         $html = (string) $renderer->render(
@@ -43,7 +43,7 @@ final class MarkdownContentRendererTest extends TestCase
 
     public function testInternalLinkWithExistingQueryKeepsItAndAppendsLang(): void
     {
-        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/src/resources/templates');
+        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/vorlagen/karriere/templates');
         $renderer = new MarkdownContentRenderer($twig);
 
         $html = (string) $renderer->render(
@@ -58,7 +58,7 @@ final class MarkdownContentRendererTest extends TestCase
 
     public function testInternalLinkWithExplicitLangIsNotOverridden(): void
     {
-        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/src/resources/templates');
+        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/vorlagen/karriere/templates');
         $renderer = new MarkdownContentRenderer($twig);
 
         $html = (string) $renderer->render(
@@ -73,7 +73,7 @@ final class MarkdownContentRendererTest extends TestCase
 
     public function testInternalLinkWithFragmentKeepsFragmentAfterLang(): void
     {
-        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/src/resources/templates');
+        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/vorlagen/karriere/templates');
         $renderer = new MarkdownContentRenderer($twig);
 
         $html = (string) $renderer->render(
@@ -88,7 +88,7 @@ final class MarkdownContentRendererTest extends TestCase
 
     public function testExternalLinkIsNotChanged(): void
     {
-        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/src/resources/templates');
+        $twig = TwigFactory::create(dirname(__DIR__, 2) . '/vorlagen/karriere/templates');
         $renderer = new MarkdownContentRenderer($twig);
 
         $html = (string) $renderer->render(

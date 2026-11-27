@@ -78,7 +78,7 @@ abstract class BaseContentRenderer extends BaseSchemaValidator implements Conten
 
     protected function buildTwig(): Environment
     {
-        $twig = TwigFactory::create(Path::join($this->rootPath, 'src', 'resources', 'templates'));
+        $twig = TwigFactory::create(Path::join($this->templateRoot, 'templates'));
         TwigFactory::configure($twig, $this->resolveBasePath());
         return $twig;
     }

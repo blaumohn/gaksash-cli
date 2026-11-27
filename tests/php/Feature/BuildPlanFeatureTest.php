@@ -7,18 +7,18 @@ use App\Cli\Command\BuildCommand;
 use App\Cli\Command\PublishCommand;
 use App\Cli\Command\TemplateCommand;
 use App\Cli\ConfigValues;
-use App\Cli\Site\BlogIndexRenderer;
-use App\Cli\Site\BlogPostRenderer;
+use Vorlage\Karriere\Site\BlogIndexRenderer;
+use Vorlage\Karriere\Site\BlogPostRenderer;
 use App\Cli\Site\BuildPlan;
-use App\Cli\Site\ContactContentRenderer;
-use App\Cli\Site\CvContentRenderer;
-use App\Cli\Site\ErrorRenderer;
-use App\Cli\Site\HomeContentRenderer;
+use Vorlage\Karriere\Site\ContactContentRenderer;
+use Vorlage\Karriere\Site\CvContentRenderer;
+use Vorlage\Karriere\Site\ErrorRenderer;
+use Vorlage\Karriere\Site\HomeContentRenderer;
 use App\Cli\Site\LabelsValidator;
-use App\Cli\Site\LangSelectRenderer;
+use Vorlage\Karriere\Site\LangSelectRenderer;
 use App\Cli\Site\SiteBuildService;
-use App\Cli\Site\SiteFooterRenderer;
-use App\Cli\Site\SiteHeaderRenderer;
+use Vorlage\Karriere\Site\SiteFooterRenderer;
+use Vorlage\Karriere\Site\SiteHeaderRenderer;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -38,7 +38,10 @@ final class BuildPlanFeatureTest extends FeatureTestCase
 
     public function testRealPlanFileListsRenderersInBuildOrder(): void
     {
-        $plan = BuildPlan::load($this->projectRoot());
+        $plan = BuildPlan::load(
+            $this->projectRoot(),
+            $this->projectTemplateRoot()
+        );
         $renderers = $plan->renderers($this->config());
 
         self::assertSame(
@@ -205,13 +208,14 @@ final class BuildPlanFeatureTest extends FeatureTestCase
         return new ConfigValues([
             'CONTENT_LANGS' => 'de,es',
             'APP_BASE_PATH' => '/',
-            'CONTENT_PATH' => 'src/resources/fixtures',
+            'CONTENT_PATH' => 'vorlagen/karriere/fixtures',
+            'TEMPLATE_PATH' => self::TEMPLATE_PATH,
         ]);
     }
 
     private function planPath(): string
     {
-        return $this->root . '/src/resources/build/build-plan.yaml';
+        return $this->root . '/vorlagen/karriere/build/build-plan.yaml';
     }
 
     private function writePlan(string $yaml): void

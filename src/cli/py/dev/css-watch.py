@@ -1,9 +1,10 @@
+import os
 import signal
 import subprocess
 import sys
 import time
 
-from cli.py.dev.watchers import css
+from cli.py.dev.watchers import css, template_root
 
 
 def terminate_processes(processes, exit_code):
@@ -40,7 +41,9 @@ def main():
     signal.signal(signal.SIGINT, handle_signal)
     signal.signal(signal.SIGTERM, handle_signal)
 
-    processes.extend(css.start())
+    root = template_root.resolve(os.getcwd())
+    entries = template_root.css_entries(root)
+    processes.extend(css.start(css.commands(entries)))
     run_event_loop(processes)
 
 

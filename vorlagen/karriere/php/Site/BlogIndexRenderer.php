@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Cli\Site;
+namespace Vorlage\Karriere\Site;
 
 use App\Cli\ConfigValues;
 use App\Http\Storage\FileStorage;
@@ -15,9 +15,12 @@ final class BlogIndexRenderer extends BlogRendererBase
     private Environment $twig;
     private FileStorage $storage;
 
-    public function __construct(ConfigValues $config, string $rootPath)
-    {
-        parent::__construct($config, $rootPath);
+    public function __construct(
+        ConfigValues $config,
+        string $rootPath,
+        string $templateRoot
+    ) {
+        parent::__construct($config, $rootPath, $templateRoot);
         $this->twig = $this->buildTwig();
         $this->storage = new FileStorage();
     }

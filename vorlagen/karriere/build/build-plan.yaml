@@ -1,0 +1,12 @@
+# Build-Plan der Vorlage: Builder in Ausführungsreihenfolge.
+# Schema: src/resources/schemas/build-plan.schema.json
+builders:
+  - renderer: Vorlage\Karriere\Site\SiteHeaderRenderer
+  - renderer: Vorlage\Karriere\Site\SiteFooterRenderer
+  - renderer: Vorlage\Karriere\Site\LangSelectRenderer
+  - renderer: Vorlage\Karriere\Site\ErrorRenderer
+  - renderer: Vorlage\Karriere\Site\CvContentRenderer
+  - renderer: Vorlage\Karriere\Site\BlogIndexRenderer
+  - renderer: Vorlage\Karriere\Site\BlogPostRenderer
+  - renderer: Vorlage\Karriere\Site\HomeContentRenderer
+  - renderer: Vorlage\Karriere\Site\ContactContentRenderer

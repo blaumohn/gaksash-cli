@@ -103,28 +103,28 @@ final class CvBuildCommandFeatureTest extends FeatureTestCase
         $root = $this->root . '/' . $name;
         mkdir($root . '/lebenslauf', 0775, true);
         copy(
-            $this->projectRoot() . '/src/resources/fixtures/lebenslauf/daten-demo.yaml',
+            $this->projectRoot() . '/vorlagen/karriere/fixtures/lebenslauf/daten-demo.yaml',
             $root . '/lebenslauf/daten-sonderpfad.yaml'
         );
         copy(
-            $this->projectRoot() . '/src/resources/fixtures/lebenslauf/kontaktdaten.yaml',
+            $this->projectRoot() . '/vorlagen/karriere/fixtures/lebenslauf/kontaktdaten.yaml',
             $root . '/lebenslauf/kontaktdaten.yaml'
         );
         mkdir($root . '/blog', 0775, true);
         mkdir($root . '/home', 0775, true);
         copy(
-            $this->projectRoot() . '/src/resources/fixtures/home/home.yaml',
+            $this->projectRoot() . '/vorlagen/karriere/fixtures/home/home.yaml',
             $root . '/home/home.yaml'
         );
         mkdir($root . '/site', 0775, true);
         copy(
-            $this->projectRoot() . '/src/resources/fixtures/site/site.yaml',
+            $this->projectRoot() . '/vorlagen/karriere/fixtures/site/site.yaml',
             $root . '/site/site.yaml'
         );
-        mkdir($this->root . '/src/resources/contact', 0775, true);
+        mkdir($this->root . '/vorlagen/karriere/contact', 0775, true);
         copy(
-            $this->projectRoot() . '/src/resources/contact/contact.yaml',
-            $this->root . '/src/resources/contact/contact.yaml'
+            $this->projectRoot() . '/vorlagen/karriere/contact/contact.yaml',
+            $this->root . '/vorlagen/karriere/contact/contact.yaml'
         );
     }
 

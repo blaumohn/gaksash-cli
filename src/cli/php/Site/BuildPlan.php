@@ -10,10 +10,14 @@ use Symfony\Component\Yaml\Yaml;
 
 /**
  * Build-Plan der Vorlage: welche Builder in welcher Reihenfolge laufen.
- * Quelle ist src/resources/build/build-plan.yaml.
+ * Quelle ist build/build-plan.yaml unter der gewählten Vorlagenwurzel.
+ * Ein optionaler Einstieg autoload.php der Vorlage wird vor der Prüfung
+ * der Renderer-Klassen eingebunden.
  */
 final class BuildPlan
 {
+    public const AUTOLOAD_FILE = 'autoload.php';
+
     /**
      * Einträge in Dateireihenfolge: Renderer-Klasse oder Befehl.
      *
@@ -26,16 +30,21 @@ final class BuildPlan
      */
     private function __construct(
         private readonly array $entries,
-        private readonly string $rootPath
+        private readonly string $rootPath,
+        private readonly string $templateRoot
     ) {
     }
 
-    public static function load(string $rootPath): self
-    {
+    /**
+     * @param string $rootPath App-Root (Ausgabe, Arbeitsordner)
+     * @param string $templateRoot aufgelöste Vorlagenwurzel
+     */
+    public static function load(
+        string $rootPath,
+        string $templateRoot
+    ): self {
         $planPath = Path::join(
-            $rootPath,
-            'src',
-            'resources',
+            $templateRoot,
             'build',
             'build-plan.yaml'
         );
@@ -72,12 +81,23 @@ final class BuildPlan
             );
         }
 
+        self::loadTemplateAutoload($templateRoot);
+
         $entries = [];
         foreach ($data['builders'] as $index => $entry) {
             $entries[] = self::entry($entry, $index + 1, $planPath);
         }
 
-        return new self($entries, $rootPath);
+        return new self($entries, $rootPath, $templateRoot);
+    }
+
+    private static function loadTemplateAutoload(
+        string $templateRoot
+    ): void {
+        $autoload = Path::join($templateRoot, self::AUTOLOAD_FILE);
+        if (is_file($autoload)) {
+            require_once $autoload;
+        }
     }
 
     /** @return ContentRendererInterface[] */
@@ -87,7 +107,11 @@ final class BuildPlan
         foreach ($this->entries as $entry) {
             if (isset($entry['renderer'])) {
                 $class = $entry['renderer'];
-                $renderers[] = new $class($config, $this->rootPath);
+                $renderers[] = new $class(
+                    $config,
+                    $this->rootPath,
+                    $this->templateRoot
+                );
                 continue;
             }
             $renderers[] = new CommandBuilder(

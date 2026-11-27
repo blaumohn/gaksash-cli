@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Cli\Site;
+namespace Vorlage\Karriere\Site;
 
+use App\Cli\Site\BaseContentRenderer;
 use App\Cli\ConfigValues;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
@@ -14,16 +15,19 @@ final class ErrorRenderer extends BaseContentRenderer
 
     private Environment $twig;
 
-    public function __construct(ConfigValues $config, string $rootPath)
-    {
-        parent::__construct($config, $rootPath);
+    public function __construct(
+        ConfigValues $config,
+        string $rootPath,
+        string $templateRoot
+    ) {
+        parent::__construct($config, $rootPath, $templateRoot);
         $this->twig = $this->buildTwig();
     }
 
     /** @return array<array{resourcePath: string, cacheKey: string, label: string}> */
-    public static function entries(string $rootPath): array
+    public static function entries(string $templateRoot): array
     {
-        $baseDir = Path::join($rootPath, 'src', 'resources', 'error');
+        $baseDir = Path::join($templateRoot, 'error');
         return [
             [
                 'resourcePath' => Path::join($baseDir, 'not-found.yaml'),
@@ -46,7 +50,7 @@ final class ErrorRenderer extends BaseContentRenderer
     public function validateContent(OutputInterface $output): bool
     {
         $allValid = true;
-        foreach (self::entries($this->rootPath) as $entry) {
+        foreach (self::entries($this->templateRoot) as $entry) {
             if (!$this->validateYamlFile($entry['resourcePath'], self::SCHEMA, $entry['label'], $output)) {
                 $allValid = false;
             }
@@ -56,7 +60,7 @@ final class ErrorRenderer extends BaseContentRenderer
 
     public function render(OutputInterface $output): void
     {
-        foreach (self::entries($this->rootPath) as $entry) {
+        foreach (self::entries($this->templateRoot) as $entry) {
             $this->renderEntry($entry, $output);
         }
     }

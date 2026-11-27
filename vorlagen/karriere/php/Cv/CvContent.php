@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Cv;
+namespace Vorlage\Karriere\Cv;
 
 use App\Http\Lang\I18nResourceInterface;
 use App\Http\Lang\LanguageProjection;

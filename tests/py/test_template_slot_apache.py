@@ -1,0 +1,238 @@
+"""Gepackter App-Slot mit abweichender Vorlagenwurzel unter echtem Apache.
+
+Baut die echte Karriere-Vorlage aus einer abweichenden TEMPLATE_PATH-Wurzel,
+packt den Slot mit prepare_deploy_dir/verify_artifact aus
+scripts/pipeline_lib.sh und startet Apache (mod_php, .htaccess aktiv):
+ein VHost mit public/ als DocumentRoot für die Site, ein zweiter mit dem
+App-Slot als DocumentRoot, damit die Sperrdatei der Vorlage selbst greift.
+"""
+
+import json
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from unittest.mock import MagicMock
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from cli.py.deploy.sftp_deploy_uploader import (  # noqa: E402
+    SftpDeployUploader,
+)
+
+APACHE = Path("/usr/sbin/apache2")
+MODULES = Path("/usr/lib/apache2/modules")
+TEMPLATE = "vorlagen/zweite-wurzel"
+APP_COPY = ["src", "bin", "scripts", "public", "composer.json"]
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def fetch(url):
+    try:
+        with urllib.request.urlopen(url, timeout=10) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read()
+
+
+def run(cmd, cwd):
+    result = subprocess.run(
+        cmd, cwd=cwd, capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        raise AssertionError(
+            f"{cmd} scheiterte ({result.returncode}):\n"
+            f"{result.stdout}\n{result.stderr}"
+        )
+    return result.stdout
+
+
+class PackedSlotApacheTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not APACHE.is_file():
+            raise AssertionError(f"Apache fehlt: {APACHE}")
+        cls.tmp = Path(tempfile.mkdtemp(prefix="slot-84442-"))
+        cls.app = cls.tmp / "app"
+        cls.slot = cls.tmp / "deploy" / "app-a"
+        cls._prepare_app()
+        cls._build_and_pack()
+        cls._start_apache()
+
+    @classmethod
+    def tearDownClass(cls):
+        pid = cls.tmp / "httpd.pid"
+        if pid.is_file():
+            subprocess.run(
+                [str(APACHE), "-f", str(cls.tmp / "httpd.conf"), "-k",
+                 "stop"],
+                check=False,
+                capture_output=True,
+            )
+            for _ in range(50):
+                if not pid.exists():
+                    break
+                time.sleep(0.1)
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    @classmethod
+    def _prepare_app(cls):
+        cls.app.mkdir()
+        for name in APP_COPY:
+            source = ROOT / name
+            target = cls.app / name
+            if source.is_dir():
+                shutil.copytree(
+                    source, target, symlinks=True,
+                    ignore=shutil.ignore_patterns("__pycache__", "css", "js"),
+                )
+            else:
+                shutil.copy2(source, target)
+        (cls.app / "vendor").symlink_to(ROOT / "vendor")
+        shutil.copytree(ROOT / "vorlagen" / "karriere", cls.app / TEMPLATE)
+        for sub in ["cache/html", "cache/templates", "config", "log"]:
+            (cls.app / "var" / sub).mkdir(parents=True, exist_ok=True)
+
+    @classmethod
+    def _build_and_pack(cls):
+        overrides = json.dumps({
+            "TEMPLATE_PATH": TEMPLATE,
+            "CONTENT_PATH": f"{TEMPLATE}/fixtures",
+        })
+        run(["php", "bin/cli", "build", "dev", "site",
+             "--overrides", overrides], cls.app)
+        script = (
+            'set -e; . scripts/pipeline_lib.sh; '
+            'prepare_deploy_dir "$1"; verify_artifact "$1"'
+        )
+        run(["bash", "-c", script, "_", str(cls.slot)], cls.app)
+        for sub in ["state/locks", "state/tokens", "tmp/captcha",
+                    "tmp/ratelimit", "log"]:
+            (cls.slot / "var" / sub).mkdir(parents=True, exist_ok=True)
+        (cls.tmp / "deploy" / "log").mkdir(exist_ok=True)
+
+    @classmethod
+    def _start_apache(cls):
+        cls.site_port = free_port()
+        cls.slot_port = free_port()
+        modules = {
+            "mpm_prefork_module": "mod_mpm_prefork.so",
+            "authz_core_module": "mod_authz_core.so",
+            "dir_module": "mod_dir.so",
+            "mime_module": "mod_mime.so",
+            "rewrite_module": "mod_rewrite.so",
+            "php_module": "libphp8.2.so",
+        }
+        loads = "\n".join(
+            f"LoadModule {name} {MODULES / so}"
+            for name, so in modules.items()
+        )
+        conf = f"""ServerRoot "{cls.tmp}"
+ServerName 127.0.0.1
+Listen 127.0.0.1:{cls.site_port}
+Listen 127.0.0.1:{cls.slot_port}
+{loads}
+PidFile "{cls.tmp}/httpd.pid"
+ErrorLog "{cls.tmp}/error.log"
+TypesConfig /etc/mime.types
+DirectoryIndex index.php
+<FilesMatch "\\.php$">
+    SetHandler application/x-httpd-php
+</FilesMatch>
+<Directory />
+    AllowOverride All
+    Require all granted
+</Directory>
+<VirtualHost 127.0.0.1:{cls.site_port}>
+    DocumentRoot "{cls.slot}/public"
+</VirtualHost>
+<VirtualHost 127.0.0.1:{cls.slot_port}>
+    DocumentRoot "{cls.slot}"
+</VirtualHost>
+"""
+        (cls.tmp / "httpd.conf").write_text(conf, encoding="utf-8")
+        run([str(APACHE), "-f", str(cls.tmp / "httpd.conf"), "-k", "start"],
+            cls.tmp)
+        for _ in range(100):
+            try:
+                with socket.create_connection(
+                    ("127.0.0.1", cls.site_port), timeout=0.2
+                ):
+                    return
+            except OSError:
+                time.sleep(0.1)
+        raise AssertionError("Apache startet nicht")
+
+    def _site(self, path):
+        return fetch(f"http://127.0.0.1:{self.site_port}{path}")
+
+    def _slot(self, path):
+        return fetch(f"http://127.0.0.1:{self.slot_port}{path}")
+
+    def test_artifact_contains_template_sources_and_lock(self):
+        lock = self.slot / TEMPLATE / ".htaccess"
+        self.assertEqual("Require all denied", lock.read_text().strip())
+        self.assertTrue((self.slot / TEMPLATE / "build/site.yaml").is_file())
+        self.assertTrue(
+            (self.slot / TEMPLATE / "templates/base.html.twig").is_file()
+        )
+        self.assertFalse((self.slot / "vorlagen" / "karriere").exists())
+
+    def test_site_route_is_served_from_packed_slot(self):
+        status, body = self._site("/?lang=de")
+        self.assertEqual(200, status, body[-2000:])
+        expected = (self.app / "var/cache/html/home/de/index.html")
+        self.assertEqual(expected.read_bytes(), body)
+
+    def test_static_js_from_template_list_is_served(self):
+        status, body = self._site("/js/cv/tag-breite.js")
+        self.assertEqual(200, status)
+        source = self.app / TEMPLATE / "build/assets/js/cv/tag-breite.js"
+        self.assertEqual(source.read_bytes(), body)
+
+    def test_template_files_are_denied_in_slot(self):
+        for rel in ["build/site.yaml", "templates/base.html.twig"]:
+            with self.subTest(rel=rel):
+                self.assertTrue((self.slot / TEMPLATE / rel).is_file())
+                status, _body = self._slot(f"/{TEMPLATE}/{rel}")
+                self.assertEqual(403, status)
+
+
+class SlotUploaderTemplateLockTest(unittest.TestCase):
+    def test_uploads_template_lock_with_staging_tree(self):
+        with tempfile.TemporaryDirectory() as staging:
+            staging_dir = Path(staging)
+            index = staging_dir / "public" / "index.php"
+            index.parent.mkdir(parents=True)
+            index.write_text(
+                "$vendorDir  = $appSlot . '/vendor';\n", encoding="utf-8"
+            )
+            lock = staging_dir / TEMPLATE / ".htaccess"
+            lock.parent.mkdir(parents=True)
+            lock.write_text("Require all denied\n", encoding="utf-8")
+            client = MagicMock()
+            client.mkdir_p.return_value = True
+            uploader = SftpDeployUploader(
+                client, staging_dir, "run-1", lambda: "x", lambda _: None
+            )
+
+            uploader.upload_app_tree("app-b", "vendor-a")
+
+            remote = [call.args[1] for call in client.put_file.call_args_list]
+            self.assertIn(f"app-b/{TEMPLATE}/.htaccess", remote)
+
+
+if __name__ == "__main__":
+    unittest.main()

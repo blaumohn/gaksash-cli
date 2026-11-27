@@ -5,6 +5,9 @@ import subprocess
 
 logger = logging.getLogger(__name__)
 
+CSS_DIR = os.path.join("build", "assets", "css")
+
+
 def resolve_postcss_cmd():
     local = os.path.join(os.getcwd(), "node_modules", ".bin", "postcss")
     if os.path.exists(local):
@@ -14,37 +17,26 @@ def resolve_postcss_cmd():
     return ["npx", "postcss"]
 
 
-POSTCSS_CMD = resolve_postcss_cmd()
-
-COMMANDS = [
-    POSTCSS_CMD
-    + [
-        "src/resources/build/assets/css/cv/index.css",
-        "-o",
-        "public/css/cv.css",
-        "--watch",
-    ],
-    POSTCSS_CMD
-    + [
-        "src/resources/build/assets/css/site.css",
-        "-o",
-        "public/css/site.css",
-        "--watch",
-    ],
-]
+def commands(entries):
+    """postcss-Watch-Befehle je Eintrag der CSS-Eingangsliste."""
+    postcss = resolve_postcss_cmd()
+    return [
+        postcss + [source, "-o", target, "--watch"]
+        for source, target in entries
+    ]
 
 
-def start():
+def start(cmds):
     processes = []
-    for cmd in COMMANDS:
+    for cmd in cmds:
         logger.info("css watch started: %s", " ".join(cmd))
         processes.append(subprocess.Popen(cmd))
     return processes
 
 
-def files_fn():
+def files_fn(template_root):
     def _files():
-        css_root = os.path.join(os.getcwd(), "src", "resources", "build", "assets", "css")
+        css_root = os.path.join(template_root, CSS_DIR)
         files = []
         for root, _dirs, filenames in os.walk(css_root):
             for name in filenames:

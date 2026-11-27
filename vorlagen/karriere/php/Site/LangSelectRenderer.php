@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Cli\Site;
+namespace Vorlage\Karriere\Site;
 
+use App\Cli\Site\BaseContentRenderer;
 use App\Cli\ConfigValues;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
@@ -14,9 +15,12 @@ final class LangSelectRenderer extends BaseContentRenderer
 
     private Environment $twig;
 
-    public function __construct(ConfigValues $config, string $rootPath)
-    {
-        parent::__construct($config, $rootPath);
+    public function __construct(
+        ConfigValues $config,
+        string $rootPath,
+        string $templateRoot
+    ) {
+        parent::__construct($config, $rootPath, $templateRoot);
         $this->twig = $this->buildTwig();
     }
 
@@ -70,6 +74,6 @@ final class LangSelectRenderer extends BaseContentRenderer
 
     private function dataPath(): string
     {
-        return Path::join($this->rootPath, 'src', 'resources', 'lang-select', 'lang-select.yaml');
+        return Path::join($this->templateRoot, 'lang-select', 'lang-select.yaml');
     }
 }

@@ -17,7 +17,10 @@ final class Routes
     {
         $lang = new LangMiddleware($context);
 
-        $site = SiteDefinition::load($context->appRoot);
+        $site = SiteDefinition::load(
+            $context->templateRoot,
+            $context->appRoot
+        );
         foreach ($site->pages() as $page) {
             $path = str_replace('{slug}', '{slug:[A-Za-z0-9_-]+}', $page['path']);
             $route = $app->get($path, new PageAction($context, $page['artifact']));

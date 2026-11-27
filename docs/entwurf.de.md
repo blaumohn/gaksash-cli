@@ -18,18 +18,27 @@ Inhaltsunabhängige Technik: Konfiguration, HTTP-Laufzeit, Build-Ablauf,
 Deploy und Aufgabenkanal. Beispiele: `src/resources/pipeline-config/manifest.yaml`,
 `src/Http/SiteHtmlCache.php`, `src/Http/Routes.php`,
 `src/cli/php/Site/SiteBuildService.php`, `src/cli/py/deploy/`,
-`src/Http/Task/TaskRunner.php`. Die Renderer-Liste steht in der
-Vorlage-Datei `src/resources/build/build-plan.yaml`. Die Seiten stehen in der
-Vorlage-Datei `src/resources/build/site.yaml`. `src/Http/Routes.php` registriert
-daraus die Seiten und fest nur die Gerüst-Module Kontakt, CAPTCHA und Aufgaben.
+`src/Http/Task/TaskRunner.php`, `src/Http/TemplateRoot.php`. Die
+Renderer-Liste steht in der Vorlage-Datei `vorlagen/karriere/build/build-plan.yaml`. Die
+Seiten stehen in der Vorlage-Datei `vorlagen/karriere/build/site.yaml`.
+`src/Http/Routes.php` registriert daraus die Seiten und fest nur die
+Gerüst-Module Kontakt, CAPTCHA und Aufgaben. Das ausführbare Gerüst nennt
+keine konkrete Vorlage; `tests/py/test_template_boundary.py` prüft das.
 
 ### Vorlage
 
 Die Website-Vorlage mit Lebenslauf, Blog, Startseite und Kontakt: Renderer,
-Twig-Vorlagen, Schemas, Beschriftungen und Assets. Beispiele:
-`src/cli/php/Site/CvContentRenderer.php`, `src/cli/php/Site/BlogPostRenderer.php`,
-`src/resources/templates/`, `src/resources/build/schemas/`,
-`src/resources/build/labels.json`.
+Twig-Vorlagen, Schemas, Beschriftungen, Assets und Demo-Inhalte. Alle Teile
+liegen unter einer Wurzel, die TEMPLATE_PATH wählt; mitgeliefert ist
+`vorlagen/karriere/`. Beispiele: `vorlagen/karriere/php/Site/CvContentRenderer.php`,
+`vorlagen/karriere/php/Site/BlogPostRenderer.php`, `vorlagen/karriere/templates/`,
+`vorlagen/karriere/build/schemas/`, `vorlagen/karriere/build/labels.json`, `vorlagen/karriere/fixtures/`.
+Der Einstieg `vorlagen/karriere/autoload.php` registriert den Namensraum
+Vorlage\Karriere für den PHP-Baum der Vorlage; der Build-Plan bindet ihn
+vor der Prüfung der Renderer-Klassen ein. CSS-Eingänge stehen als
+input/output-Liste in `vorlagen/karriere/build/assets/css/entries.json`, öffentliche
+statische Dateien in `vorlagen/karriere/build/assets/static.json`; build site kopiert
+nur diese Dateien nach public/.
 
 ### Instanz
 
@@ -43,6 +52,10 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 - Regelt: Welche Variablen es gibt, in welcher Phase (setup, build, runtime,
   deploy) sie gelten und welche Pipeline (dev, preview, prod) sie braucht.
+  TEMPLATE_PATH wählt für setup, build und runtime die Vorlagenwurzel:
+  relativer Verzeichnispfad im App-Root außerhalb von public/, ohne
+  Standardwert; dev, preview und prod wählen die mitgelieferte Vorlage
+  explizit. CONTENT_PATH bleibt die eigenständige Wahl der Instanzdaten.
 - Stand: gebaut
 - Beleg:
   - Code: `src/resources/pipeline-config/manifest.yaml`,
@@ -50,8 +63,10 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/resources/pipeline-config/preview.yaml`,
     `src/resources/pipeline-config/prod.yaml`; Paket pipeline-config-spec/lib
     in `composer.json`.
+    Auflösung der Vorlagenwurzel in `src/Http/TemplateRoot.php`.
   - Test: `tests/php/ConfigCompiledTest.php`, `tests/php/ConfigCommandTest.php`,
-    `tests/php/PipelineCommandConfigTest.php`
+    `tests/php/PipelineCommandConfigTest.php`, `tests/php/TemplateRootTest.php`,
+    `tests/php/Feature/TemplateRootFeatureTest.php`
 
 ### V2 Build → Runtime
 
@@ -64,16 +79,20 @@ die CI-Geheimnisse und das Deploy-Ziel.
   - halb-statische Vorlage: var/cache/templates/contact/<lang>.twig, zur
     Laufzeit von Twig gerendert.
   - Asset: CSS unter public/css; entsteht über build css bzw. build:css in
-    `package.json`, nicht über build site, und ist deshalb nicht Teil der
-    Liste.
+    `package.json` aus `vorlagen/karriere/build/assets/css/entries.json`, nicht über
+    build site, und ist deshalb nicht Teil der Liste. Statische Dateien
+    unter public/js kopiert build site aus `vorlagen/karriere/build/assets/static.json`;
+    sie liegen ebenfalls außerhalb der Liste.
 - Stand: gebaut; Ablage und Leser teilen Pfade, die Liste der Artefakte ist
   festgehalten und geprüft.
 - Beleg:
   - Code (Schreiber): `src/cli/php/Site/BaseContentRenderer.php`,
-    `src/cli/php/Site/BlogRendererBase.php`,
-    `src/cli/php/Site/HomeContentRenderer.php`; Kontaktvorlage über
-    `src/cli/php/Site/ContactContentRenderer.php`; CSS über das Skript
-    build:css in `package.json`, im Dev-Betrieb `src/cli/py/dev/watchers/css.py`.
+    `vorlagen/karriere/php/Site/BlogRendererBase.php`,
+    `vorlagen/karriere/php/Site/HomeContentRenderer.php`; Kontaktvorlage über
+    `vorlagen/karriere/php/Site/ContactContentRenderer.php`; statische Dateien über
+    `src/cli/php/Site/StaticAssetCopier.php`; CSS über das Skript
+    build:css in `package.json` (`scripts/template-css.mjs`), im
+    Dev-Betrieb `src/cli/py/dev/watchers/css.py`.
   - Code (Leser): `src/Http/SiteHtmlCache.php`, eingebunden in
     `src/Http/AppContext.php`, ausgeliefert in `src/Http/Actions/`. Twig
     rendert zur Laufzeit nur in `src/Http/ErrorHandler.php`,
@@ -99,7 +118,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
 - Stand: gebaut
 - Beleg:
   - Code: `src/cli/php/Site/SiteValidateService.php`,
-    `src/cli/php/Site/BaseSchemaValidator.php`, `src/resources/build/schemas/`;
+    `src/cli/php/Site/BaseSchemaValidator.php`, `vorlagen/karriere/build/schemas/`;
     Aufrufer `src/cli/php/Command/BuildCommand.php`.
   - Test: `tests/php/SchemaValidatorTest.php`,
     `tests/php/BaseSchemaValidatorTest.php`, `tests/php/LabelsValidatorTest.php`
@@ -120,19 +139,22 @@ die CI-Geheimnisse und das Deploy-Ziel.
 - Stand: fehlt als vollständige Deklaration: Renderer-Liste und Seiten
   deklariert; Dev-Beobachter und Navigationspfade noch verstreut.
 - Beleg:
-  - Code: Renderer-Liste in `src/resources/build/build-plan.yaml` mit Schema
+  - Code: Renderer-Liste in `vorlagen/karriere/build/build-plan.yaml` mit Schema
     `src/resources/schemas/build-plan.schema.json`, geladen von
     `src/cli/php/Site/BuildPlan.php`; Befehle in
     `src/cli/php/Site/CommandBuilder.php`. `src/Http/SiteDefinition.php` lädt
-    `src/resources/build/site.yaml` und prüft sie gegen
+    `vorlagen/karriere/build/site.yaml` und prüft sie gegen
     `src/resources/schemas/site.schema.json`.
     Die Auslieferung übernehmen `src/Http/Actions/PageAction.php` und
     `src/Http/Middleware/TokenViewMiddleware.php`.
-    Beobachter in `src/cli/py/dev/dev.py` (setup_watchers).
+    Beobachter in `src/cli/py/dev/dev.py` (setup_watchers) für die
+    gewählte Vorlagenwurzel; Paketierung der Site-Definition und der
+    Twig-Quellen in den App-Slot in `scripts/pipeline_lib.sh`.
   - Test: `tests/php/Feature/BuildPlanFeatureTest.php`,
     `tests/php/Feature/CommandBuilderFeatureTest.php`,
     `tests/php/Feature/SiteDefinitionFeatureTest.php`,
-    `tests/php/Feature/PageDeliveryFeatureTest.php`
+    `tests/php/Feature/PageDeliveryFeatureTest.php`,
+    `tests/py/test_template_slot_apache.py`, `tests/py/test_dev_template_root.py`
 
 ### V5 Deploy
 
@@ -161,6 +183,6 @@ die CI-Geheimnisse und das Deploy-Ziel.
 ## Offen
 
 - V4: Dev-Beobachter in `src/cli/py/dev/dev.py` und fest verdrahtete
-  Navigationspfade in `src/cli/php/Site/SiteHeaderRenderer.php` (`$routes`).
+  Navigationspfade in `vorlagen/karriere/php/Site/SiteHeaderRenderer.php` (`$routes`).
 - V6: Aufgabennamen und Handler tragen Lebenslauf-Namen statt
   inhaltsneutraler Namen.

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Cv;
+namespace Vorlage\Karriere\Cv;
 
 final class CvViewModelBuilder
 {

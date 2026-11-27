@@ -4,7 +4,7 @@ import os
 import sys
 
 from cli.py.dev.process_supervisor import ProcessSupervisor
-from cli.py.dev.watchers import css
+from cli.py.dev.watchers import css, template_root
 from cli.py.dev.watchers.file_watcher import FileWatcher
 from cli.py.dev.watchers.schedule import schedule_twig, schedule_yaml
 from cli.py.pipeline_cfg import PipelineCfg
@@ -64,9 +64,12 @@ def ensure_initial_build(args, root_path):
 
 
 def setup_watchers(supervisor, root_path):
-    start_css_watch(supervisor)
-    file_watcher = FileWatcher()
     cfg = PipelineCfg("build")
+    template = template_root.resolve(
+        root_path, cfg.get("TEMPLATE_PATH")
+    )
+    start_css_watch(supervisor, template)
+    file_watcher = FileWatcher()
     data_path = resolve_yaml_input(root_path, cfg)
 
     def build_fn(build_root):
@@ -78,7 +81,7 @@ def setup_watchers(supervisor, root_path):
         data_path,
         build_fn
     )
-    schedule_twig(file_watcher, root_path, build_fn)
+    schedule_twig(file_watcher, root_path, template, build_fn)
     file_watcher.start()
     return file_watcher
 
@@ -95,8 +98,9 @@ def start_php_server(root_path, supervisor):
     return supervisor.start("php-server", cmd, cwd=root_path)
 
 
-def start_css_watch(supervisor):
-    for index, cmd in enumerate(css.COMMANDS, start=1):
+def start_css_watch(supervisor, template):
+    cmds = css.commands(template_root.css_entries(template))
+    for index, cmd in enumerate(cmds, start=1):
         logger.info("CSS-Watch gestartet: %s", " ".join(cmd))
         supervisor.start(f"css-{index}", cmd)
 
@@ -117,7 +121,7 @@ def resolve_path(root_path, value):
 
 def run_cv_build(root_path):
     run(
-        ["php", "bin/cli", "build", DEV_PIPELINE, "cv"],
+        ["php", "bin/cli", "build", DEV_PIPELINE, "site"],
         cwd=root_path,
     )
 

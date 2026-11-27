@@ -42,6 +42,7 @@ final class AppContext
     public IpResolver $ipResolver;
     public TaskRunner $taskRunner;
     public string $appRoot;
+    public string $templateRoot;
 
     public static function fromConfig(
         ConfigCompiled $config,
@@ -58,9 +59,15 @@ final class AppContext
 
         $context = new self();
         $context->appRoot = $appRoot;
+        $context->templateRoot = TemplateRoot::resolve(
+            $appRoot,
+            $config->get(TemplateRoot::KEY)
+        );
         $context->config = $config;
         $context->logger = AppLogger::create($logDir, $config->get('APP_LOG_CHANNEL'));
-        $context->twig = TwigFactory::create($appRoot . '/src/resources/templates');
+        $context->twig = TwigFactory::create(
+            $context->templateRoot . '/templates'
+        );
         TwigFactory::configure($context->twig, $basePath);
         TwigFactory::addGeneratedPath($context->twig, $appRoot . '/var/cache/templates');
         $context->htmlCache = new SiteHtmlCache($storage, $appRoot . '/var/cache/html');

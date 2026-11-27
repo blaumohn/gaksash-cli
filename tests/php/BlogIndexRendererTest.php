@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Cli\Site\BlogIndexRenderer;
+use Vorlage\Karriere\Site\BlogIndexRenderer;
 use PHPUnit\Framework\TestCase;
 
 final class BlogIndexRendererTest extends TestCase

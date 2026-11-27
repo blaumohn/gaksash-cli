@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Cli\Site;
+namespace Vorlage\Karriere\Site;
 
+use App\Cli\Site\BaseContentRenderer;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Yaml\Yaml;
@@ -31,7 +32,7 @@ final class SiteHeaderRenderer extends BaseContentRenderer
 
     private function loadNav(): array
     {
-        $path = Path::join($this->rootPath, 'src', 'resources', 'nav.yaml');
+        $path = Path::join($this->templateRoot, 'nav.yaml');
         if (!is_file($path)) {
             throw new \RuntimeException("nav.yaml nicht gefunden: {$path}");
         }

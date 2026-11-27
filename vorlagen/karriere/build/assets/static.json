@@ -1,0 +1,8 @@
+{
+  "files": [
+    {
+      "input": "build/assets/js/cv/tag-breite.js",
+      "output": "public/js/cv/tag-breite.js"
+    }
+  ]
+}

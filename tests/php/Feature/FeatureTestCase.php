@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use App\Cli\ConfigValues;
-use App\Cli\Site\ErrorRenderer;
-use App\Cli\Site\LangSelectRenderer;
-use App\Cli\Site\SiteFooterRenderer;
-use App\Cli\Site\SiteHeaderRenderer;
+use Vorlage\Karriere\Site\ErrorRenderer;
+use Vorlage\Karriere\Site\LangSelectRenderer;
+use Vorlage\Karriere\Site\SiteFooterRenderer;
+use Vorlage\Karriere\Site\SiteHeaderRenderer;
 use App\Http\Security\IpHashService;
 use App\Http\Security\IpSaltService;
 use App\Http\Runtime\RuntimeAtomicWriter;
@@ -21,6 +21,9 @@ use Symfony\Component\Console\Output\NullOutput;
 
 abstract class FeatureTestCase extends TestCase
 {
+    /** Vorlagenwahl der versionierten Pipeline-Dateien. */
+    protected const TEMPLATE_PATH = 'vorlagen/karriere';
+
     protected string $root;
 
     protected function setUp(): void
@@ -30,43 +33,19 @@ abstract class FeatureTestCase extends TestCase
             $this->configSourceDir(),
             $this->root . '/src/resources/pipeline-config'
         );
-        $this->copyDir($this->projectRoot() . '/src/resources/templates', $this->root . '/src/resources/templates');
-        $this->copyFile(
-            $this->projectRoot() . '/src/resources/build/labels.json',
-            $this->root . '/src/resources/build/labels.json'
-        );
+        $this->copyTemplate(['fixtures', 'contact']);
         $this->copyDir(
-            $this->projectRoot() . '/src/resources/build/schemas',
-            $this->root . '/src/resources/build/schemas'
+            $this->projectTemplateRoot() . '/fixtures/site',
+            $this->templateRoot() . '/fixtures/site'
         );
-        $definitionFiles = [
-            '/src/resources/build/build-plan.yaml',
-            '/src/resources/schemas/build-plan.schema.json',
-            '/src/resources/build/site.yaml',
-            '/src/resources/schemas/site.schema.json',
-        ];
-        foreach ($definitionFiles as $file) {
+        $schemas = ['build-plan.schema.json', 'site.schema.json'];
+        foreach ($schemas as $schema) {
+            $rel = '/src/resources/schemas/' . $schema;
             $this->copyFile(
-                $this->projectRoot() . $file,
-                $this->root . $file
+                $this->projectRoot() . $rel,
+                $this->root . $rel
             );
         }
-        $this->copyFile(
-            $this->projectRoot() . '/src/resources/nav.yaml',
-            $this->root . '/src/resources/nav.yaml'
-        );
-        $this->copyDir(
-            $this->projectRoot() . '/src/resources/lang-select',
-            $this->root . '/src/resources/lang-select'
-        );
-        $this->copyDir(
-            $this->projectRoot() . '/src/resources/error',
-            $this->root . '/src/resources/error'
-        );
-        $this->copyDir(
-            $this->projectRoot() . '/src/resources/fixtures/site',
-            $this->root . '/src/resources/fixtures/site'
-        );
         $this->ensureDirs([
             $this->root . '/var/tmp/captcha',
             $this->root . '/var/tmp/ratelimit',
@@ -84,13 +63,19 @@ abstract class FeatureTestCase extends TestCase
         $config = new ConfigValues([
             'CONTENT_LANGS' => 'de,es',
             'APP_BASE_PATH' => '/',
-            'CONTENT_PATH' => 'src/resources/fixtures',
+            'CONTENT_PATH' => self::TEMPLATE_PATH . '/fixtures',
+            'TEMPLATE_PATH' => self::TEMPLATE_PATH,
         ]);
         $output = new NullOutput();
-        (new LangSelectRenderer($config, $this->root))->render($output);
-        (new SiteHeaderRenderer($config, $this->root))->render($output);
-        (new SiteFooterRenderer($config, $this->root))->render($output);
-        (new ErrorRenderer($config, $this->root))->render($output);
+        $template = $this->templateRoot();
+        (new LangSelectRenderer($config, $this->root, $template))
+            ->render($output);
+        (new SiteHeaderRenderer($config, $this->root, $template))
+            ->render($output);
+        (new SiteFooterRenderer($config, $this->root, $template))
+            ->render($output);
+        (new ErrorRenderer($config, $this->root, $template))
+            ->render($output);
     }
 
     protected function tearDown(): void
@@ -107,6 +92,38 @@ abstract class FeatureTestCase extends TestCase
     protected function projectRoot(): string
     {
         return dirname(__DIR__, 3);
+    }
+
+    protected function projectTemplateRoot(): string
+    {
+        return $this->projectRoot() . '/' . self::TEMPLATE_PATH;
+    }
+
+    protected function templateRoot(): string
+    {
+        return $this->root . '/' . self::TEMPLATE_PATH;
+    }
+
+    /**
+     * Kopiert die mitgelieferte Vorlage in den Test-Root, ohne die
+     * genannten Einträge der obersten Ebene.
+     *
+     * @param list<string> $exclude
+     */
+    protected function copyTemplate(array $exclude = []): void
+    {
+        $source = $this->projectTemplateRoot();
+        foreach (scandir($source) ?: [] as $item) {
+            $skip = array_merge(['.', '..'], $exclude);
+            if (in_array($item, $skip, true)) {
+                continue;
+            }
+            $path = $source . '/' . $item;
+            $target = $this->templateRoot() . '/' . $item;
+            is_dir($path)
+                ? $this->copyDir($path, $target)
+                : $this->copyFile($path, $target);
+        }
     }
 
     protected function ipHashFor(string $ip): string
@@ -224,7 +241,7 @@ abstract class FeatureTestCase extends TestCase
         }
     }
 
-    private function copyFile(string $source, string $dest): void
+    protected function copyFile(string $source, string $dest): void
     {
         $dir = dirname($dest);
         if (!is_dir($dir)) {

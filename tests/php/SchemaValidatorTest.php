@@ -220,12 +220,12 @@ final class SchemaValidatorTest extends TestCase
 
     private function schemaPath(): string
     {
-        return dirname(__DIR__, 2) . '/src/resources/build/schemas/lebenslauf.schema.json';
+        return dirname(__DIR__, 2) . '/vorlagen/karriere/build/schemas/lebenslauf.schema.json';
     }
 
     private function contactSchemaPath(): string
     {
-        return dirname(__DIR__, 2) . '/src/resources/build/schemas/kontaktdaten.schema.json';
+        return dirname(__DIR__, 2) . '/vorlagen/karriere/build/schemas/kontaktdaten.schema.json';
     }
 
     private function validData(): array

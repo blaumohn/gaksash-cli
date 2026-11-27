@@ -46,16 +46,16 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
 
     private function prepareDemoContent(): void
     {
-        $fixtures = $this->projectRoot() . '/src/resources/fixtures';
+        $fixtures = $this->projectTemplateRoot() . '/fixtures';
         foreach (self::CONTENT_DIRS as $dir) {
             $this->copyTree(
                 $fixtures . '/' . $dir,
-                $this->root . '/src/resources/fixtures/' . $dir
+                $this->templateRoot() . '/fixtures/' . $dir
             );
         }
         $this->copyTree(
-            $this->projectRoot() . '/src/resources/contact',
-            $this->root . '/src/resources/contact'
+            $this->projectTemplateRoot() . '/contact',
+            $this->templateRoot() . '/contact'
         );
     }
 
