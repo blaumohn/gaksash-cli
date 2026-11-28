@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Testprogramm für CommandBuilderFeatureTest: liest die vier
+ * Testprogramm für CommandBuilderFeatureTest: liest die fünf
  * BUILD_*-Variablen und schreibt Dateien unter BUILD_OUT_DIR.
  * Modus über argv[1]: ok, fail, skip-last.
  */
@@ -14,6 +14,7 @@ $names = [
     'BUILD_LANGS',
     'BUILD_BASE_PATH',
     'BUILD_OUT_DIR',
+    'BUILD_SITE_NAME',
 ];
 $values = [];
 foreach ($names as $name) {

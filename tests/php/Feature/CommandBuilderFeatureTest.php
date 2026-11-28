@@ -53,6 +53,8 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         HomeContentRenderer::class,
         ContactContentRenderer::class,
     ];
+    /** SITE_NAME der dev-Pipeline-Datei, die build site liest. */
+    private const RUN_SITE_NAME = 'Alex B.';
     /** Nummer des Befehlseintrags im vollständigen Plan. */
     private const COMMAND_NUMBER = 6;
 
@@ -85,6 +87,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
                 'BUILD_LANGS=de,es',
                 'BUILD_BASE_PATH=/',
                 'BUILD_OUT_DIR=' . $this->root . '/var/cache/html',
+                'BUILD_SITE_NAME=' . self::RUN_SITE_NAME,
             ],
             file($outputPath, FILE_IGNORE_NEW_LINES)
         );
@@ -93,6 +96,61 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         self::assertStringContainsString(
             'Befehl ' . PHP_BINARY . ': 3 Ausgaben erzeugt',
             $display
+        );
+    }
+
+    public function testSiteNameArrivesByteIdentical(): void
+    {
+        $siteName = 'Schuh-Studio Müller & Söhne "Probe"';
+        $config = $this->config(['SITE_NAME' => $siteName]);
+        $builder = new CommandBuilder(
+            1,
+            [PHP_BINARY, self::FIXTURE, 'ok'],
+            self::OUTPUTS,
+            $config,
+            $this->root
+        );
+
+        $builder->render(new BufferedOutput());
+
+        $body = (string) file_get_contents(
+            $this->outFile('command-fixture/all.txt')
+        );
+        self::assertSame(
+            'BUILD_CONTENT_PATH=' . $this->root
+                . '/vorlagen/karriere/fixtures' . "\n"
+                . "BUILD_LANGS=de,es\n"
+                . "BUILD_BASE_PATH=/\n"
+                . 'BUILD_OUT_DIR=' . $this->root . '/var/cache/html'
+                . "\n"
+                . 'BUILD_SITE_NAME=' . $siteName . "\n",
+            $body
+        );
+    }
+
+    public function testMissingSiteNameStopsBeforeProgramStarts(): void
+    {
+        $values = $this->configValues();
+        unset($values['SITE_NAME']);
+        $builder = new CommandBuilder(
+            1,
+            [PHP_BINARY, self::FIXTURE, 'ok'],
+            self::OUTPUTS,
+            new ConfigValues($values),
+            $this->root
+        );
+
+        try {
+            $builder->render(new BufferedOutput());
+            self::fail('RuntimeException erwartet');
+        } catch (\RuntimeException $e) {
+            self::assertSame(
+                'Config-Schlüssel fehlt: SITE_NAME',
+                $e->getMessage()
+            );
+        }
+        self::assertDirectoryDoesNotExist(
+            $this->outFile('command-fixture')
         );
     }
 
@@ -306,15 +364,24 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         return $this->root . '/var/cache/html/' . $relative;
     }
 
-    private function config(): ConfigValues
+    /** @param array<string, string> $overrides */
+    private function config(array $overrides = []): ConfigValues
     {
-        return new ConfigValues([
+        return new ConfigValues(
+            array_merge($this->configValues(), $overrides)
+        );
+    }
+
+    /** @return array<string, string> */
+    private function configValues(): array
+    {
+        return [
             'CONTENT_LANGS' => 'de,es',
             'APP_BASE_PATH' => '/',
             'CONTENT_PATH' => 'vorlagen/karriere/fixtures',
             'TEMPLATE_PATH' => self::TEMPLATE_PATH,
             'SITE_NAME' => 'Alex B.',
-        ]);
+        ];
     }
 
     private function copyDemoContent(): void

@@ -12,9 +12,9 @@ use Symfony\Component\Process\Process;
  * Builder-Art „Befehl“: startet ein externes Programm ohne Shell
  * und prüft danach die im Build-Plan erklärten Ausgaben.
  *
- * Vertrag zum Programm: Arbeitsordner ist der App-Root. Eingaben
- * sind nur BUILD_CONTENT_PATH, BUILD_LANGS, BUILD_BASE_PATH und
- * BUILD_OUT_DIR.
+ * Vertrag zum Programm: Arbeitsordner ist der App-Root. Das Gerüst
+ * setzt abschließend BUILD_CONTENT_PATH, BUILD_LANGS, BUILD_BASE_PATH,
+ * BUILD_OUT_DIR und BUILD_SITE_NAME (Wert von SITE_NAME).
  */
 final class CommandBuilder implements ContentRendererInterface
 {
@@ -118,6 +118,7 @@ final class CommandBuilder implements ContentRendererInterface
             'BUILD_LANGS' => $this->config->get('CONTENT_LANGS'),
             'BUILD_BASE_PATH' => $this->config->get('APP_BASE_PATH'),
             'BUILD_OUT_DIR' => $outDir,
+            'BUILD_SITE_NAME' => $this->config->get('SITE_NAME'),
         ];
     }
 

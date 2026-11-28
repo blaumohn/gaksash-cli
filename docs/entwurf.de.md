@@ -70,9 +70,10 @@ die CI-Geheimnisse und das Deploy-Ziel.
   SITE_NAME (Gruppe site) ist der Anzeigename der Site, den Vorlagen zeigen;
   die Karriere-Vorlage setzt ihn in die Kopfzeile, name_kurz bleibt Inhalt
   der Vorlage für Lebenslauf, Fußzeile und Markdown. SITE_NAME gilt nur in
-  der Phase build und hat keinen Standardwert. dev und preview tragen den
-  Demo-Wert „Alex B.“ in den Pipeline-Dateien; prod hat im Repo keinen Wert,
-  der Mensch setzt ihn in .local/prod.yaml, per CLI oder als
+  der Phase build und hat keinen Standardwert. Ein Befehls-Builder (V4)
+  erhält SITE_NAME als Umgebungsvariable BUILD_SITE_NAME. dev und preview
+  tragen den Demo-Wert „Alex B.“ in den Pipeline-Dateien; prod hat im Repo
+  keinen Wert, der Mensch setzt ihn in .local/prod.yaml, per CLI oder als
   GitHub-Variable SITE_NAME der Umgebung (deploy.yml reicht sie in der
   Gruppe site an bin/cd weiter). Fehlt der prod-Wert, bricht der Deploy im
   ersten Schritt „Setup (prod)“ mit „Fehlende Pflicht-Variable: SITE_NAME“
@@ -181,8 +182,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
   (PHP-Renderer-Klasse) und command (externes Programm mit argv und
   outputs). Ein command-Eintrag startet ohne Shell im App-Root; die einzige
   Übergabe an das Programm sind die Umgebungsvariablen BUILD_CONTENT_PATH,
-  BUILD_LANGS, BUILD_BASE_PATH und BUILD_OUT_DIR. Die erklärten Ausgaben
-  (relativ zu BUILD_OUT_DIR, Platzhalter {lang}) werden vor dem Start
+  BUILD_LANGS, BUILD_BASE_PATH, BUILD_OUT_DIR und BUILD_SITE_NAME (Wert von
+  SITE_NAME aus V1). Die erklärten Ausgaben (relativ zu BUILD_OUT_DIR,
+  Platzhalter {lang}) werden vor dem Start
   entfernt und nach dem Lauf geprüft; Exit-Code ungleich 0 oder eine
   fehlende Ausgabe bricht den Build ab.
   Das Kontakt-Modul liest Felder und Regeln aus dem Formularschema der
