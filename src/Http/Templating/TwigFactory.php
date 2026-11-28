@@ -33,6 +33,18 @@ final class TwigFactory
         $twig->addFunction(new TwigFunction('path', fn(string $path) => self::prefixPath($normalized, $path)));
     }
 
+    /**
+     * Pfad mit Basispfad-Präfix nach derselben Regel wie path() in
+     * Twig, für Stellen ohne Twig.
+     */
+    public static function prefixedPath(
+        string $basePath,
+        string $path
+    ): string {
+        $normalized = self::normalizeBasePath($basePath);
+        return self::prefixPath($normalized, $path);
+    }
+
     private static function normalizeBasePath(string $basePath): string
     {
         $trimmed = trim($basePath);

@@ -87,6 +87,47 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
         ];
         yield from self::invalidArtifacts($page);
         yield from self::invalidModules($page);
+        yield from self::invalidHtmlModules($page);
+    }
+
+    private static function invalidHtmlModules(array $page): iterable
+    {
+        $module = ['module' => 'contact', 'path' => '/kontakt'];
+        $html = $module + [
+            'view' => 'html',
+            'form' => 'contact/{lang}/form.html',
+            'sent' => 'contact/{lang}/sent.html',
+        ];
+        $without = static fn (string $key): array =>
+            array_diff_key($html, [$key => true]);
+        $cases = [
+            'view html ohne form' => $without('form'),
+            'view html ohne sent' => $without('sent'),
+            'form ohne view html' => $module
+                + ['form' => 'contact/{lang}/form.html'],
+            'sent ohne view html' => $module
+                + ['sent' => 'contact/{lang}/sent.html'],
+            'form und sent bei view twig' => ['view' => 'twig'] + $html,
+            'unbekannte view' => ['view' => 'react'] + $html,
+            'form mit {slug}' => [
+                'form' => 'contact/{lang}/{slug}.html',
+            ] + $html,
+            'sent mit {slug}' => [
+                'sent' => 'contact/{lang}/{slug}.html',
+            ] + $html,
+            'form ohne {lang}' => ['form' => 'c/form.html'] + $html,
+            'sent ohne {lang}' => ['sent' => 'c/sent.html'] + $html,
+            'form absolut' => [
+                'form' => '/contact/{lang}/form.html',
+            ] + $html,
+            'form mit ..' => ['form' => '../{lang}/form.html'] + $html,
+            'form ohne .html' => ['form' => 'c/{lang}/form'] + $html,
+        ];
+        foreach ($cases as $case => $entry) {
+            yield $case => [
+                ['pages' => [$page], 'modules' => [$entry]],
+            ];
+        }
     }
 
     private static function invalidModules(array $page): iterable
@@ -139,6 +180,57 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
         );
 
         self::assertSame('/contact', $site->modulePath('contact'));
+    }
+
+    public function testKarriereKeepsContactInTwig(): void
+    {
+        $site = SiteDefinition::load(
+            $this->projectTemplateRoot(),
+            $this->projectRoot()
+        );
+
+        self::assertNull($site->moduleHtml('contact'));
+    }
+
+    public function testHtmlModuleDeliversArtifactPaths(): void
+    {
+        $site = $this->loadDefinition([
+            'pages' => [
+                ['path' => '/', 'artifact' => 'home/{lang}.html'],
+            ],
+            'modules' => [[
+                'module' => 'contact',
+                'path' => '/kontakt',
+                'view' => 'html',
+                'form' => 'contact/{lang}/form.html',
+                'sent' => 'contact/{lang}/sent.html',
+            ]],
+        ]);
+
+        self::assertSame(
+            [
+                'form' => 'contact/{lang}/form.html',
+                'sent' => 'contact/{lang}/sent.html',
+            ],
+            $site->moduleHtml('contact')
+        );
+        self::assertSame('/kontakt', $site->modulePath('contact'));
+    }
+
+    public function testExplicitTwigViewHasNoHtmlArtifacts(): void
+    {
+        $site = $this->loadDefinition([
+            'pages' => [
+                ['path' => '/', 'artifact' => 'home/{lang}.html'],
+            ],
+            'modules' => [[
+                'module' => 'contact',
+                'path' => '/kontakt',
+                'view' => 'twig',
+            ]],
+        ]);
+
+        self::assertNull($site->moduleHtml('contact'));
     }
 
     public function testDefinitionWithoutModulesHasNoContactPath(): void

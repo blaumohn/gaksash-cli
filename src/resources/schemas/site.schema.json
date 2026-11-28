@@ -41,6 +41,31 @@
           "path": {
             "type": "string",
             "pattern": "^/(?:[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*)?(?![\\s\\S])"
+          },
+          "view": { "type": "string", "enum": ["twig", "html"] },
+          "form": {
+            "type": "string",
+            "pattern": "^(?=[\\s\\S]*\\{lang\\})(?:[^{}\\x00]|\\{lang\\})*\\.html(?![\\s\\S])",
+            "not": {
+              "pattern": "^(?:[/\\\\]|[A-Za-z]:|[A-Za-z][A-Za-z0-9+.-]*://)|\\.\\."
+            }
+          },
+          "sent": {
+            "type": "string",
+            "pattern": "^(?=[\\s\\S]*\\{lang\\})(?:[^{}\\x00]|\\{lang\\})*\\.html(?![\\s\\S])",
+            "not": {
+              "pattern": "^(?:[/\\\\]|[A-Za-z]:|[A-Za-z][A-Za-z0-9+.-]*://)|\\.\\."
+            }
+          }
+        },
+        "if": {
+          "required": ["view"],
+          "properties": { "view": { "const": "html" } }
+        },
+        "then": { "required": ["form", "sent"] },
+        "else": {
+          "not": {
+            "anyOf": [{ "required": ["form"] }, { "required": ["sent"] }]
           }
         }
       }

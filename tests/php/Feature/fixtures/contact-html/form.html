@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Kontakt aus dem Generator</title>
+</head>
+<body>
+  <main id="inhalt">
+    <h1>Kontakt</h1>
+    <p class="intro">Schreiben Sie mir – Grüße aus Köln.</p>
+    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M0 0h16v16H0z"/>
+    </svg>
+    <p class="form-error" data-contact-error hidden></p>
+    <form class="contact-form" method="post" action="#" data-contact-form>
+      <label>Name <input type="text" name="name" required></label>
+      <label>E-Mail <input type="email" name="email" required></label>
+      <label>Nachricht <textarea name="message" rows="6" required></textarea></label>
+      <input type="hidden" name="captcha_id" value="">
+      <img data-contact-captcha src="" alt="CAPTCHA" width="160" height="60">
+      <label>Code <input type="text" name="captcha_answer" autocomplete="off" required></label>
+      <button type="submit">Senden</button>
+    </form>
+  </main>
+</body>
+</html>

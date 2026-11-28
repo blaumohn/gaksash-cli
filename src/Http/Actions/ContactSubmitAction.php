@@ -5,6 +5,7 @@ namespace App\Http\Actions;
 use App\Http\AppContext;
 use App\Http\Contact\ContactForm;
 use App\Http\Contact\ContactMessages;
+use App\Http\Contact\ContactView;
 use App\Http\ResponseHelper;
 use App\Http\View\PageViewBuilder;
 use Psr\Http\Message\ResponseInterface;
@@ -15,7 +16,8 @@ final class ContactSubmitAction
     public function __construct(
         private readonly AppContext $context,
         private readonly ContactForm $form,
-        private readonly ContactMessages $messages
+        private readonly ContactMessages $messages,
+        private readonly ContactView $view
     ) {
     }
 
@@ -63,14 +65,7 @@ final class ContactSubmitAction
             );
         }
 
-        $base = PageViewBuilder::base(
-            $this->context->htmlCache->getHeaderFragmentForLang($lang),
-            $this->context->htmlCache->getFooterFragmentForLang($lang)
-        );
-        $html = $this->context->twig->render('contact_ok.html.twig', [
-            'title' => $this->messages->text('title', $lang),
-            'sent' => $values,
-        ] + $base);
+        $html = $this->view->sent($lang, $values);
 
         return ResponseHelper::html($response, $html);
     }
@@ -168,23 +163,16 @@ final class ContactSubmitAction
         int $status
     ): ResponseInterface {
         $lang = (string) $request->getAttribute('lang');
-        $base = PageViewBuilder::base(
-            $this->context->htmlCache->getHeaderFragmentForLang($lang),
-            $this->context->htmlCache->getFooterFragmentForLang($lang)
-        );
         $challenge = $this->context->captchaService->createChallenge($ipHash);
         $captchaId = $challenge['captcha_id'];
         $captchaUrl = '/captcha.png?id=' . urlencode($captchaId);
-        $html = $this->context->twig->render("@generated/contact/{$lang}.twig", [
-            'title' => $this->messages->text('title', $lang),
-            'form' => [
-                'show_error' => true,
-                'error_text' => $error,
-                'captcha_id' => $captchaId,
-                'captcha_url' => $captchaUrl,
-                'values' => $values,
-            ],
-        ] + $base);
+        $html = $this->view->form(
+            $lang,
+            $values,
+            $captchaId,
+            $captchaUrl,
+            $error
+        );
         return ResponseHelper::html($response, $html, $status);
     }
 }

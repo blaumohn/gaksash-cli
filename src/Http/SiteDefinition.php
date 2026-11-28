@@ -20,10 +20,14 @@ final class SiteDefinition
      *     path: string, artifact: string, token_view: bool
      * }> $pages
      * @param array<string, string> $modules Modulname => Pfad
+     * @param array<
+     *     string, array{form: string, sent: string}
+     * > $moduleHtml Modulname => Artefaktpfade bei view html
      */
     private function __construct(
         private readonly array $pages,
-        private readonly array $modules
+        private readonly array $modules,
+        private readonly array $moduleHtml
     ) {
     }
 
@@ -95,7 +99,11 @@ final class SiteDefinition
 
         $modules = self::loadModules($data, $pages, $sitePath);
 
-        return new self(array_values($pages), $modules);
+        return new self(
+            array_values($pages),
+            $modules,
+            self::loadModuleHtml($data)
+        );
     }
 
     /**
@@ -134,6 +142,28 @@ final class SiteDefinition
             $modules[$name] = $path;
         }
         return $modules;
+    }
+
+    /**
+     * Artefaktpfade der Module mit view html; Schema und loadModules
+     * haben Pflicht und Eindeutigkeit schon geprüft.
+     *
+     * @param object $data geprüfte Site-Definition
+     * @return array<string, array{form: string, sent: string}>
+     */
+    private static function loadModuleHtml(object $data): array
+    {
+        $html = [];
+        foreach ($data->modules ?? [] as $module) {
+            if (($module->view ?? 'twig') !== 'html') {
+                continue;
+            }
+            $html[$module->module] = [
+                'form' => $module->form,
+                'sent' => $module->sent,
+            ];
+        }
+        return $html;
     }
 
     private static function duplicatePath(
@@ -188,6 +218,17 @@ final class SiteDefinition
     public function modulePath(string $module): ?string
     {
         return $this->modules[$module] ?? null;
+    }
+
+    /**
+     * Artefaktpfade für Formular und Bestätigung, wenn das Modul mit
+     * view html erklärt ist; sonst null (Darstellung per Twig).
+     *
+     * @return array{form: string, sent: string}|null
+     */
+    public function moduleHtml(string $module): ?array
+    {
+        return $this->moduleHtml[$module] ?? null;
     }
 
     /** @return list<array{path: string, artifact: string, token_view: bool}> */

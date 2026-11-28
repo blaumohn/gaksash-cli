@@ -97,6 +97,16 @@ die CI-Geheimnisse und das Deploy-Ziel.
     error-<key>.<lang>.html, lang-select-*.
   - halb-statische Vorlage: var/cache/templates/contact/<lang>.twig, zur
     Laufzeit von Twig gerendert.
+  - Formular-HTML mit Markierungen: var/cache/html/<form bzw. sent aus
+    modules der Site-Definition>, je Sprache eine ganze Seite aus einem
+    beliebigen Generator. Das Gerüst füllt sie zur Laufzeit ohne Twig über
+    die DOM-API: das Formular form[data-contact-form] (genau einmal), darin
+    je Schemafeld ein Eingabeelement über name (input bei text und email,
+    textarea bei textarea) sowie captcha_id und captcha_answer; im Dokument
+    das CAPTCHA-Bild img[data-contact-captcha] und die Meldungsstelle
+    [data-contact-error]. Die Bestätigung trägt beliebig viele Stellen
+    [data-contact-sent="<feld>"]. Das action-Attribut setzt das Gerüst auf
+    den Modulpfad mit APP_BASE_PATH.
   - Asset: CSS unter public/css; entsteht über build css bzw. build:css in
     `package.json` aus `vorlagen/karriere/build/assets/css/entries.json`, nicht über
     build site, und ist deshalb nicht Teil der Liste. Statische Dateien
@@ -117,7 +127,11 @@ die CI-Geheimnisse und das Deploy-Ziel.
     rendert zur Laufzeit nur in `src/Http/ErrorHandler.php`,
     `src/Http/Middleware/LangMiddleware.php`,
     `src/Http/Actions/ContactFormAction.php` und
-    `src/Http/Actions/ContactSubmitAction.php`.
+    `src/Http/Actions/ContactSubmitAction.php` (beide für die 429-Seite)
+    sowie für Formular und Bestätigung im Twig-Modus in
+    `src/Http/Contact/TwigContactView.php`. Das Formular-HTML mit
+    Markierungen liest `src/Http/Contact/HtmlContactView.php` und füllt
+    `src/Http/Contact/ContactHtmlMarkers.php`.
   - Außerhalb des Builds schreibt nur
     `src/Http/Task/Cv/CvPublishTaskHandler.php` nach var/cache/html.
     `src/cli/php/Token/LocalTokenCli.php` liest nur: Es reicht SiteHtmlCache
@@ -125,7 +139,10 @@ die CI-Geheimnisse und das Deploy-Ziel.
   - Test: `tests/php/Feature/BuildArtifactContractFeatureTest.php` baut die
     Demo-Inhalte mit build site und vergleicht die Dateien unter
     var/cache/html und var/cache/templates mit der Liste
-    `tests/php/Feature/expected/build-artifacts.txt`.
+    `tests/php/Feature/expected/build-artifacts.txt`. Der zweite Fall baut
+    eine Test-Vorlage im HTML-Modus mit einem Befehl aus
+    `tests/php/Feature/fixtures/contact-html/` und erwartet je Sprache genau
+    das erklärte Formular- und Bestätigungs-HTML, ohne Kontakt-Twig.
     `tests/php/SiteHtmlCacheTest.php` prüft nur den Cache. Ende-zu-Ende-Belege:
     `tests/php/Feature/CvFeatureTest.php`, `tests/php/Feature/HomeFeatureTest.php`,
     `tests/php/Feature/BlogFeatureTest.php`.
@@ -170,6 +187,15 @@ die CI-Geheimnisse und das Deploy-Ziel.
   ein fehlendes Mail-Label oder ein unbekannter Platzhalter im Betreff
   bricht build site in der Prüfung und den Start der App ab; die Meldung
   nennt Datei und Grund.
+  Ein Modul-Eintrag wählt mit view die Darstellung: twig (Standard) oder
+  html. Bei view html nennen form und sent je einen relativen Pfad auf
+  .html unter var/cache/html mit Pflicht-Platzhalter {lang} (ohne {slug},
+  ohne .., ohne Laufwerk oder Schema); ohne view html sind form und sent
+  verboten. Nach den Buildern prüft build site je Sprache aus
+  CONTENT_LANGS, dass beide Dateien vorliegen und die Markierungen aus V2
+  stimmen; ein Verstoß bricht den Build ab, die Meldung nennt Datei und
+  Feld bzw. Markierung. Fehlt ein Artefakt zur Laufzeit, antwortet die
+  Kontaktseite mit 500.
 - Stand: fehlt als vollständige Deklaration: Renderer-Liste und Seiten
   deklariert; Dev-Beobachter und Navigationspfade noch verstreut.
 - Beleg:
@@ -189,7 +215,12 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/Http/Contact/ContactMessages.php`; beide liest Routes nur mit
     Kontakt-Eintrag. Im Build prüft sie
     `src/cli/php/Site/ContactModuleValidator.php`, angehängt in
-    `src/cli/php/Site/SiteValidateService.php`.
+    `src/cli/php/Site/SiteValidateService.php`. Die Darstellung wählt
+    `src/Http/Routes.php` über SiteDefinition::moduleHtml:
+    `src/Http/Contact/TwigContactView.php` oder
+    `src/Http/Contact/HtmlContactView.php`; das Formular-HTML prüft im Build
+    `src/cli/php/Site/ContactHtmlCheck.php`, aufgerufen in
+    `src/cli/php/Site/SiteBuildService.php`.
     Die Auslieferung übernehmen `src/Http/Actions/PageAction.php` und
     `src/Http/Middleware/TokenViewMiddleware.php`.
     Beobachter in `src/cli/py/dev/dev.py` (setup_watchers) für die
@@ -205,6 +236,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `tests/php/Feature/ContactFeatureTest.php`,
     `tests/php/Feature/ContactFormSchemaFeatureTest.php`,
     `tests/php/Feature/ContactBuildFeatureTest.php`,
+    `tests/php/Contact/ContactHtmlMarkersTest.php`,
+    `tests/php/Feature/ContactHtmlFeatureTest.php`,
+    `tests/php/Feature/ContactHtmlBuildFeatureTest.php`,
     `tests/py/test_template_boundary.py`,
     `tests/py/test_template_slot_apache.py`, `tests/py/test_dev_template_root.py`
 
