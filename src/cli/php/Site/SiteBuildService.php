@@ -20,17 +20,136 @@ final class SiteBuildService
     ) {
     }
 
+    /**
+     * Lädt den Build-Plan und prüft vor dem ersten Builder die
+     * public-Ziele gegen die Wege der Site-Definition, static.json und
+     * entries.json. Diese Prüfungen laufen nur, wenn mindestens ein
+     * Befehl public-Einträge erklärt; ohne public-Einträge ist z. B. eine
+     * ungültige entries.json hier kein Fehler.
+     */
     public static function create(ConfigValues $config, string $rootPath): self
     {
         $templateRoot = TemplateRoot::resolve(
             $rootPath,
             $config->get(TemplateRoot::KEY)
         );
+        $plan = BuildPlan::load($rootPath, $templateRoot);
+        $staticAssets = new StaticAssetCopier($rootPath, $templateRoot);
+        $public = $plan->publicOutputs();
+        if ($public !== []) {
+            self::checkSiteRoutes($public, $rootPath, $templateRoot);
+            self::checkOtherWriters(
+                $public,
+                $staticAssets->targets(),
+                Path::join($templateRoot, StaticAssetCopier::LIST_FILE),
+                'static.json'
+            );
+            $css = new CssEntryTargets($templateRoot);
+            self::checkOtherWriters(
+                $public,
+                $css->targets(),
+                $css->listPath(),
+                'entries.json'
+            );
+        }
         return new self(
-            BuildPlan::load($rootPath, $templateRoot)->renderers($config),
-            new StaticAssetCopier($rootPath, $templateRoot),
+            $plan->renderers($config),
+            $staticAssets,
             self::contactHtmlCheck($config, $rootPath, $templateRoot)
         );
+    }
+
+    /**
+     * Kein public-Ziel verdeckt einen Weg der Site-Definition (Seiten
+     * und Module); ohne site.yaml keine Prüfung.
+     *
+     * @param list<PublicOutput> $public
+     */
+    private static function checkSiteRoutes(
+        array $public,
+        string $rootPath,
+        string $templateRoot
+    ): void {
+        $sitePath = Path::join($templateRoot, 'build', 'site.yaml');
+        if (!is_file($sitePath)) {
+            return;
+        }
+        $site = SiteDefinition::load($templateRoot, $rootPath);
+        $routes = array_map(
+            static fn (array $page): string => $page['path'],
+            $site->pages()
+        );
+        foreach (SiteDefinition::KNOWN_MODULES as $module) {
+            $path = $site->modulePath($module);
+            if ($path !== null) {
+                $routes[] = $path;
+            }
+        }
+        foreach ($public as $output) {
+            $covered = array_values(array_filter(
+                $routes,
+                static fn (string $route): bool =>
+                    $output->coversRoute($route)
+            ));
+            if ($covered !== []) {
+                throw new \RuntimeException(
+                    "Build-Plan, Eintrag {$output->number}: "
+                        . 'public-Ausgabe verdeckt Weg der '
+                        . "Site-Definition: {$output->path} "
+                        . "verdeckt {$covered[0]} ({$sitePath})"
+                );
+            }
+        }
+    }
+
+    /**
+     * Kein Ziel aus static.json oder entries.json liegt gleich mit, in
+     * oder über einem public-Ziel eines Befehls.
+     *
+     * @param list<PublicOutput> $public
+     * @param list<array{number: int, output: string}> $targets
+     */
+    private static function checkOtherWriters(
+        array $public,
+        array $targets,
+        string $listPath,
+        string $listName
+    ): void {
+        foreach ($targets as $target) {
+            $segments = self::publicSegments($target['output']);
+            $hits = $segments === null ? [] : array_values(array_filter(
+                $public,
+                static fn (PublicOutput $output): bool =>
+                    $output->overlapsSegments($segments)
+            ));
+            if ($hits !== []) {
+                throw new \RuntimeException(
+                    "Build-Plan, Eintrag {$hits[0]->number}: "
+                        . "public-Ausgabe {$hits[0]->path} "
+                        . "überschneidet sich mit {$listName}, "
+                        . "Eintrag {$target['number']}: "
+                        . "{$target['output']} ({$listPath})"
+                );
+            }
+        }
+    }
+
+    /**
+     * Segmente eines Ziels unter public/ (ohne Präfix); null für Ziele
+     * außerhalb von public/.
+     *
+     * @return list<string>|null
+     */
+    private static function publicSegments(string $output): ?array
+    {
+        if (!str_starts_with($output, 'public/')) {
+            return null;
+        }
+        $rest = substr($output, strlen('public/'));
+        return array_values(array_filter(
+            preg_split('#[/\\\\]#', $rest) ?: [],
+            static fn (string $part): bool => $part !== ''
+        ));
     }
 
     /**

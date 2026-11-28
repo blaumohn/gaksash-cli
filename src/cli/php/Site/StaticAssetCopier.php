@@ -44,6 +44,27 @@ final class StaticAssetCopier
         $output->writeln("Statische Dateien: {$count} kopiert");
     }
 
+    /**
+     * Ziele der Dateiliste mit Eintragsnummer; ohne Liste keine.
+     *
+     * @return list<array{number: int, output: string}>
+     */
+    public function targets(): array
+    {
+        $listPath = Path::join($this->templateRoot, self::LIST_FILE);
+        if (!is_file($listPath)) {
+            return [];
+        }
+        $targets = [];
+        foreach ($this->readList($listPath) as $index => $file) {
+            $targets[] = [
+                'number' => $index + 1,
+                'output' => $file['output'],
+            ];
+        }
+        return $targets;
+    }
+
     private function inputBase(string $source): string
     {
         return $source === 'scaffold'

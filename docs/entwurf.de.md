@@ -122,6 +122,17 @@ die CI-Geheimnisse und das Deploy-Ziel.
     build site, und ist deshalb nicht Teil der Liste. Statische Dateien
     unter public/js kopiert build site aus `vorlagen/karriere/build/assets/static.json`;
     sie liegen ebenfalls außerhalb der Liste.
+  - Asset aus einem Befehl: Ein command-Eintrag des Build-Plans erklärt mit
+    dem Schlüssel public Dateien und Ordner (abschließendes /), die das
+    Programm unter BUILD_PUBLIC_DIR (var/cache/public) schreibt, etwa
+    Generator-CSS und -JS mit Hash-Namen oder Bilder aus dem Inhalt. Das
+    Gerüst leert den Bereitstellungsordner vor jedem Lauf, entfernt die
+    alten Ziele unter public/ und kopiert danach nur die erklärten Einträge
+    byte-gleich an denselben relativen Pfad unter public/; fehlt ein
+    erklärter Eintrag oder ist ein erklärter Ordner ohne Datei, bricht
+    build site ab (Eintrag, Befehl, Pfad). public/ ist bis auf index.php und
+    .htaccess Build-Ausgabe (.gitignore) und liegt ganz im Artefakt;
+    verify_artifact vergleicht es mit dem Arbeitsbaum.
 - Stand: gebaut; Ablage und Leser teilen Pfade, die Liste der Artefakte ist
   festgehalten und geprüft.
 - Beleg:
@@ -129,7 +140,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `vorlagen/karriere/php/Site/BlogRendererBase.php`,
     `vorlagen/karriere/php/Site/HomeContentRenderer.php`; Kontaktvorlage über
     `vorlagen/karriere/php/Site/ContactContentRenderer.php`; statische Dateien über
-    `src/cli/php/Site/StaticAssetCopier.php`; CSS über das Skript
+    `src/cli/php/Site/StaticAssetCopier.php`; public-Ausgaben eines Befehls
+    über `src/cli/php/Site/CommandBuilder.php`; CSS über das Skript
     build:css in `package.json` (`scripts/template-css.mjs`), im
     Dev-Betrieb `src/cli/py/dev/watchers/css.py`.
   - Code (Leser): `src/Http/SiteHtmlCache.php`, eingebunden in
@@ -153,6 +165,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
     eine Test-Vorlage im HTML-Modus mit einem Befehl aus
     `tests/php/Feature/fixtures/contact-html/` und erwartet je Sprache genau
     das erklärte Formular- und Bestätigungs-HTML, ohne Kontakt-Twig.
+    public-Ausgaben eines Befehls prüft
+    `tests/php/Feature/CommandBuilderFeatureTest.php`, ihr Vorliegen im
+    Artefakt `tests/py/test_verify_artifact.py`.
     `tests/php/SiteHtmlCacheTest.php` prüft nur den Cache. Ende-zu-Ende-Belege:
     `tests/php/Feature/CvFeatureTest.php`, `tests/php/Feature/HomeFeatureTest.php`,
     `tests/php/Feature/BlogFeatureTest.php`.
@@ -182,11 +197,30 @@ die CI-Geheimnisse und das Deploy-Ziel.
   (PHP-Renderer-Klasse) und command (externes Programm mit argv und
   outputs). Ein command-Eintrag startet ohne Shell im App-Root; die einzige
   Übergabe an das Programm sind die Umgebungsvariablen BUILD_CONTENT_PATH,
-  BUILD_LANGS, BUILD_BASE_PATH, BUILD_OUT_DIR und BUILD_SITE_NAME (Wert von
-  SITE_NAME aus V1). Die erklärten Ausgaben (relativ zu BUILD_OUT_DIR,
-  Platzhalter {lang}) werden vor dem Start
+  BUILD_LANGS, BUILD_BASE_PATH, BUILD_OUT_DIR, BUILD_PUBLIC_DIR und
+  BUILD_SITE_NAME (Wert von SITE_NAME aus V1). Die erklärten Ausgaben
+  (relativ zu BUILD_OUT_DIR, Platzhalter {lang}) werden vor dem Start
   entfernt und nach dem Lauf geprüft; Exit-Code ungleich 0 oder eine
   fehlende Ausgabe bricht den Build ab.
+  Der optionale Schlüssel public eines command-Eintrags listet Dateien und
+  Ordner (abschließendes /) relativ zu BUILD_PUBLIC_DIR, die nach public/
+  gehen (V2); ohne public baut ein Befehl wie bisher, BUILD_PUBLIC_DIR ist
+  trotzdem gesetzt. Beim Laden ungültig sind absolute Pfade (auch Laufwerk
+  oder Schema), leere Segmente und die Segmente . und ... Reserviert sind
+  index.php und .htaccess als erstes Segment und die festen Gerüst-Wege
+  /captcha.png und /tasks/dispatch; vor dem ersten Builder sind außerdem
+  alle Wege der Site-Definition (Seiten und Module) reserviert. Ein Ziel
+  verdeckt einen Weg, wenn seine Segmente ein Anfang des Wegs sind oder ihm
+  gleichen ({slug} passt auf jedes Segment), z. B. contact, blog/ oder
+  blog/x bei /blog/{slug}; blog-media/ bleibt frei. Zwei public-Ziele, die
+  gleich sind oder ineinander liegen, und public-Ziele, die sich mit einem
+  output aus build/assets/static.json oder build/assets/css/entries.json
+  der Vorlage überschneiden (gleich, darin oder darüber), brechen build
+  site vor dem ersten Builder ab; die Meldung nennt Eintrag, Pfad und den
+  anderen Eintrag bzw. die Datei. Die Prüfungen gegen die Site-Definition,
+  static.json und entries.json laufen nur, wenn mindestens ein Befehl
+  public-Einträge erklärt. Alle Vergleiche gelten ohne Rücksicht auf
+  Groß- und Kleinschreibung (INDEX.PHP ist wie index.php reserviert).
   Das Kontakt-Modul liest Felder und Regeln aus dem Formularschema der
   Vorlage (je Feld Name, Art text, email oder textarea, Pflicht). Die
   CAPTCHA-Felder captcha_id und captcha_answer gehören dem Gerüst und
@@ -213,7 +247,13 @@ die CI-Geheimnisse und das Deploy-Ziel.
   - Code: Renderer-Liste in `vorlagen/karriere/build/build-plan.yaml` mit Schema
     `src/resources/schemas/build-plan.schema.json`, geladen von
     `src/cli/php/Site/BuildPlan.php`; Befehle in
-    `src/cli/php/Site/CommandBuilder.php`. `src/Http/SiteDefinition.php` lädt
+    `src/cli/php/Site/CommandBuilder.php`; Form und Reservierung der
+    public-Ausgaben in `src/cli/php/Site/PublicOutput.php` und
+    `src/cli/php/Site/BuildPlan.php`, Wege der Site-Definition und
+    Überschneidung mit static.json und entries.json in
+    `src/cli/php/Site/SiteBuildService.php` (Ziele aus
+    `src/cli/php/Site/StaticAssetCopier.php` und
+    `src/cli/php/Site/CssEntryTargets.php`). `src/Http/SiteDefinition.php` lädt
     `vorlagen/karriere/build/site.yaml` mit Seiten und modules und prüft
     sie gegen `src/resources/schemas/site.schema.json`;
     `src/Http/Routes.php` registriert daraus die Kontakt-Wege vor den
@@ -251,7 +291,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `tests/php/Feature/ContactHtmlFeatureTest.php`,
     `tests/php/Feature/ContactHtmlBuildFeatureTest.php`,
     `tests/py/test_template_boundary.py`,
-    `tests/py/test_template_slot_apache.py`, `tests/py/test_dev_template_root.py`
+    `tests/py/test_template_slot_apache.py`, `tests/py/test_dev_template_root.py`,
+    `tests/py/test_verify_artifact.py`
 
 ### V5 Deploy
 

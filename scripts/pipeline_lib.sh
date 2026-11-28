@@ -176,6 +176,10 @@ verify_artifact() {
     echo "[verify] HTML-Cache im Artefakt unvollständig" >&2
     missing=1
   fi
+  if ! diff -rq public "$deploy_dir/public" > /dev/null 2>&1; then
+    echo "[verify] public/ im Artefakt unvollständig" >&2
+    missing=1
+  fi
   return "$missing"
 }
 

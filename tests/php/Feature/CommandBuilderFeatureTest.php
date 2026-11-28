@@ -17,6 +17,7 @@ use Vorlage\Karriere\Site\LangSelectRenderer;
 use Vorlage\Karriere\Site\SiteFooterRenderer;
 use Vorlage\Karriere\Site\SiteHeaderRenderer;
 use App\Cli\Site\SiteValidateService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -30,6 +31,9 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 {
     private const FIXTURE = 'tests/php/Feature/fixtures/'
         . 'command-builder/write-outputs.php';
+    private const PUBLIC_FIXTURE = 'tests/php/Feature/fixtures/'
+        . 'command-builder/write-public.php';
+    private const PUBLIC_ENTRIES = ['assets/', 'favicon.svg'];
     private const OUTPUTS = [
         'command-fixture/{lang}.txt',
         'command-fixture/all.txt',
@@ -61,9 +65,195 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $target = $this->root . '/' . self::FIXTURE;
-        mkdir(dirname($target), 0775, true);
-        copy($this->projectRoot() . '/' . self::FIXTURE, $target);
+        foreach ([self::FIXTURE, self::PUBLIC_FIXTURE] as $fixture) {
+            $target = $this->root . '/' . $fixture;
+            $dir = dirname($target);
+            is_dir($dir) || mkdir($dir, 0775, true);
+            copy($this->projectRoot() . '/' . $fixture, $target);
+        }
+    }
+
+    public function testPublicOutputsArriveByteIdentical(): void
+    {
+        $this->writePublicPlan('ok', self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::SUCCESS, $exitCode, $display);
+        $files = [
+            'assets/app.css',
+            'assets/img/werk/a.svg',
+            'favicon.svg',
+        ];
+        foreach ($files as $file) {
+            self::assertFileExists($this->publicFile($file));
+            self::assertSame(
+                file_get_contents($this->stagedFile($file)),
+                file_get_contents($this->publicFile($file)),
+                $file
+            );
+        }
+        self::assertSame(
+            ['app.css', 'img'],
+            $this->listDir($this->publicFile('assets'))
+        );
+        self::assertStringContainsString(
+            'Befehl ' . PHP_BINARY . ': 1 Ausgaben erzeugt, '
+                . '3 public-Dateien kopiert',
+            $display
+        );
+    }
+
+    public function testUndeclaredStagedFileStaysOutOfPublic(): void
+    {
+        $this->writePublicPlan('ok', self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::SUCCESS, $exitCode, $display);
+        self::assertFileExists($this->stagedFile('nicht-erklaert.txt'));
+        self::assertFileDoesNotExist(
+            $this->publicFile('nicht-erklaert.txt')
+        );
+    }
+
+    public function testPublicDirIsSetWithoutPublicKey(): void
+    {
+        $this->writePublicPlan('ok', null);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::SUCCESS, $exitCode, $display);
+        self::assertSame(
+            'BUILD_PUBLIC_DIR=' . $this->root . '/var/cache/public'
+                . "\n",
+            file_get_contents($this->outFile('public-fixture/env.txt'))
+        );
+        self::assertFileDoesNotExist($this->publicFile('favicon.svg'));
+        self::assertDirectoryDoesNotExist($this->publicFile('assets'));
+    }
+
+    public function testStaleFileUnderDeclaredTargetIsRemoved(): void
+    {
+        $stale = $this->publicFile('assets/index.alt123.css');
+        mkdir(dirname($stale), 0775, true);
+        file_put_contents($stale, "alter Lauf\n");
+        $this->writePublicPlan('ok', self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::SUCCESS, $exitCode, $display);
+        self::assertFileDoesNotExist($stale);
+        self::assertFileExists($this->publicFile('assets/app.css'));
+    }
+
+    public function testBuildSiteFailsForMissingPublicFile(): void
+    {
+        $this->writePublicPlan('skip-file', self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        $this->assertMissingPublic(
+            $exitCode,
+            $display,
+            $this->stagedFile('favicon.svg')
+        );
+        self::assertFileDoesNotExist(
+            $this->publicFile('assets/app.css')
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function missingDirModes(): iterable
+    {
+        yield 'Ordner fehlt' => ['skip-dir'];
+        yield 'Ordner ohne Datei' => ['empty-dir'];
+    }
+
+    #[DataProvider('missingDirModes')]
+    public function testBuildSiteFailsForMissingPublicDir(
+        string $mode
+    ): void {
+        $this->writePublicPlan($mode, self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        $this->assertMissingPublic(
+            $exitCode,
+            $display,
+            $this->stagedFile('assets') . '/'
+        );
+        self::assertDirectoryDoesNotExist($this->publicFile('assets'));
+    }
+
+    public function testStagedLeftoverDoesNotHideMissingFile(): void
+    {
+        $leftover = $this->stagedFile('favicon.svg');
+        mkdir(dirname($leftover), 0775, true);
+        file_put_contents($leftover, "aus frueherem Lauf\n");
+        $this->writePublicPlan('skip-file', self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        $this->assertMissingPublic($exitCode, $display, $leftover);
+        self::assertFileDoesNotExist($leftover);
+        self::assertFileDoesNotExist($this->publicFile('favicon.svg'));
+    }
+
+    private function assertMissingPublic(
+        int $exitCode,
+        string $display,
+        string $path
+    ): void {
+        self::assertSame(Command::FAILURE, $exitCode, $display);
+        $flat = $this->flatten($display);
+        self::assertStringContainsString(
+            'Build-Plan, Eintrag ' . self::COMMAND_NUMBER . ': Befehl '
+                . PHP_BINARY . ' hat erklärte public-Ausgabe nicht '
+                . 'erzeugt: ' . $path,
+            $flat
+        );
+        $this->assertNoStackTrace($display);
+    }
+
+    /** @param list<string>|null $public ohne Schlüssel bei null */
+    private function writePublicPlan(string $mode, ?array $public): void
+    {
+        $command = [
+            'argv' => [PHP_BINARY, self::PUBLIC_FIXTURE, $mode],
+            'outputs' => ['public-fixture/env.txt'],
+        ];
+        if ($public !== null) {
+            $command['public'] = $public;
+        }
+        $this->copyDemoContent();
+        $toEntry = static fn (string $class): array =>
+            ['renderer' => $class];
+        $this->writePlan(array_merge(
+            array_map($toEntry, self::RENDERERS_BEFORE),
+            [['command' => $command]],
+            array_map($toEntry, self::RENDERERS_AFTER)
+        ));
+    }
+
+    private function publicFile(string $relative): string
+    {
+        return $this->root . '/public/' . $relative;
+    }
+
+    private function stagedFile(string $relative): string
+    {
+        return $this->root . '/var/cache/public/' . $relative;
+    }
+
+    /** @return list<string> */
+    private function listDir(string $dir): array
+    {
+        $items = array_values(
+            array_diff(scandir($dir) ?: [], ['.', '..'])
+        );
+        sort($items);
+        return $items;
     }
 
     public function testCommandWritesOutputsBetweenRenderers(): void
@@ -107,6 +297,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
             1,
             [PHP_BINARY, self::FIXTURE, 'ok'],
             self::OUTPUTS,
+            [],
             $config,
             $this->root
         );
@@ -136,6 +327,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
             1,
             [PHP_BINARY, self::FIXTURE, 'ok'],
             self::OUTPUTS,
+            [],
             new ConfigValues($values),
             $this->root
         );
