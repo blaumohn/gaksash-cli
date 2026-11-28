@@ -17,7 +17,9 @@ use Symfony\Component\Process\Process;
  * Vertrag zum Programm: Arbeitsordner ist der App-Root. Das Gerüst
  * setzt abschließend BUILD_CONTENT_PATH, BUILD_LANGS, BUILD_BASE_PATH,
  * BUILD_OUT_DIR, BUILD_PUBLIC_DIR und BUILD_SITE_NAME (Wert von
- * SITE_NAME).
+ * SITE_NAME). Vor dem Lauf prüft das Gerüst die im Build-Plan unter
+ * schemas gebundenen Inhaltsdateien gegen die Schemas der Vorlage
+ * (CommandContentValidator); ungültiger Inhalt startet kein Programm.
  *
  * BUILD_PUBLIC_DIR (var/cache/public) ist der Bereitstellungsordner
  * für public-Ausgaben: Das Gerüst leert ihn vor jedem Lauf und kopiert
@@ -36,6 +38,8 @@ final class CommandBuilder implements ContentRendererInterface
      *     mit Platzhalter {lang}
      * @param list<PublicOutput> $public geprüfte public-Ausgaben
      *     relativ zu BUILD_PUBLIC_DIR
+     * @param CommandContentValidator|null $content Prüfung der
+     *     gebundenen Inhaltsdateien; ohne sie gibt es keine Bindung
      */
     public function __construct(
         private readonly int $number,
@@ -43,7 +47,8 @@ final class CommandBuilder implements ContentRendererInterface
         private readonly array $outputs,
         private readonly array $public,
         private readonly ConfigValues $config,
-        private readonly string $rootPath
+        private readonly string $rootPath,
+        private readonly ?CommandContentValidator $content = null
     ) {
     }
 
@@ -108,13 +113,13 @@ final class CommandBuilder implements ContentRendererInterface
 
     public function validateContent(OutputInterface $output): bool
     {
-        return true;
+        return $this->content?->validateContent($output) ?? true;
     }
 
     /** @return list<string> */
     public function schemaNames(): array
     {
-        return [];
+        return $this->content?->schemaNames() ?? [];
     }
 
     private function label(): string

@@ -175,14 +175,26 @@ die CI-Geheimnisse und das Deploy-Ziel.
 ### V3 Inhalt
 
 - Regelt: Inhaltsdaten der Instanz werden vor dem Rendern gegen die Schemas
-  der Vorlage geprüft; ein Verstoß bricht den Build ab.
+  der Vorlage geprüft; ein Verstoß bricht den Build ab. Die Prüfung macht
+  das Gerüst, nicht der Generator. Renderer-Klassen nennen ihre Schemas
+  selbst; ein Befehls-Builder (V4) bindet sie mit dem Schlüssel schemas
+  seines command-Eintrags an Inhaltsdateien unter CONTENT_PATH. Diese
+  Dateien prüft build site vor dem ersten Builder, ein Verstoß startet kein
+  Programm. Jedes Schema unter build/schemas der Vorlage (außer
+  common.schema.json) braucht eine Bindung, sonst scheitert die Prüfung mit
+  „Schema ohne Validator-Bindung“.
 - Stand: gebaut
 - Beleg:
   - Code: `src/cli/php/Site/SiteValidateService.php`,
     `src/cli/php/Site/BaseSchemaValidator.php`, `vorlagen/karriere/build/schemas/`;
-    Aufrufer `src/cli/php/Command/BuildCommand.php`.
+    für Befehle `src/cli/php/Site/CommandContentValidator.php`,
+    `src/cli/php/Site/ContentBinding.php`,
+    `src/cli/php/Site/CommandBuilder.php` und
+    `src/cli/php/Site/BuildPlan.php`; Aufrufer
+    `src/cli/php/Command/BuildCommand.php`.
   - Test: `tests/php/SchemaValidatorTest.php`,
-    `tests/php/BaseSchemaValidatorTest.php`, `tests/php/LabelsValidatorTest.php`
+    `tests/php/BaseSchemaValidatorTest.php`, `tests/php/LabelsValidatorTest.php`,
+    `tests/php/Feature/CommandContentFeatureTest.php`
 
 ### V4 Site-Definition
 
@@ -221,6 +233,23 @@ die CI-Geheimnisse und das Deploy-Ziel.
   static.json und entries.json laufen nur, wenn mindestens ein Befehl
   public-Einträge erklärt. Alle Vergleiche gelten ohne Rücksicht auf
   Groß- und Kleinschreibung (INDEX.PHP ist wie index.php reserviert).
+  Der optionale Schlüssel schemas eines command-Eintrags bindet
+  Inhaltsschemas der Vorlage an Inhaltsdateien der Instanz (V3). Jedes
+  Element hat genau die Felder schema und content. schema ist ein reiner
+  Dateiname unter build/schemas der Vorlage, content ein Pfad relativ zu
+  CONTENT_PATH (BUILD_CONTENT_PATH): ohne abschließendes / eine Datei, mit
+  / ein Ordner, dessen Dateien *.yaml direkt darin (nicht rekursiv,
+  sortiert) gelten. Beim Laden brechen ab: ein Element mit fehlendem oder
+  zusätzlichem Feld („Build-Plan ungültig“), ein schema mit / oder \
+  oder gleich . bzw. .. („Schemaname ungültig“), eine fehlende
+  Schemadatei („Schema fehlt“) und ein content, der absolut ist (auch
+  Laufwerk oder Schema), ein leeres Segment oder die Segmente . und ..
+  enthält („Inhaltspfad ungültig“); die Meldung nennt den Eintrag. Vor
+  dem ersten Builder muss jede gebundene Datei vorliegen, YAML mit einem
+  Mapping auf oberster Ebene sein und ihr Schema erfüllen; ein erklärter
+  Ordner braucht mindestens eine Datei *.yaml. Die Meldung nennt Eintrag,
+  Schema und Pfad; alle Bindungen werden geprüft. Zwei Einträge dürfen
+  dasselbe Schema binden; ohne schemas prüft ein Befehl keinen Inhalt.
   Das Kontakt-Modul liest Felder und Regeln aus dem Formularschema der
   Vorlage (je Feld Name, Art text, email oder textarea, Pflicht). Die
   CAPTCHA-Felder captcha_id und captcha_answer gehören dem Gerüst und
@@ -249,7 +278,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/cli/php/Site/BuildPlan.php`; Befehle in
     `src/cli/php/Site/CommandBuilder.php`; Form und Reservierung der
     public-Ausgaben in `src/cli/php/Site/PublicOutput.php` und
-    `src/cli/php/Site/BuildPlan.php`, Wege der Site-Definition und
+    `src/cli/php/Site/BuildPlan.php`, Inhaltsbindungen (schemas) in
+    `src/cli/php/Site/BuildPlan.php` und
+    `src/cli/php/Site/CommandContentValidator.php`, Wege der Site-Definition und
     Überschneidung mit static.json und entries.json in
     `src/cli/php/Site/SiteBuildService.php` (Ziele aus
     `src/cli/php/Site/StaticAssetCopier.php` und
@@ -279,6 +310,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
     Twig-Quellen in den App-Slot in `scripts/pipeline_lib.sh`.
   - Test: `tests/php/Feature/BuildPlanFeatureTest.php`,
     `tests/php/Feature/CommandBuilderFeatureTest.php`,
+    `tests/php/Feature/CommandContentFeatureTest.php`,
     `tests/php/Feature/SiteDefinitionFeatureTest.php`,
     `tests/php/Feature/PageDeliveryFeatureTest.php`,
     `tests/php/Feature/ContactRouteFeatureTest.php`,

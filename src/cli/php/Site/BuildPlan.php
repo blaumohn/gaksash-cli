@@ -14,7 +14,8 @@ use Symfony\Component\Yaml\Yaml;
  * Quelle ist build/build-plan.yaml unter der gewählten Vorlagenwurzel.
  * Ein optionaler Einstieg autoload.php der Vorlage wird vor der Prüfung
  * der Renderer-Klassen eingebunden. public-Ausgaben der Befehle werden
- * beim Laden auf Form, Reservierung und Überschneidung geprüft.
+ * beim Laden auf Form, Reservierung und Überschneidung geprüft, ihre
+ * Inhaltsbindungen (schemas) auf Schemaname, Schemadatei und Pfad.
  */
 final class BuildPlan
 {
@@ -30,7 +31,8 @@ final class BuildPlan
      *     array{renderer: class-string<ContentRendererInterface>}
      *     |array{
      *         number: int, argv: list<string>, outputs: list<string>,
-     *         public: list<PublicOutput>
+     *         public: list<PublicOutput>,
+     *         bindings: list<ContentBinding>
      *     }
      * > $entries
      */
@@ -91,7 +93,12 @@ final class BuildPlan
 
         $entries = [];
         foreach ($data['builders'] as $index => $entry) {
-            $entries[] = self::entry($entry, $index + 1, $planPath);
+            $entries[] = self::entry(
+                $entry,
+                $index + 1,
+                $planPath,
+                $templateRoot
+            );
         }
         self::checkPublicOverlaps($entries, $planPath);
 
@@ -184,7 +191,14 @@ final class BuildPlan
                 $entry['outputs'],
                 $entry['public'],
                 $config,
-                $this->rootPath
+                $this->rootPath,
+                new CommandContentValidator(
+                    $config,
+                    $this->rootPath,
+                    $this->templateRoot,
+                    $entry['number'],
+                    $entry['bindings']
+                )
             );
         }
         return $renderers;
@@ -195,13 +209,15 @@ final class BuildPlan
      * @return array{renderer: class-string<ContentRendererInterface>}
      *     |array{
      *         number: int, argv: list<string>, outputs: list<string>,
-     *         public: list<PublicOutput>
+     *         public: list<PublicOutput>,
+     *         bindings: list<ContentBinding>
      *     }
      */
     private static function entry(
         array $entry,
         int $number,
-        string $planPath
+        string $planPath,
+        string $templateRoot
     ): array {
         if (isset($entry['renderer'])) {
             $class = self::rendererClass(
@@ -219,12 +235,70 @@ final class BuildPlan
         foreach ($entry['command']['public'] ?? [] as $path) {
             $public[] = self::publicOutput($path, $number, $planPath);
         }
+        $bindings = [];
+        foreach ($entry['command']['schemas'] ?? [] as $binding) {
+            $bindings[] = self::contentBinding(
+                $binding,
+                $number,
+                $planPath,
+                $templateRoot
+            );
+        }
         return [
             'number' => $number,
             'argv' => array_values($entry['command']['argv']),
             'outputs' => $outputs,
             'public' => $public,
+            'bindings' => $bindings,
         ];
+    }
+
+    /** @param array{schema: string, content: string} $binding */
+    private static function contentBinding(
+        array $binding,
+        int $number,
+        string $planPath,
+        string $templateRoot
+    ): ContentBinding {
+        $prefix = "Build-Plan, Eintrag {$number}: ";
+        $schema = $binding['schema'];
+        $content = $binding['content'];
+        if (self::isInvalidSchemaName($schema)) {
+            throw new \RuntimeException(
+                "{$prefix}Schemaname ungültig: {$schema} ({$planPath})"
+            );
+        }
+        $schemaPath = Path::join(
+            $templateRoot,
+            'build',
+            'schemas',
+            $schema
+        );
+        if (!is_file($schemaPath)) {
+            throw new \RuntimeException(
+                "{$prefix}Schema fehlt: {$schema} ({$planPath})"
+            );
+        }
+        $reason = PublicOutput::invalidReason($content);
+        if ($reason !== null) {
+            throw new \RuntimeException(
+                "{$prefix}Inhaltspfad ungültig ({$reason}): "
+                    . "{$content} ({$planPath})"
+            );
+        }
+        return new ContentBinding(
+            $schema,
+            $content,
+            str_ends_with($content, '/')
+        );
+    }
+
+    private static function isInvalidSchemaName(string $name): bool
+    {
+        return str_contains($name, '/')
+            || str_contains($name, '\\')
+            || $name === '.'
+            || $name === '..';
     }
 
     private static function publicOutput(
