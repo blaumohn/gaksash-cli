@@ -3,6 +3,11 @@
     {
       "input": "build/assets/js/cv/tag-breite.js",
       "output": "public/js/cv/tag-breite.js"
+    },
+    {
+      "source": "scaffold",
+      "input": "js/contact-keep.js",
+      "output": "public/js/contact-keep.js"
     }
   ]
 }

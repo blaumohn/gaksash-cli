@@ -141,6 +141,27 @@ final class ContactHtmlMarkersTest extends TestCase
         self::assertStringNotContainsString('<script>', $html);
     }
 
+    public function testFillFormSetsSchemaFieldNamesInOrder(): void
+    {
+        $html = $this->markers()->fillForm(
+            self::fixture('form.html'),
+            [],
+            '/kontakt',
+            'id',
+            '/captcha.png?id=id',
+            null
+        );
+
+        self::assertSame(
+            'name email message',
+            self::attr(
+                self::xpath($html),
+                '//form[@data-contact-form]',
+                'data-contact-fields'
+            )
+        );
+    }
+
     public function testFillFormHidesEmptyErrorPlace(): void
     {
         $html = $this->markers()->fillForm(

@@ -31,6 +31,22 @@ export default [
   },
   {
     files: [
+      'src/resources/assets/js/**/*.js'
+    ],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'script',
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        location: 'readonly',
+        sessionStorage: 'readonly',
+        URL: 'readonly'
+      }
+    }
+  },
+  {
+    files: [
       '*.config.cjs'
     ],
     languageOptions: {

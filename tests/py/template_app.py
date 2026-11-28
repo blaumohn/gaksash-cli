@@ -27,11 +27,12 @@ def make_app(base, template, local_yaml=None):
         source = ROOT / name
         target = app / name
         if source.is_dir():
+            # css/js nur in public/ auslassen (Build-Ausgabe); das
+            # Gerüst-Skript unter src/resources/assets/js bleibt.
+            skipped = ("css", "js") if name == "public" else ()
             shutil.copytree(
                 source, target, symlinks=True,
-                ignore=shutil.ignore_patterns(
-                    "__pycache__", "css", "js"
-                ),
+                ignore=shutil.ignore_patterns("__pycache__", *skipped),
             )
         else:
             shutil.copy2(source, target)

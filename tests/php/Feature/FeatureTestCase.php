@@ -51,6 +51,10 @@ abstract class FeatureTestCase extends TestCase
                 $this->root . $rel
             );
         }
+        $this->copyDir(
+            $this->projectRoot() . '/src/resources/assets',
+            $this->root . '/src/resources/assets'
+        );
         $this->ensureDirs([
             $this->root . '/var/tmp/captcha',
             $this->root . '/var/tmp/ratelimit',

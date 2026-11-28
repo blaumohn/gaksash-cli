@@ -80,6 +80,7 @@ final class ContactContentRenderer extends BaseContentRenderer
             'email_label'   => $fields['email']['value'],
             'message_label' => $fields['message']['value'],
             'submit_label'  => $fields['submit']['value'],
+            'reload_hint'   => $fields['reload_hint']['value'],
         ];
     }
 
@@ -105,13 +106,20 @@ final class ContactContentRenderer extends BaseContentRenderer
             {% if form.show_error %}
               <p class="form-error">{{ form.error_text }}</p>
             {% endif %}
-            <form class="contact-form" method="post" action="{{ path('/contact') }}">
+            <form class="contact-form" method="post" action="{{ path('/contact') }}"
+              data-contact-form
+              data-contact-fields="{{ form.fields|join(' ') }}">
               {{ form_ui.input(text.name_label, 'name', 'text', form.values.name, true) }}
               {{ form_ui.input(text.email_label, 'email', 'email', form.values.email, true, 'name@beispiel.de') }}
               {{ form_ui.textarea(text.message_label, 'message', form.values.message, 6, true) }}
               {{ form_ui.captcha(form.captcha_id, form.captcha_url) }}
+              <noscript>
+                <p class="form-hint">{{ text.reload_hint }}</p>
+              </noscript>
               <button type="submit">{{ text.submit_label }}</button>
             </form>
+            <script defer
+              src="{{ path('/js/contact-keep.js') }}"></script>
           </article>
         {% endblock %}
         TWIG;

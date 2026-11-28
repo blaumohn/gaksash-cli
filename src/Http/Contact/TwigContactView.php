@@ -14,7 +14,8 @@ final class TwigContactView implements ContactView
 {
     public function __construct(
         private readonly AppContext $context,
-        private readonly ContactMessages $messages
+        private readonly ContactMessages $messages,
+        private readonly ContactForm $contactForm
     ) {
     }
 
@@ -34,6 +35,10 @@ final class TwigContactView implements ContactView
                 'captcha_id' => $captchaId,
                 'captcha_url' => $captchaUrl,
                 'values' => $values,
+                'fields' => array_column(
+                    $this->contactForm->fields(),
+                    'name'
+                ),
             ],
         ] + $this->base($lang));
     }

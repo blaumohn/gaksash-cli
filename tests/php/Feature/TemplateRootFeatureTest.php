@@ -43,6 +43,11 @@ final class TemplateRootFeatureTest extends FeatureTestCase
             $this->otherRoot() . '/build/assets/js/cv/tag-breite.js',
             $this->root . '/public/js/cv/tag-breite.js'
         );
+        self::assertFileEquals(
+            $this->projectRoot()
+                . '/src/resources/assets/js/contact-keep.js',
+            $this->root . '/public/js/contact-keep.js'
+        );
 
         $config = $this->root . '/var/config/config.json';
         $compiled = json_decode(

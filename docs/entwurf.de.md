@@ -40,7 +40,16 @@ Vorlage\Karriere für den PHP-Baum der Vorlage; der Build-Plan bindet ihn
 vor der Prüfung der Renderer-Klassen ein. CSS-Eingänge stehen als
 input/output-Liste in `vorlagen/karriere/build/assets/css/entries.json`, öffentliche
 statische Dateien in `vorlagen/karriere/build/assets/static.json`; build site kopiert
-nur diese Dateien nach public/.
+nur diese Dateien nach public/. Ein Eintrag der Liste trägt optional source:
+template (Standard, Eingang relativ zur Vorlagenwurzel) oder scaffold
+(Eingang relativ zum Asset-Ordner des Gerüsts `src/resources/assets/`). So
+bindet die Karriere-Vorlage das Gerüst-Skript
+`src/resources/assets/js/contact-keep.js` ein, ohne es zu kopieren. Das
+Skript bewahrt die Eingaben des Kontaktformulars beim Neuladen im
+sessionStorage des Tabs: Es liest die Feldnamen aus data-contact-fields am
+form[data-contact-form] (vom Gerüst gesetzt, ohne CAPTCHA-Felder) und
+löscht den Eintrag auf einer Bestätigungsseite mit data-contact-done. Ohne
+JavaScript zeigt das Formular einen Hinweis in noscript.
 
 ### Instanz
 

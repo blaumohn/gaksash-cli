@@ -8,11 +8,16 @@ use Symfony\Component\Filesystem\Path;
 /**
  * Kopiert die in build/assets/static.json der Vorlage deklarierten
  * öffentlichen Dateien bytegleich an ihr Ziel unter public/.
- * Eingänge sind relativ zur Vorlagenwurzel, Ziele relativ zum App-Root.
+ * Eingänge sind relativ zur Vorlagenwurzel (source template, Standard)
+ * oder zum Asset-Ordner des Gerüsts (source scaffold), Ziele relativ
+ * zum App-Root.
  */
 final class StaticAssetCopier
 {
     public const LIST_FILE = 'build/assets/static.json';
+    public const SCAFFOLD_ASSETS = 'src/resources/assets';
+
+    private const SOURCES = ['template', 'scaffold'];
 
     public function __construct(
         private readonly string $rootPath,
@@ -28,13 +33,31 @@ final class StaticAssetCopier
         }
         $files = $this->readList($listPath);
         foreach ($files as $file) {
-            $this->copyFile($file['input'], $file['output'], $listPath);
+            $this->copyFile(
+                $this->inputBase($file['source']),
+                $file['input'],
+                $file['output'],
+                $listPath
+            );
         }
         $count = count($files);
         $output->writeln("Statische Dateien: {$count} kopiert");
     }
 
-    /** @return list<array{input: string, output: string}> */
+    private function inputBase(string $source): string
+    {
+        return $source === 'scaffold'
+            ? Path::join($this->rootPath, self::SCAFFOLD_ASSETS)
+            : $this->templateRoot;
+    }
+
+    /**
+     * @return list<array{
+     *     source: string,
+     *     input: string,
+     *     output: string
+     * }>
+     */
     private function readList(string $listPath): array
     {
         try {
@@ -66,7 +89,7 @@ final class StaticAssetCopier
         return $result;
     }
 
-    /** @return array{input: string, output: string} */
+    /** @return array{source: string, input: string, output: string} */
     private function checkEntry(
         mixed $file,
         int $number,
@@ -80,6 +103,7 @@ final class StaticAssetCopier
                     . "output erforderlich ({$listPath})"
             );
         }
+        $source = self::checkSource($file, $number, $listPath);
         foreach ([$input, $output] as $path) {
             self::checkPath($path, $number, $listPath);
         }
@@ -89,7 +113,33 @@ final class StaticAssetCopier
                     . "unter public/ liegen: {$output} ({$listPath})"
             );
         }
-        return ['input' => $input, 'output' => $output];
+        return [
+            'source' => $source,
+            'input' => $input,
+            'output' => $output,
+        ];
+    }
+
+    /** @param array<mixed> $file */
+    private static function checkSource(
+        array $file,
+        int $number,
+        string $listPath
+    ): string {
+        $source = $file['source'] ?? 'template';
+        if (
+            !is_string($source)
+            || !in_array($source, self::SOURCES, true)
+        ) {
+            $shown = is_string($source)
+                ? $source
+                : json_encode($source, JSON_UNESCAPED_UNICODE);
+            throw new \RuntimeException(
+                "Statische Dateiliste, Eintrag {$number}: source "
+                    . "unbekannt: {$shown} ({$listPath})"
+            );
+        }
+        return $source;
     }
 
     private static function checkPath(
@@ -111,11 +161,12 @@ final class StaticAssetCopier
     }
 
     private function copyFile(
+        string $base,
         string $input,
         string $output,
         string $listPath
     ): void {
-        $source = Path::join($this->templateRoot, $input);
+        $source = Path::join($base, $input);
         if (!is_file($source)) {
             throw new \RuntimeException(
                 "Statische Datei fehlt: {$source} "

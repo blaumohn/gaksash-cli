@@ -18,7 +18,15 @@
       "name":    { "value": { "de": "Name",      "en": "Name",    "es": "Nombre",             "pt": "Nome" } },
       "email":   { "value": { "de": "E-Mail",    "en": "E-Mail",  "es": "Correo electrónico", "pt": "E-mail" } },
       "message": { "value": { "de": "Nachricht", "en": "Message", "es": "Mensaje",            "pt": "Mensagem" } },
-      "submit":  { "value": { "de": "Senden",    "en": "Send",    "es": "Enviar",             "pt": "Enviar" } }
+      "submit":  { "value": { "de": "Senden",    "en": "Send",    "es": "Enviar",             "pt": "Enviar" } },
+      "reload_hint": {
+        "value": {
+          "de": "Ohne JavaScript gehen Ihre Eingaben beim Neuladen der Seite verloren.",
+          "en": "Without JavaScript, your input is lost when the page is reloaded.",
+          "es": "Sin JavaScript, sus datos se pierden al recargar la página.",
+          "pt": "Sem JavaScript, os seus dados perdem-se ao recarregar a página."
+        }
+      }
     }
   },
   "blog": {

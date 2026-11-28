@@ -19,6 +19,10 @@ use RuntimeException;
  * Im Dokument genau ein img[data-contact-captcha] und genau ein
  * [data-contact-error]. Bestätigung: beliebig viele
  * [data-contact-sent="<feld>"].
+ *
+ * fillForm setzt am Formular data-contact-fields auf die
+ * Schemafeldnamen (Leerzeichen-getrennt) für das Skript des Gerüsts,
+ * das Eingaben beim Neuladen bewahrt; es ist keine Pflichtmarkierung.
  */
 final class ContactHtmlMarkers
 {
@@ -26,6 +30,7 @@ final class ContactHtmlMarkers
     public const CAPTCHA = 'data-contact-captcha';
     public const ERROR = 'data-contact-error';
     public const SENT = 'data-contact-sent';
+    public const FIELDS = 'data-contact-fields';
 
     /** libxml braucht den Hinweis, sonst liest es Latin-1. */
     private const ENCODING_HINT = '<?xml encoding="UTF-8">';
@@ -62,6 +67,10 @@ final class ContactHtmlMarkers
         self::assertNoProblems($markers['problems']);
 
         $markers['form']?->setAttribute('action', $action);
+        $markers['form']?->setAttribute(
+            self::FIELDS,
+            implode(' ', array_column($this->form->fields(), 'name'))
+        );
         self::fillFields($markers['fields'], $values);
         $markers['captcha_id']?->setAttribute('value', $captchaId);
         $markers['captcha_answer']?->setAttribute('value', '');

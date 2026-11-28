@@ -92,7 +92,7 @@ final class Routes
     ): ContactView {
         $html = $site->moduleHtml('contact');
         if ($html === null) {
-            return new TwigContactView($context, $messages);
+            return new TwigContactView($context, $messages, $form);
         }
         return new HtmlContactView(
             $context->htmlCache,

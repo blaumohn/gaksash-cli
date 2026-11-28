@@ -91,9 +91,11 @@ class PackedSlotApacheTest(unittest.TestCase):
             source = ROOT / name
             target = cls.app / name
             if source.is_dir():
+                # css/js nur in public/ auslassen (Build-Ausgabe).
+                skipped = ("css", "js") if name == "public" else ()
                 shutil.copytree(
                     source, target, symlinks=True,
-                    ignore=shutil.ignore_patterns("__pycache__", "css", "js"),
+                    ignore=shutil.ignore_patterns("__pycache__", *skipped),
                 )
             else:
                 shutil.copy2(source, target)
