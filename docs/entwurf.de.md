@@ -159,6 +159,17 @@ die CI-Geheimnisse und das Deploy-Ziel.
   (relativ zu BUILD_OUT_DIR, Platzhalter {lang}) werden vor dem Start
   entfernt und nach dem Lauf geprüft; Exit-Code ungleich 0 oder eine
   fehlende Ausgabe bricht den Build ab.
+  Das Kontakt-Modul liest Felder und Regeln aus dem Formularschema der
+  Vorlage (je Feld Name, Art text, email oder textarea, Pflicht). Die
+  CAPTCHA-Felder captcha_id und captcha_answer gehören dem Gerüst und
+  stehen nicht im Schema; unbekannte Felder im POST fallen weg. Meldungen
+  und Seitentitel des Moduls stehen je Sprache im Block messages, Betreff
+  und Feldbeschriftungen der Mail an den Betreiber im Block mail der
+  Kontakt-Datei der Vorlage. Ein fehlendes oder ungültiges
+  Formularschema, ein fehlender Text für eine Sprache aus CONTENT_LANGS,
+  ein fehlendes Mail-Label oder ein unbekannter Platzhalter im Betreff
+  bricht build site in der Prüfung und den Start der App ab; die Meldung
+  nennt Datei und Grund.
 - Stand: fehlt als vollständige Deklaration: Renderer-Liste und Seiten
   deklariert; Dev-Beobachter und Navigationspfade noch verstreut.
 - Beleg:
@@ -170,6 +181,15 @@ die CI-Geheimnisse und das Deploy-Ziel.
     sie gegen `src/resources/schemas/site.schema.json`;
     `src/Http/Routes.php` registriert daraus die Kontakt-Wege vor den
     Seiten.
+    Formularschema `vorlagen/karriere/build/contact-form.yaml` mit Schema
+    `src/resources/schemas/contact-form.schema.json`, geladen von
+    `src/Http/Contact/ContactForm.php`; Blöcke messages und mail in
+    `vorlagen/karriere/contact/contact.yaml` mit Schema
+    `src/resources/schemas/contact-messages.schema.json`, geladen von
+    `src/Http/Contact/ContactMessages.php`; beide liest Routes nur mit
+    Kontakt-Eintrag. Im Build prüft sie
+    `src/cli/php/Site/ContactModuleValidator.php`, angehängt in
+    `src/cli/php/Site/SiteValidateService.php`.
     Die Auslieferung übernehmen `src/Http/Actions/PageAction.php` und
     `src/Http/Middleware/TokenViewMiddleware.php`.
     Beobachter in `src/cli/py/dev/dev.py` (setup_watchers) für die
@@ -180,6 +200,11 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `tests/php/Feature/SiteDefinitionFeatureTest.php`,
     `tests/php/Feature/PageDeliveryFeatureTest.php`,
     `tests/php/Feature/ContactRouteFeatureTest.php`,
+    `tests/php/Contact/ContactFormTest.php`,
+    `tests/php/Contact/ContactMessagesTest.php`,
+    `tests/php/Feature/ContactFeatureTest.php`,
+    `tests/php/Feature/ContactFormSchemaFeatureTest.php`,
+    `tests/php/Feature/ContactBuildFeatureTest.php`,
     `tests/py/test_template_boundary.py`,
     `tests/py/test_template_slot_apache.py`, `tests/py/test_dev_template_root.py`
 

@@ -40,7 +40,11 @@ final class ContactContentRenderer extends BaseContentRenderer
         }
         $this->assertValid($data, self::SCHEMA, $output);
         $labelCatalog = LabelCatalog::fromJsonFile($this->labelsPath());
-        $contactContent = new ContactContent($data, $labelCatalog->languages());
+        // messages und mail liest das Kontakt-Modul zur Laufzeit.
+        $contactContent = new ContactContent(
+            ['intro' => $data['intro']],
+            $labelCatalog->languages()
+        );
         foreach ($this->resolveLangs() as $lang) {
             $this->renderForLang($contactContent, $labelCatalog, $lang, $output);
         }

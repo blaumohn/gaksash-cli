@@ -7,9 +7,9 @@
     {{ ui.page_title('Danke') }}
     <p>Ihre Nachricht wurde über den Mail-Server abgeschickt.</p>
     <dl>
-      <dt>Name</dt><dd>{{ sent_name }}</dd>
-      <dt>E-Mail</dt><dd>{{ sent_email }}</dd>
-      <dt>Nachricht</dt><dd>{{ sent_message }}</dd>
+      <dt>Name</dt><dd>{{ sent.name }}</dd>
+      <dt>E-Mail</dt><dd>{{ sent.email }}</dd>
+      <dt>Nachricht</dt><dd>{{ sent.message }}</dd>
     </dl>
     <p>{{ ui.link(path('/'), 'Zurück zur Startseite') }}</p>
   </article>

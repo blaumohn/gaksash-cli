@@ -3,6 +3,7 @@
 namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
+use App\Http\SiteDefinition;
 use App\Http\TemplateRoot;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
@@ -33,7 +34,30 @@ final class SiteValidateService
                 $templateRoot
             );
         }
+        if (self::hasContactModule($templateRoot, $rootPath)) {
+            $validators[] = new ContactModuleValidator(
+                $config,
+                $rootPath,
+                $templateRoot
+            );
+        }
         return new self($validators, $templateRoot);
+    }
+
+    /**
+     * Ohne build/site.yaml entfällt die Prüfung; die fehlende
+     * Site-Definition meldet die Runtime selbst.
+     */
+    private static function hasContactModule(
+        string $templateRoot,
+        string $rootPath
+    ): bool {
+        $sitePath = Path::join($templateRoot, 'build', 'site.yaml');
+        if (!is_file($sitePath)) {
+            return false;
+        }
+        return SiteDefinition::load($templateRoot, $rootPath)
+            ->modulePath('contact') !== null;
     }
 
     public function validate(OutputInterface $output): bool

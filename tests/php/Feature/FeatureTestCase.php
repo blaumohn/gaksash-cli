@@ -33,12 +33,17 @@ abstract class FeatureTestCase extends TestCase
             $this->configSourceDir(),
             $this->root . '/src/resources/pipeline-config'
         );
-        $this->copyTemplate(['fixtures', 'contact']);
+        $this->copyTemplate(['fixtures']);
         $this->copyDir(
             $this->projectTemplateRoot() . '/fixtures/site',
             $this->templateRoot() . '/fixtures/site'
         );
-        $schemas = ['build-plan.schema.json', 'site.schema.json'];
+        $schemas = [
+            'build-plan.schema.json',
+            'site.schema.json',
+            'contact-form.schema.json',
+            'contact-messages.schema.json',
+        ];
         foreach ($schemas as $schema) {
             $rel = '/src/resources/schemas/' . $schema;
             $this->copyFile(

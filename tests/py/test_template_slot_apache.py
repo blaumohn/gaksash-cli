@@ -189,6 +189,21 @@ DirectoryIndex index.php
         )
         self.assertFalse((self.slot / "vorlagen" / "karriere").exists())
 
+    def test_artifact_contains_contact_module_files(self):
+        for rel in ["build/contact-form.yaml", "contact/contact.yaml"]:
+            with self.subTest(rel=rel):
+                packed = self.slot / TEMPLATE / rel
+                self.assertTrue(packed.is_file())
+                source = self.app / TEMPLATE / rel
+                self.assertEqual(
+                    source.read_bytes(), packed.read_bytes()
+                )
+
+    def test_contact_form_is_served_from_packed_slot(self):
+        status, body = self._site("/contact?lang=es")
+        self.assertEqual(200, status, body[-2000:])
+        self.assertIn(b"<title>Contacto</title>", body)
+
     def test_site_route_is_served_from_packed_slot(self):
         status, body = self._site("/?lang=de")
         self.assertEqual(200, status, body[-2000:])
@@ -202,7 +217,8 @@ DirectoryIndex index.php
         self.assertEqual(source.read_bytes(), body)
 
     def test_template_files_are_denied_in_slot(self):
-        for rel in ["build/site.yaml", "templates/base.html.twig"]:
+        for rel in ["build/site.yaml", "templates/base.html.twig",
+                    "build/contact-form.yaml", "contact/contact.yaml"]:
             with self.subTest(rel=rel):
                 self.assertTrue((self.slot / TEMPLATE / rel).is_file())
                 status, _body = self._slot(f"/{TEMPLATE}/{rel}")

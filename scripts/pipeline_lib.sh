@@ -110,6 +110,15 @@ copy_template_runtime() {
   template_path="$(compiled_template_path)" || return 1
   mkdir -p "$deploy_dir/$template_path/build"
   cp -a "$template_path/build/site.yaml" "$deploy_dir/$template_path/build/"
+  if [[ -f "$template_path/build/contact-form.yaml" ]]; then
+    cp -a "$template_path/build/contact-form.yaml" \
+      "$deploy_dir/$template_path/build/"
+  fi
+  if [[ -f "$template_path/contact/contact.yaml" ]]; then
+    mkdir -p "$deploy_dir/$template_path/contact"
+    cp -a "$template_path/contact/contact.yaml" \
+      "$deploy_dir/$template_path/contact/"
+  fi
   cp -a "$template_path/templates" "$deploy_dir/$template_path/"
   copy_slot_htaccess "src" "$deploy_dir/$template_path/.htaccess"
 }
@@ -150,6 +159,13 @@ verify_artifact() {
     "$deploy_dir/$template_path/.htaccess"
     "$deploy_dir/$template_path/build/site.yaml"
   )
+  # Kontakt-Modul: Formularschema und Meldungen, wenn die Vorlage sie hat.
+  local rel
+  for rel in build/contact-form.yaml contact/contact.yaml; do
+    if [[ -f "$template_path/$rel" ]]; then
+      files+=("$deploy_dir/$template_path/$rel")
+    fi
+  done
   for f in "${files[@]}"; do
     if [[ ! -f "$f" ]]; then
       echo "[verify] Artefakt fehlt: ${f#"$deploy_dir/"}" >&2

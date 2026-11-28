@@ -7,6 +7,9 @@ use App\Http\Actions\CaptchaPngAction;
 use App\Http\Actions\ContactFormAction;
 use App\Http\Actions\ContactSubmitAction;
 use App\Http\Actions\PageAction;
+use App\Http\Contact\ContactForm;
+use App\Http\Contact\ContactMessages;
+use App\Http\Lang\RequestLangResolver;
 use App\Http\Middleware\LangMiddleware;
 use App\Http\Middleware\TokenViewMiddleware;
 use Slim\App;
@@ -24,10 +27,26 @@ final class Routes
 
         $contact = $site->modulePath('contact');
         if ($contact !== null) {
-            $app->get($contact, new ContactFormAction($context))
+            $form = ContactForm::load(
+                $context->templateRoot,
+                $context->appRoot
+            );
+            $messages = ContactMessages::load(
+                $context->templateRoot,
+                $context->appRoot,
+                $form,
+                (new RequestLangResolver($context))->supportedLangs()
+            );
+            $app->get(
+                $contact,
+                new ContactFormAction($context, $form, $messages)
+            )
                 ->setName('contact.form')
                 ->add($lang);
-            $app->post($contact, new ContactSubmitAction($context))
+            $app->post(
+                $contact,
+                new ContactSubmitAction($context, $form, $messages)
+            )
                 ->setName('contact.submit')
                 ->add($lang);
         }

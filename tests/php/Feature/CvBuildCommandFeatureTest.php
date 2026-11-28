@@ -121,7 +121,10 @@ final class CvBuildCommandFeatureTest extends FeatureTestCase
             $this->projectRoot() . '/vorlagen/karriere/fixtures/site/site.yaml',
             $root . '/site/site.yaml'
         );
-        mkdir($this->root . '/vorlagen/karriere/contact', 0775, true);
+        $contactDir = $this->root . '/vorlagen/karriere/contact';
+        if (!is_dir($contactDir)) {
+            mkdir($contactDir, 0775, true);
+        }
         copy(
             $this->projectRoot() . '/vorlagen/karriere/contact/contact.yaml',
             $this->root . '/vorlagen/karriere/contact/contact.yaml'
