@@ -10,4 +10,4 @@ AGENTS.md
 /.local/
 /var/*
 !/var/**/.gitkeep
-/node_modules/
+node_modules/

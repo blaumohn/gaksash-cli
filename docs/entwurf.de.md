@@ -67,6 +67,10 @@ die CI-Geheimnisse und das Deploy-Ziel.
   relativer Verzeichnispfad im App-Root außerhalb von public/, ohne
   Standardwert; dev, preview und prod wählen die mitgelieferte Vorlage
   explizit. CONTENT_PATH bleibt die eigenständige Wahl der Instanzdaten.
+  Liegt in der Vorlagenwurzel eine package.json, installiert cli setup nach
+  den Node-Abhängigkeiten des App-Roots deren Abhängigkeiten mit npm ci aus
+  der package-lock.json in der Vorlagenwurzel; fehlt die Lockdatei, bricht
+  setup vor dem ersten Installationsschritt ab.
   SITE_NAME (Gruppe site) ist der Anzeigename der Site, den Vorlagen zeigen;
   die Karriere-Vorlage setzt ihn in die Kopfzeile, name_kurz bleibt Inhalt
   der Vorlage für Lebenslauf, Fußzeile und Markdown. SITE_NAME gilt nur in
@@ -88,14 +92,18 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/resources/pipeline-config/preview.yaml`,
     `src/resources/pipeline-config/prod.yaml`; Paket pipeline-config-spec/lib
     in `composer.json`.
-    Auflösung der Vorlagenwurzel in `src/Http/TemplateRoot.php`.
+    Auflösung der Vorlagenwurzel in `src/Http/TemplateRoot.php`,
+    Node-Abhängigkeiten der Vorlage in
+    `src/cli/php/Setup/TemplateNodeDependencies.php`.
     Kopfzeile aus SITE_NAME in
     `vorlagen/karriere/php/Site/SiteHeaderRenderer.php`, Weitergabe im Deploy
     in `.github/workflows/deploy.yml`.
   - Test: `tests/php/ConfigCompiledTest.php`, `tests/php/ConfigCommandTest.php`,
     `tests/php/PipelineCommandConfigTest.php`, `tests/php/TemplateRootTest.php`,
     `tests/php/Feature/TemplateRootFeatureTest.php`,
-    `tests/php/SiteHeaderRendererTest.php`
+    `tests/php/SiteHeaderRendererTest.php`,
+    `tests/php/Setup/TemplateNodeDependenciesTest.php`,
+    `tests/php/Feature/SetupTemplateNodeFeatureTest.php`
 
 ### V2 Build → Runtime
 
