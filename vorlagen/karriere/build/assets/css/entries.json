@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "input": "build/assets/css/cv/index.css",
+      "output": "public/css/cv.css"
+    },
+    {
+      "input": "build/assets/css/site.css",
+      "output": "public/css/site.css"
+    }
+  ]
+}

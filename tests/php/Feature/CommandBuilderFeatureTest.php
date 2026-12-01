@@ -5,18 +5,19 @@ declare(strict_types=1);
 use App\Cli\CliContext;
 use App\Cli\Command\BuildCommand;
 use App\Cli\ConfigValues;
-use App\Cli\Site\BlogIndexRenderer;
-use App\Cli\Site\BlogPostRenderer;
+use Vorlage\Karriere\Site\BlogIndexRenderer;
+use Vorlage\Karriere\Site\BlogPostRenderer;
 use App\Cli\Site\BuildPlan;
 use App\Cli\Site\CommandBuilder;
-use App\Cli\Site\ContactContentRenderer;
-use App\Cli\Site\CvContentRenderer;
-use App\Cli\Site\ErrorRenderer;
-use App\Cli\Site\HomeContentRenderer;
-use App\Cli\Site\LangSelectRenderer;
-use App\Cli\Site\SiteFooterRenderer;
-use App\Cli\Site\SiteHeaderRenderer;
+use Vorlage\Karriere\Site\ContactContentRenderer;
+use Vorlage\Karriere\Site\CvContentRenderer;
+use Vorlage\Karriere\Site\ErrorRenderer;
+use Vorlage\Karriere\Site\HomeContentRenderer;
+use Vorlage\Karriere\Site\LangSelectRenderer;
+use Vorlage\Karriere\Site\SiteFooterRenderer;
+use Vorlage\Karriere\Site\SiteHeaderRenderer;
 use App\Cli\Site\SiteValidateService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -30,15 +31,18 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 {
     private const FIXTURE = 'tests/php/Feature/fixtures/'
         . 'command-builder/write-outputs.php';
+    private const PUBLIC_FIXTURE = 'tests/php/Feature/fixtures/'
+        . 'command-builder/write-public.php';
+    private const PUBLIC_ENTRIES = ['assets/', 'favicon.svg'];
     private const OUTPUTS = [
         'command-fixture/{lang}.txt',
         'command-fixture/all.txt',
     ];
     private const CONTENT_DIRS = [
-        'src/resources/fixtures/blog',
-        'src/resources/fixtures/home',
-        'src/resources/fixtures/lebenslauf',
-        'src/resources/contact',
+        'vorlagen/karriere/fixtures/blog',
+        'vorlagen/karriere/fixtures/home',
+        'vorlagen/karriere/fixtures/lebenslauf',
+        'vorlagen/karriere/contact',
     ];
     private const RENDERERS_BEFORE = [
         SiteHeaderRenderer::class,
@@ -53,15 +57,203 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         HomeContentRenderer::class,
         ContactContentRenderer::class,
     ];
+    /** SITE_NAME der dev-Pipeline-Datei, die build site liest. */
+    private const RUN_SITE_NAME = 'Alex B.';
     /** Nummer des Befehlseintrags im vollständigen Plan. */
     private const COMMAND_NUMBER = 6;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $target = $this->root . '/' . self::FIXTURE;
-        mkdir(dirname($target), 0775, true);
-        copy($this->projectRoot() . '/' . self::FIXTURE, $target);
+        foreach ([self::FIXTURE, self::PUBLIC_FIXTURE] as $fixture) {
+            $target = $this->root . '/' . $fixture;
+            $dir = dirname($target);
+            is_dir($dir) || mkdir($dir, 0775, true);
+            copy($this->projectRoot() . '/' . $fixture, $target);
+        }
+    }
+
+    public function testPublicOutputsArriveByteIdentical(): void
+    {
+        $this->writePublicPlan('ok', self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::SUCCESS, $exitCode, $display);
+        $files = [
+            'assets/app.css',
+            'assets/img/werk/a.svg',
+            'favicon.svg',
+        ];
+        foreach ($files as $file) {
+            self::assertFileExists($this->publicFile($file));
+            self::assertSame(
+                file_get_contents($this->stagedFile($file)),
+                file_get_contents($this->publicFile($file)),
+                $file
+            );
+        }
+        self::assertSame(
+            ['app.css', 'img'],
+            $this->listDir($this->publicFile('assets'))
+        );
+        self::assertStringContainsString(
+            'Befehl ' . PHP_BINARY . ': 1 Ausgaben erzeugt, '
+                . '3 public-Dateien kopiert',
+            $display
+        );
+    }
+
+    public function testUndeclaredStagedFileStaysOutOfPublic(): void
+    {
+        $this->writePublicPlan('ok', self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::SUCCESS, $exitCode, $display);
+        self::assertFileExists($this->stagedFile('nicht-erklaert.txt'));
+        self::assertFileDoesNotExist(
+            $this->publicFile('nicht-erklaert.txt')
+        );
+    }
+
+    public function testPublicDirIsSetWithoutPublicKey(): void
+    {
+        $this->writePublicPlan('ok', null);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::SUCCESS, $exitCode, $display);
+        self::assertSame(
+            'BUILD_PUBLIC_DIR=' . $this->root . '/var/cache/public'
+                . "\n",
+            file_get_contents($this->outFile('public-fixture/env.txt'))
+        );
+        self::assertFileDoesNotExist($this->publicFile('favicon.svg'));
+        self::assertDirectoryDoesNotExist($this->publicFile('assets'));
+    }
+
+    public function testStaleFileUnderDeclaredTargetIsRemoved(): void
+    {
+        $stale = $this->publicFile('assets/index.alt123.css');
+        mkdir(dirname($stale), 0775, true);
+        file_put_contents($stale, "alter Lauf\n");
+        $this->writePublicPlan('ok', self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::SUCCESS, $exitCode, $display);
+        self::assertFileDoesNotExist($stale);
+        self::assertFileExists($this->publicFile('assets/app.css'));
+    }
+
+    public function testBuildSiteFailsForMissingPublicFile(): void
+    {
+        $this->writePublicPlan('skip-file', self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        $this->assertMissingPublic(
+            $exitCode,
+            $display,
+            $this->stagedFile('favicon.svg')
+        );
+        self::assertFileDoesNotExist(
+            $this->publicFile('assets/app.css')
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function missingDirModes(): iterable
+    {
+        yield 'Ordner fehlt' => ['skip-dir'];
+        yield 'Ordner ohne Datei' => ['empty-dir'];
+    }
+
+    #[DataProvider('missingDirModes')]
+    public function testBuildSiteFailsForMissingPublicDir(
+        string $mode
+    ): void {
+        $this->writePublicPlan($mode, self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        $this->assertMissingPublic(
+            $exitCode,
+            $display,
+            $this->stagedFile('assets') . '/'
+        );
+        self::assertDirectoryDoesNotExist($this->publicFile('assets'));
+    }
+
+    public function testStagedLeftoverDoesNotHideMissingFile(): void
+    {
+        $leftover = $this->stagedFile('favicon.svg');
+        mkdir(dirname($leftover), 0775, true);
+        file_put_contents($leftover, "aus frueherem Lauf\n");
+        $this->writePublicPlan('skip-file', self::PUBLIC_ENTRIES);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        $this->assertMissingPublic($exitCode, $display, $leftover);
+        self::assertFileDoesNotExist($leftover);
+        self::assertFileDoesNotExist($this->publicFile('favicon.svg'));
+    }
+
+    private function assertMissingPublic(
+        int $exitCode,
+        string $display,
+        string $path
+    ): void {
+        self::assertSame(Command::FAILURE, $exitCode, $display);
+        $flat = $this->flatten($display);
+        self::assertStringContainsString(
+            'Build-Plan, Eintrag ' . self::COMMAND_NUMBER . ': Befehl '
+                . PHP_BINARY . ' hat erklärte public-Ausgabe nicht '
+                . 'erzeugt: ' . $path,
+            $flat
+        );
+        $this->assertNoStackTrace($display);
+    }
+
+    /** @param list<string>|null $public ohne Schlüssel bei null */
+    private function writePublicPlan(string $mode, ?array $public): void
+    {
+        $command = [
+            'argv' => [PHP_BINARY, self::PUBLIC_FIXTURE, $mode],
+            'outputs' => ['public-fixture/env.txt'],
+        ];
+        if ($public !== null) {
+            $command['public'] = $public;
+        }
+        $this->copyDemoContent();
+        $toEntry = static fn (string $class): array =>
+            ['renderer' => $class];
+        $this->writePlan(array_merge(
+            array_map($toEntry, self::RENDERERS_BEFORE),
+            [['command' => $command]],
+            array_map($toEntry, self::RENDERERS_AFTER)
+        ));
+    }
+
+    private function publicFile(string $relative): string
+    {
+        return $this->root . '/public/' . $relative;
+    }
+
+    private function stagedFile(string $relative): string
+    {
+        return $this->root . '/var/cache/public/' . $relative;
+    }
+
+    /** @return list<string> */
+    private function listDir(string $dir): array
+    {
+        $items = array_values(
+            array_diff(scandir($dir) ?: [], ['.', '..'])
+        );
+        sort($items);
+        return $items;
     }
 
     public function testCommandWritesOutputsBetweenRenderers(): void
@@ -77,7 +269,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
             $path = $this->outFile("command-fixture/{$name}.txt");
             self::assertFileExists($path);
         }
-        $contentPath = $this->root . '/src/resources/fixtures';
+        $contentPath = $this->root . '/vorlagen/karriere/fixtures';
         $outputPath = $this->outFile('command-fixture/de.txt');
         self::assertSame(
             [
@@ -85,6 +277,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
                 'BUILD_LANGS=de,es',
                 'BUILD_BASE_PATH=/',
                 'BUILD_OUT_DIR=' . $this->root . '/var/cache/html',
+                'BUILD_SITE_NAME=' . self::RUN_SITE_NAME,
             ],
             file($outputPath, FILE_IGNORE_NEW_LINES)
         );
@@ -96,6 +289,63 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         );
     }
 
+    public function testSiteNameArrivesByteIdentical(): void
+    {
+        $siteName = 'Schuh-Studio Müller & Söhne "Probe"';
+        $config = $this->config(['SITE_NAME' => $siteName]);
+        $builder = new CommandBuilder(
+            1,
+            [PHP_BINARY, self::FIXTURE, 'ok'],
+            self::OUTPUTS,
+            [],
+            $config,
+            $this->root
+        );
+
+        $builder->render(new BufferedOutput());
+
+        $body = (string) file_get_contents(
+            $this->outFile('command-fixture/all.txt')
+        );
+        self::assertSame(
+            'BUILD_CONTENT_PATH=' . $this->root
+                . '/vorlagen/karriere/fixtures' . "\n"
+                . "BUILD_LANGS=de,es\n"
+                . "BUILD_BASE_PATH=/\n"
+                . 'BUILD_OUT_DIR=' . $this->root . '/var/cache/html'
+                . "\n"
+                . 'BUILD_SITE_NAME=' . $siteName . "\n",
+            $body
+        );
+    }
+
+    public function testMissingSiteNameStopsBeforeProgramStarts(): void
+    {
+        $values = $this->configValues();
+        unset($values['SITE_NAME']);
+        $builder = new CommandBuilder(
+            1,
+            [PHP_BINARY, self::FIXTURE, 'ok'],
+            self::OUTPUTS,
+            [],
+            new ConfigValues($values),
+            $this->root
+        );
+
+        try {
+            $builder->render(new BufferedOutput());
+            self::fail('RuntimeException erwartet');
+        } catch (\RuntimeException $e) {
+            self::assertSame(
+                'Config-Schlüssel fehlt: SITE_NAME',
+                $e->getMessage()
+            );
+        }
+        self::assertDirectoryDoesNotExist(
+            $this->outFile('command-fixture')
+        );
+    }
+
     public function testRenderersKeepFileOrderAndStartNothing(): void
     {
         $this->writePlan([
@@ -104,7 +354,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
             ['renderer' => SiteFooterRenderer::class],
         ]);
 
-        $plan = BuildPlan::load($this->root);
+        $plan = BuildPlan::load($this->root, $this->templateRoot());
         $renderers = $plan->renderers($this->config());
 
         self::assertSame(
@@ -291,14 +541,14 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     private function writePlan(array $builders): void
     {
         file_put_contents(
-            $this->root . '/src/resources/build/build-plan.yaml',
+            $this->root . '/vorlagen/karriere/build/build-plan.yaml',
             Yaml::dump(['builders' => $builders], 4)
         );
     }
 
     private function planPath(): string
     {
-        return $this->root . '/src/resources/build/build-plan.yaml';
+        return $this->root . '/vorlagen/karriere/build/build-plan.yaml';
     }
 
     private function outFile(string $relative): string
@@ -306,13 +556,24 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         return $this->root . '/var/cache/html/' . $relative;
     }
 
-    private function config(): ConfigValues
+    /** @param array<string, string> $overrides */
+    private function config(array $overrides = []): ConfigValues
     {
-        return new ConfigValues([
+        return new ConfigValues(
+            array_merge($this->configValues(), $overrides)
+        );
+    }
+
+    /** @return array<string, string> */
+    private function configValues(): array
+    {
+        return [
             'CONTENT_LANGS' => 'de,es',
             'APP_BASE_PATH' => '/',
-            'CONTENT_PATH' => 'src/resources/fixtures',
-        ]);
+            'CONTENT_PATH' => 'vorlagen/karriere/fixtures',
+            'TEMPLATE_PATH' => self::TEMPLATE_PATH,
+            'SITE_NAME' => 'Alex B.',
+        ];
     }
 
     private function copyDemoContent(): void

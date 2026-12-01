@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Cli\CliContext;
 use App\Cli\Command\BuildCommand;
+use App\Cli\Site\LabelsValidator;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * Vertrag V2 Build → Runtime: Der Build der Demo-Inhalte erzeugt genau
@@ -17,6 +19,17 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
         __DIR__ . '/expected/build-artifacts.txt';
     private const ARTIFACT_DIRS = ['html', 'templates'];
     private const CONTENT_DIRS = ['blog', 'home', 'lebenslauf'];
+
+    /** Erklärte Artefakte der Test-Vorlage im HTML-Modus. */
+    private const HTML_CONTACT_ARTIFACTS = [
+        'html/contact/de/form.html',
+        'html/contact/de/sent.html',
+        'html/contact/es/form.html',
+        'html/contact/es/sent.html',
+    ];
+
+    private const HTML_CONTACT_FIXTURES =
+        'tests/php/Feature/fixtures/contact-html';
 
     public function testSiteBuildWritesExactlyTheListedArtifacts(): void
     {
@@ -44,18 +57,102 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
         );
     }
 
+    /**
+     * Art „Formular-HTML mit Markierungen“: Die Test-Vorlage im
+     * HTML-Modus erzeugt über einen Befehl je Sprache genau die
+     * erklärten Formular- und Bestätigungsdateien, ohne Kontakt-Twig.
+     */
+    public function testHtmlContactBuildWritesOnlyMarkedFormHtml(): void
+    {
+        $this->prepareHtmlContactTemplate();
+        $this->clearArtifactDirs();
+
+        $tester = new CommandTester(
+            new BuildCommand(new CliContext($this->root))
+        );
+        $exitCode = $tester->execute([
+            'pipeline' => 'dev',
+            'task'     => 'site',
+        ]);
+
+        self::assertSame(0, $exitCode, $tester->getDisplay());
+        $expected = self::HTML_CONTACT_ARTIFACTS;
+        sort($expected, SORT_STRING);
+        $actual = $this->listBuiltArtifacts();
+        self::assertSame(
+            $expected,
+            $actual,
+            $this->describeMismatch(
+                array_values(array_diff($expected, $actual)),
+                array_values(array_diff($actual, $expected))
+            )
+        );
+        self::assertDirectoryDoesNotExist(
+            $this->root . '/var/cache/templates/contact'
+        );
+    }
+
+    /**
+     * Test-Vorlage: Site-Definition mit view html, Build-Plan nur mit
+     * dem Befehlseintrag, keine Inhaltsschemas außer Labels und
+     * common.
+     */
+    private function prepareHtmlContactTemplate(): void
+    {
+        $fixtures = self::HTML_CONTACT_FIXTURES;
+        $this->copyTree(
+            $this->projectRoot() . '/' . $fixtures,
+            $this->root . '/' . $fixtures
+        );
+        $build = $this->templateRoot() . '/build';
+        file_put_contents($build . '/site.yaml', Yaml::dump([
+            'modules' => [[
+                'module' => 'contact',
+                'path' => '/kontakt',
+                'view' => 'html',
+                'form' => 'contact/{lang}/form.html',
+                'sent' => 'contact/{lang}/sent.html',
+            ]],
+            'pages' => [
+                ['path' => '/', 'artifact' => 'home/{lang}/index.html'],
+            ],
+        ], 4));
+        file_put_contents($build . '/build-plan.yaml', Yaml::dump([
+            'builders' => [[
+                'command' => [
+                    'argv' => [
+                        PHP_BINARY,
+                        $fixtures . '/write-contact-html.php',
+                        $fixtures . '/form.html',
+                        $fixtures . '/sent.html',
+                    ],
+                    'outputs' => [
+                        'contact/{lang}/form.html',
+                        'contact/{lang}/sent.html',
+                    ],
+                ],
+            ]],
+        ], 5));
+        $kept = ['common.schema.json', LabelsValidator::SCHEMA];
+        foreach (glob($build . '/schemas/*.json') ?: [] as $schema) {
+            if (!in_array(basename($schema), $kept, true)) {
+                unlink($schema);
+            }
+        }
+    }
+
     private function prepareDemoContent(): void
     {
-        $fixtures = $this->projectRoot() . '/src/resources/fixtures';
+        $fixtures = $this->projectTemplateRoot() . '/fixtures';
         foreach (self::CONTENT_DIRS as $dir) {
             $this->copyTree(
                 $fixtures . '/' . $dir,
-                $this->root . '/src/resources/fixtures/' . $dir
+                $this->templateRoot() . '/fixtures/' . $dir
             );
         }
         $this->copyTree(
-            $this->projectRoot() . '/src/resources/contact',
-            $this->root . '/src/resources/contact'
+            $this->projectTemplateRoot() . '/contact',
+            $this->templateRoot() . '/contact'
         );
     }
 

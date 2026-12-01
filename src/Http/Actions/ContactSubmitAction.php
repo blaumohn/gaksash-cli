@@ -3,7 +3,9 @@
 namespace App\Http\Actions;
 
 use App\Http\AppContext;
-use App\Http\Mail\MailMessage;
+use App\Http\Contact\ContactForm;
+use App\Http\Contact\ContactMessages;
+use App\Http\Contact\ContactView;
 use App\Http\ResponseHelper;
 use App\Http\View\PageViewBuilder;
 use Psr\Http\Message\ResponseInterface;
@@ -11,11 +13,12 @@ use Psr\Http\Message\ServerRequestInterface;
 
 final class ContactSubmitAction
 {
-    private AppContext $context;
-
-    public function __construct(AppContext $context)
-    {
-        $this->context = $context;
+    public function __construct(
+        private readonly AppContext $context,
+        private readonly ContactForm $form,
+        private readonly ContactMessages $messages,
+        private readonly ContactView $view
+    ) {
     }
 
     public function __invoke(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -33,52 +36,38 @@ final class ContactSubmitAction
 
         $data = $request->getParsedBody();
         $data = is_array($data) ? $data : [];
-        $form = $this->extractFormData($data);
+        $captcha = $this->extractFormData($data);
+        $values = $this->form->extract($data);
 
-        $emailValid = $this->isEmailValid($form['email']);
-        $captchaOk = $this->isCaptchaValid($form, $ipHash);
+        $captchaOk = $this->isCaptchaValid($captcha, $ipHash);
 
-        if ($this->isFormInvalid($form, $emailValid, $captchaOk)) {
-            return $this->renderFormError($request, $response, $ipHash, $form, $captchaOk);
-        }
-
-        $sent = $this->context->mailService->send($this->buildContactMessage($form));
-        if (!$sent) {
-            return $this->renderContactForm(
+        if (!$this->form->isValid($values) || !$captchaOk) {
+            return $this->renderFormError(
                 $request,
                 $response,
                 $ipHash,
-                $this->formValues($form),
-                'Versand fehlgeschlagen. Bitte später erneut versuchen.',
-                500
+                $values,
+                $captcha,
+                $captchaOk
             );
         }
 
         $lang = (string) $request->getAttribute('lang');
-        $base = PageViewBuilder::base(
-            $this->context->htmlCache->getHeaderFragmentForLang($lang),
-            $this->context->htmlCache->getFooterFragmentForLang($lang)
-        );
-        $html = $this->context->twig->render('contact_ok.html.twig', [
-            'title' => 'Kontakt',
-            'sent_name' => $form['name'],
-            'sent_email' => $form['email'],
-            'sent_message' => $form['message'],
-        ] + $base);
+        $mail = $this->messages->mailMessage($values);
+        if (!$this->context->mailService->send($mail)) {
+            return $this->renderContactForm(
+                $request,
+                $response,
+                $ipHash,
+                $values,
+                $this->messages->text('send_failed', $lang),
+                500
+            );
+        }
+
+        $html = $this->view->sent($lang, $values);
 
         return ResponseHelper::html($response, $html);
-    }
-
-    private function buildContactMessage(array $form): MailMessage
-    {
-        $body = "Name: {$form['name']}\n"
-            . "E-Mail: {$form['email']}\n\n"
-            . "Nachricht:\n{$form['message']}";
-        return new MailMessage(
-            module: 'Contact',
-            title: 'Neue Nachricht von ' . $form['name'],
-            body: $body,
-        );
     }
 
     private function renderRateLimit(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -89,28 +78,25 @@ final class ContactSubmitAction
             $this->context->htmlCache->getFooterFragmentForLang($lang)
         );
         $html = $this->context->twig->render('error.html.twig', [
-            'title' => 'Zu viele Anfragen',
-            'message' => 'Bitte später erneut versuchen.',
+            'title' => $this->messages->text('rate_limited_title', $lang),
+            'message' => $this->messages->text('rate_limited_text', $lang),
         ] + $base);
         return ResponseHelper::html($response, $html, 429);
     }
 
+    /**
+     * @param array<mixed> $data
+     * @return array{captcha_id: string, captcha_answer: string}
+     */
     private function extractFormData(array $data): array
     {
         return [
-            'name' => trim((string) ($data['name'] ?? '')),
-            'email' => trim((string) ($data['email'] ?? '')),
-            'message' => trim((string) ($data['message'] ?? '')),
             'captcha_id' => trim((string) ($data['captcha_id'] ?? '')),
             'captcha_answer' => trim((string) ($data['captcha_answer'] ?? '')),
         ];
     }
 
-    private function isEmailValid(string $email): bool
-    {
-        return filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
-    }
-
+    /** @param array{captcha_id: string, captcha_answer: string} $form */
     private function isCaptchaValid(array $form, string $ipHash): bool
     {
         if ($form['captcha_id'] === '' || $form['captcha_answer'] === '') {
@@ -124,33 +110,34 @@ final class ContactSubmitAction
         );
     }
 
-    private function isFormInvalid(array $form, bool $emailValid, bool $captchaOk): bool
-    {
-        return $form['name'] === '' || !$emailValid || $form['message'] === '' || !$captchaOk;
-    }
-
-    private function formValues(array $form): array
-    {
-        return [
-            'name' => $form['name'],
-            'email' => $form['email'],
-            'message' => $form['message'],
-        ];
-    }
-
+    /**
+     * @param array<string, string> $values
+     * @param array{captcha_id: string, captcha_answer: string} $captcha
+     */
     private function renderFormError(
         ServerRequestInterface $request,
         ResponseInterface $response,
         string $ipHash,
-        array $form,
+        array $values,
+        array $captcha,
         bool $captchaOk
     ): ResponseInterface {
-        $isDeployHint = !$captchaOk && $this->isLikelyDeployCase($form['captcha_id']);
-        $error = $isDeployHint
-            ? 'Die Seite wurde aktualisiert. Bitte das Formular erneut absenden.'
-            : 'Bitte alle Felder korrekt ausfüllen.';
+        $isDeployHint = !$captchaOk
+            && $this->isLikelyDeployCase($captcha['captcha_id']);
+        $lang = (string) $request->getAttribute('lang');
+        $error = $this->messages->text(
+            $isDeployHint ? 'session_expired' : 'invalid',
+            $lang
+        );
         $status = 400;
-        return $this->renderContactForm($request, $response, $ipHash, $this->formValues($form), $error, $status);
+        return $this->renderContactForm(
+            $request,
+            $response,
+            $ipHash,
+            $values,
+            $error,
+            $status
+        );
     }
 
     private function isLikelyDeployCase(string $captchaId): bool
@@ -166,32 +153,26 @@ final class ContactSubmitAction
         return $this->context->captchaService->getChallenge($captchaId) === null;
     }
 
+    /** @param array<string, string> $values */
     private function renderContactForm(
         ServerRequestInterface $request,
         ResponseInterface $response,
         string $ipHash,
-        array $form,
+        array $values,
         string $error,
         int $status
     ): ResponseInterface {
         $lang = (string) $request->getAttribute('lang');
-        $base = PageViewBuilder::base(
-            $this->context->htmlCache->getHeaderFragmentForLang($lang),
-            $this->context->htmlCache->getFooterFragmentForLang($lang)
-        );
         $challenge = $this->context->captchaService->createChallenge($ipHash);
         $captchaId = $challenge['captcha_id'];
         $captchaUrl = '/captcha.png?id=' . urlencode($captchaId);
-        $html = $this->context->twig->render("@generated/contact/{$lang}.twig", [
-            'title' => 'Kontakt',
-            'form' => [
-                'show_error' => true,
-                'error_text' => $error,
-                'captcha_id' => $captchaId,
-                'captcha_url' => $captchaUrl,
-                'values' => $form,
-            ],
-        ] + $base);
+        $html = $this->view->form(
+            $lang,
+            $values,
+            $captchaId,
+            $captchaUrl,
+            $error
+        );
         return ResponseHelper::html($response, $html, $status);
     }
 }

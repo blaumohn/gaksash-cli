@@ -18,17 +18,38 @@ Inhaltsunabhängige Technik: Konfiguration, HTTP-Laufzeit, Build-Ablauf,
 Deploy und Aufgabenkanal. Beispiele: `src/resources/pipeline-config/manifest.yaml`,
 `src/Http/SiteHtmlCache.php`, `src/Http/Routes.php`,
 `src/cli/php/Site/SiteBuildService.php`, `src/cli/py/deploy/`,
-`src/Http/Task/TaskRunner.php`. Die Renderer-Liste steht in der
-Vorlage-Datei `src/resources/build/build-plan.yaml`; die Routen enthalten noch
-die Seitentypen der Vorlage (V4).
+`src/Http/Task/TaskRunner.php`, `src/Http/TemplateRoot.php`. Die
+Renderer-Liste steht in der Vorlage-Datei `vorlagen/karriere/build/build-plan.yaml`. Die
+Seiten stehen in der Vorlage-Datei `vorlagen/karriere/build/site.yaml`.
+`src/Http/Routes.php` registriert daraus die Seiten und den Kontakt-Weg
+(Eintrag modules, bei der Karriere-Vorlage /contact); fest bleiben nur
+/captcha.png und /tasks/dispatch. Das ausführbare Gerüst nennt keine
+konkrete Vorlage und keinen Kontakt-Pfad;
+`tests/py/test_template_boundary.py` prüft beides.
 
 ### Vorlage
 
 Die Website-Vorlage mit Lebenslauf, Blog, Startseite und Kontakt: Renderer,
-Twig-Vorlagen, Schemas, Beschriftungen und Assets. Beispiele:
-`src/cli/php/Site/CvContentRenderer.php`, `src/cli/php/Site/BlogPostRenderer.php`,
-`src/resources/templates/`, `src/resources/build/schemas/`,
-`src/resources/build/labels.json`.
+Twig-Vorlagen, Schemas, Beschriftungen, Assets und Demo-Inhalte. Alle Teile
+liegen unter einer Wurzel, die TEMPLATE_PATH wählt; mitgeliefert ist
+`vorlagen/karriere/`. Beispiele: `vorlagen/karriere/php/Site/CvContentRenderer.php`,
+`vorlagen/karriere/php/Site/BlogPostRenderer.php`, `vorlagen/karriere/templates/`,
+`vorlagen/karriere/build/schemas/`, `vorlagen/karriere/build/labels.json`, `vorlagen/karriere/fixtures/`.
+Der Einstieg `vorlagen/karriere/autoload.php` registriert den Namensraum
+Vorlage\Karriere für den PHP-Baum der Vorlage; der Build-Plan bindet ihn
+vor der Prüfung der Renderer-Klassen ein. CSS-Eingänge stehen als
+input/output-Liste in `vorlagen/karriere/build/assets/css/entries.json`, öffentliche
+statische Dateien in `vorlagen/karriere/build/assets/static.json`; build site kopiert
+nur diese Dateien nach public/. Ein Eintrag der Liste trägt optional source:
+template (Standard, Eingang relativ zur Vorlagenwurzel) oder scaffold
+(Eingang relativ zum Asset-Ordner des Gerüsts `src/resources/assets/`). So
+bindet die Karriere-Vorlage das Gerüst-Skript
+`src/resources/assets/js/contact-keep.js` ein, ohne es zu kopieren. Das
+Skript bewahrt die Eingaben des Kontaktformulars beim Neuladen im
+sessionStorage des Tabs: Es liest die Feldnamen aus data-contact-fields am
+form[data-contact-form] (vom Gerüst gesetzt, ohne CAPTCHA-Felder) und
+löscht den Eintrag auf einer Bestätigungsseite mit data-contact-done. Ohne
+JavaScript zeigt das Formular einen Hinweis in noscript.
 
 ### Instanz
 
@@ -42,6 +63,28 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 - Regelt: Welche Variablen es gibt, in welcher Phase (setup, build, runtime,
   deploy) sie gelten und welche Pipeline (dev, preview, prod) sie braucht.
+  TEMPLATE_PATH wählt für setup, build und runtime die Vorlagenwurzel:
+  relativer Verzeichnispfad im App-Root außerhalb von public/, ohne
+  Standardwert; dev, preview und prod wählen die mitgelieferte Vorlage
+  explizit. CONTENT_PATH bleibt die eigenständige Wahl der Instanzdaten.
+  Liegt in der Vorlagenwurzel eine package.json, installiert cli setup nach
+  den Node-Abhängigkeiten des App-Roots deren Abhängigkeiten mit npm ci aus
+  der package-lock.json in der Vorlagenwurzel; fehlt die Lockdatei, bricht
+  setup vor dem ersten Installationsschritt ab.
+  SITE_NAME (Gruppe site) ist der Anzeigename der Site, den Vorlagen zeigen;
+  die Karriere-Vorlage setzt ihn in die Kopfzeile, name_kurz bleibt Inhalt
+  der Vorlage für Lebenslauf, Fußzeile und Markdown. SITE_NAME gilt nur in
+  der Phase build und hat keinen Standardwert. Ein Befehls-Builder (V4)
+  erhält SITE_NAME als Umgebungsvariable BUILD_SITE_NAME. dev und preview
+  tragen den Demo-Wert „Alex B.“ in den Pipeline-Dateien; prod hat im Repo
+  keinen Wert, der Mensch setzt ihn in .local/prod.yaml, per CLI oder als
+  GitHub-Variable SITE_NAME der Umgebung (deploy.yml reicht sie in der
+  Gruppe site an bin/cd weiter). Fehlt der prod-Wert, bricht der Deploy im
+  ersten Schritt „Setup (prod)“ mit „Fehlende Pflicht-Variable: SITE_NAME“
+  ab, weil die Bibliothek den Snapshot aller Phasen prüft. Bei einer
+  bestehenden .local/prod.yaml bricht cli config prod init ab und lässt sie
+  unverändert; cli config prod lint meldet dann den fehlenden Wert, und der
+  Mensch ergänzt SITE_NAME selbst.
 - Stand: gebaut
 - Beleg:
   - Code: `src/resources/pipeline-config/manifest.yaml`,
@@ -49,8 +92,18 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/resources/pipeline-config/preview.yaml`,
     `src/resources/pipeline-config/prod.yaml`; Paket pipeline-config-spec/lib
     in `composer.json`.
+    Auflösung der Vorlagenwurzel in `src/Http/TemplateRoot.php`,
+    Node-Abhängigkeiten der Vorlage in
+    `src/cli/php/Setup/TemplateNodeDependencies.php`.
+    Kopfzeile aus SITE_NAME in
+    `vorlagen/karriere/php/Site/SiteHeaderRenderer.php`, Weitergabe im Deploy
+    in `.github/workflows/deploy.yml`.
   - Test: `tests/php/ConfigCompiledTest.php`, `tests/php/ConfigCommandTest.php`,
-    `tests/php/PipelineCommandConfigTest.php`
+    `tests/php/PipelineCommandConfigTest.php`, `tests/php/TemplateRootTest.php`,
+    `tests/php/Feature/TemplateRootFeatureTest.php`,
+    `tests/php/SiteHeaderRendererTest.php`,
+    `tests/php/Setup/TemplateNodeDependenciesTest.php`,
+    `tests/php/Feature/SetupTemplateNodeFeatureTest.php`
 
 ### V2 Build → Runtime
 
@@ -62,23 +115,53 @@ die CI-Geheimnisse und das Deploy-Ziel.
     error-<key>.<lang>.html, lang-select-*.
   - halb-statische Vorlage: var/cache/templates/contact/<lang>.twig, zur
     Laufzeit von Twig gerendert.
+  - Formular-HTML mit Markierungen: var/cache/html/<form bzw. sent aus
+    modules der Site-Definition>, je Sprache eine ganze Seite aus einem
+    beliebigen Generator. Das Gerüst füllt sie zur Laufzeit ohne Twig über
+    die DOM-API: das Formular form[data-contact-form] (genau einmal), darin
+    je Schemafeld ein Eingabeelement über name (input bei text und email,
+    textarea bei textarea) sowie captcha_id und captcha_answer; im Dokument
+    das CAPTCHA-Bild img[data-contact-captcha] und die Meldungsstelle
+    [data-contact-error]. Die Bestätigung trägt beliebig viele Stellen
+    [data-contact-sent="<feld>"]. Das action-Attribut setzt das Gerüst auf
+    den Modulpfad mit APP_BASE_PATH.
   - Asset: CSS unter public/css; entsteht über build css bzw. build:css in
-    `package.json`, nicht über build site, und ist deshalb nicht Teil der
-    Liste.
+    `package.json` aus `vorlagen/karriere/build/assets/css/entries.json`, nicht über
+    build site, und ist deshalb nicht Teil der Liste. Statische Dateien
+    unter public/js kopiert build site aus `vorlagen/karriere/build/assets/static.json`;
+    sie liegen ebenfalls außerhalb der Liste.
+  - Asset aus einem Befehl: Ein command-Eintrag des Build-Plans erklärt mit
+    dem Schlüssel public Dateien und Ordner (abschließendes /), die das
+    Programm unter BUILD_PUBLIC_DIR (var/cache/public) schreibt, etwa
+    Generator-CSS und -JS mit Hash-Namen oder Bilder aus dem Inhalt. Das
+    Gerüst leert den Bereitstellungsordner vor jedem Lauf, entfernt die
+    alten Ziele unter public/ und kopiert danach nur die erklärten Einträge
+    byte-gleich an denselben relativen Pfad unter public/; fehlt ein
+    erklärter Eintrag oder ist ein erklärter Ordner ohne Datei, bricht
+    build site ab (Eintrag, Befehl, Pfad). public/ ist bis auf index.php und
+    .htaccess Build-Ausgabe (.gitignore) und liegt ganz im Artefakt;
+    verify_artifact vergleicht es mit dem Arbeitsbaum.
 - Stand: gebaut; Ablage und Leser teilen Pfade, die Liste der Artefakte ist
   festgehalten und geprüft.
 - Beleg:
   - Code (Schreiber): `src/cli/php/Site/BaseContentRenderer.php`,
-    `src/cli/php/Site/BlogRendererBase.php`,
-    `src/cli/php/Site/HomeContentRenderer.php`; Kontaktvorlage über
-    `src/cli/php/Site/ContactContentRenderer.php`; CSS über das Skript
-    build:css in `package.json`, im Dev-Betrieb `src/cli/py/dev/watchers/css.py`.
+    `vorlagen/karriere/php/Site/BlogRendererBase.php`,
+    `vorlagen/karriere/php/Site/HomeContentRenderer.php`; Kontaktvorlage über
+    `vorlagen/karriere/php/Site/ContactContentRenderer.php`; statische Dateien über
+    `src/cli/php/Site/StaticAssetCopier.php`; public-Ausgaben eines Befehls
+    über `src/cli/php/Site/CommandBuilder.php`; CSS über das Skript
+    build:css in `package.json` (`scripts/template-css.mjs`), im
+    Dev-Betrieb `src/cli/py/dev/watchers/css.py`.
   - Code (Leser): `src/Http/SiteHtmlCache.php`, eingebunden in
     `src/Http/AppContext.php`, ausgeliefert in `src/Http/Actions/`. Twig
     rendert zur Laufzeit nur in `src/Http/ErrorHandler.php`,
     `src/Http/Middleware/LangMiddleware.php`,
     `src/Http/Actions/ContactFormAction.php` und
-    `src/Http/Actions/ContactSubmitAction.php`.
+    `src/Http/Actions/ContactSubmitAction.php` (beide für die 429-Seite)
+    sowie für Formular und Bestätigung im Twig-Modus in
+    `src/Http/Contact/TwigContactView.php`. Das Formular-HTML mit
+    Markierungen liest `src/Http/Contact/HtmlContactView.php` und füllt
+    `src/Http/Contact/ContactHtmlMarkers.php`.
   - Außerhalb des Builds schreibt nur
     `src/Http/Task/Cv/CvPublishTaskHandler.php` nach var/cache/html.
     `src/cli/php/Token/LocalTokenCli.php` liest nur: Es reicht SiteHtmlCache
@@ -86,7 +169,13 @@ die CI-Geheimnisse und das Deploy-Ziel.
   - Test: `tests/php/Feature/BuildArtifactContractFeatureTest.php` baut die
     Demo-Inhalte mit build site und vergleicht die Dateien unter
     var/cache/html und var/cache/templates mit der Liste
-    `tests/php/Feature/expected/build-artifacts.txt`.
+    `tests/php/Feature/expected/build-artifacts.txt`. Der zweite Fall baut
+    eine Test-Vorlage im HTML-Modus mit einem Befehl aus
+    `tests/php/Feature/fixtures/contact-html/` und erwartet je Sprache genau
+    das erklärte Formular- und Bestätigungs-HTML, ohne Kontakt-Twig.
+    public-Ausgaben eines Befehls prüft
+    `tests/php/Feature/CommandBuilderFeatureTest.php`, ihr Vorliegen im
+    Artefakt `tests/py/test_verify_artifact.py`.
     `tests/php/SiteHtmlCacheTest.php` prüft nur den Cache. Ende-zu-Ende-Belege:
     `tests/php/Feature/CvFeatureTest.php`, `tests/php/Feature/HomeFeatureTest.php`,
     `tests/php/Feature/BlogFeatureTest.php`.
@@ -94,36 +183,156 @@ die CI-Geheimnisse und das Deploy-Ziel.
 ### V3 Inhalt
 
 - Regelt: Inhaltsdaten der Instanz werden vor dem Rendern gegen die Schemas
-  der Vorlage geprüft; ein Verstoß bricht den Build ab.
+  der Vorlage geprüft; ein Verstoß bricht den Build ab. Die Prüfung macht
+  das Gerüst, nicht der Generator. Renderer-Klassen nennen ihre Schemas
+  selbst; ein Befehls-Builder (V4) bindet sie mit dem Schlüssel schemas
+  seines command-Eintrags an Inhaltsdateien unter CONTENT_PATH. Diese
+  Dateien prüft build site vor dem ersten Builder, ein Verstoß startet kein
+  Programm. Jedes Schema unter build/schemas der Vorlage (außer
+  common.schema.json) braucht eine Bindung, sonst scheitert die Prüfung mit
+  „Schema ohne Validator-Bindung“.
 - Stand: gebaut
 - Beleg:
   - Code: `src/cli/php/Site/SiteValidateService.php`,
-    `src/cli/php/Site/BaseSchemaValidator.php`, `src/resources/build/schemas/`;
-    Aufrufer `src/cli/php/Command/BuildCommand.php`.
+    `src/cli/php/Site/BaseSchemaValidator.php`, `vorlagen/karriere/build/schemas/`;
+    für Befehle `src/cli/php/Site/CommandContentValidator.php`,
+    `src/cli/php/Site/ContentBinding.php`,
+    `src/cli/php/Site/CommandBuilder.php` und
+    `src/cli/php/Site/BuildPlan.php`; Aufrufer
+    `src/cli/php/Command/BuildCommand.php`.
   - Test: `tests/php/SchemaValidatorTest.php`,
-    `tests/php/BaseSchemaValidatorTest.php`, `tests/php/LabelsValidatorTest.php`
+    `tests/php/BaseSchemaValidatorTest.php`, `tests/php/LabelsValidatorTest.php`,
+    `tests/php/Feature/CommandContentFeatureTest.php`
 
 ### V4 Site-Definition
 
-- Regelt: Welche Seitentypen eine Site hat, mit Renderer, Route und
-  Dev-Beobachter je Typ. Der Build-Plan kennt zwei Builder-Arten: renderer
+- Regelt: Welche Renderer und Seiten eine Site hat und welche Dev-Beobachter
+  je Seitentyp laufen. Die Site-Definition legt für jede Seite Pfad,
+  Artefakt und optional `token_view` fest. Der optionale Eintrag modules
+  erklärt, unter welchem Pfad ein Modul des Gerüsts erreichbar ist
+  (bekannt ist nur contact); fehlt er, hat die Site keinen Kontakt-Weg.
+  Unbekannte oder doppelte Module, doppelte Pfade und Pfade auf den festen
+  Gerüst-Wegen /captcha.png und /tasks/dispatch brechen das Laden ab.
+  Der Build-Plan kennt zwei Builder-Arten: renderer
   (PHP-Renderer-Klasse) und command (externes Programm mit argv und
   outputs). Ein command-Eintrag startet ohne Shell im App-Root; die einzige
   Übergabe an das Programm sind die Umgebungsvariablen BUILD_CONTENT_PATH,
-  BUILD_LANGS, BUILD_BASE_PATH und BUILD_OUT_DIR. Die erklärten Ausgaben
+  BUILD_LANGS, BUILD_BASE_PATH, BUILD_OUT_DIR, BUILD_PUBLIC_DIR und
+  BUILD_SITE_NAME (Wert von SITE_NAME aus V1). Die erklärten Ausgaben
   (relativ zu BUILD_OUT_DIR, Platzhalter {lang}) werden vor dem Start
   entfernt und nach dem Lauf geprüft; Exit-Code ungleich 0 oder eine
   fehlende Ausgabe bricht den Build ab.
-- Stand: fehlt, Renderer-Liste deklariert; Routen und Dev-Beobachter noch
-  verstreut.
+  Der optionale Schlüssel public eines command-Eintrags listet Dateien und
+  Ordner (abschließendes /) relativ zu BUILD_PUBLIC_DIR, die nach public/
+  gehen (V2); ohne public baut ein Befehl wie bisher, BUILD_PUBLIC_DIR ist
+  trotzdem gesetzt. Beim Laden ungültig sind absolute Pfade (auch Laufwerk
+  oder Schema), leere Segmente und die Segmente . und ... Reserviert sind
+  index.php und .htaccess als erstes Segment und die festen Gerüst-Wege
+  /captcha.png und /tasks/dispatch; vor dem ersten Builder sind außerdem
+  alle Wege der Site-Definition (Seiten und Module) reserviert. Ein Ziel
+  verdeckt einen Weg, wenn seine Segmente ein Anfang des Wegs sind oder ihm
+  gleichen ({slug} passt auf jedes Segment), z. B. contact, blog/ oder
+  blog/x bei /blog/{slug}; blog-media/ bleibt frei. Zwei public-Ziele, die
+  gleich sind oder ineinander liegen, und public-Ziele, die sich mit einem
+  output aus build/assets/static.json oder build/assets/css/entries.json
+  der Vorlage überschneiden (gleich, darin oder darüber), brechen build
+  site vor dem ersten Builder ab; die Meldung nennt Eintrag, Pfad und den
+  anderen Eintrag bzw. die Datei. Die Prüfungen gegen die Site-Definition,
+  static.json und entries.json laufen nur, wenn mindestens ein Befehl
+  public-Einträge erklärt. Alle Vergleiche gelten ohne Rücksicht auf
+  Groß- und Kleinschreibung (INDEX.PHP ist wie index.php reserviert).
+  Der optionale Schlüssel schemas eines command-Eintrags bindet
+  Inhaltsschemas der Vorlage an Inhaltsdateien der Instanz (V3). Jedes
+  Element hat genau die Felder schema und content. schema ist ein reiner
+  Dateiname unter build/schemas der Vorlage, content ein Pfad relativ zu
+  CONTENT_PATH (BUILD_CONTENT_PATH): ohne abschließendes / eine Datei, mit
+  / ein Ordner, dessen Dateien *.yaml direkt darin (nicht rekursiv,
+  sortiert) gelten. Beim Laden brechen ab: ein Element mit fehlendem oder
+  zusätzlichem Feld („Build-Plan ungültig“), ein schema mit / oder \
+  oder gleich . bzw. .. („Schemaname ungültig“), eine fehlende
+  Schemadatei („Schema fehlt“) und ein content, der absolut ist (auch
+  Laufwerk oder Schema), ein leeres Segment oder die Segmente . und ..
+  enthält („Inhaltspfad ungültig“); die Meldung nennt den Eintrag. Vor
+  dem ersten Builder muss jede gebundene Datei vorliegen, YAML mit einem
+  Mapping auf oberster Ebene sein und ihr Schema erfüllen; ein erklärter
+  Ordner braucht mindestens eine Datei *.yaml. Die Meldung nennt Eintrag,
+  Schema und Pfad; alle Bindungen werden geprüft. Zwei Einträge dürfen
+  dasselbe Schema binden; ohne schemas prüft ein Befehl keinen Inhalt.
+  Das Kontakt-Modul liest Felder und Regeln aus dem Formularschema der
+  Vorlage (je Feld Name, Art text, email oder textarea, Pflicht). Die
+  CAPTCHA-Felder captcha_id und captcha_answer gehören dem Gerüst und
+  stehen nicht im Schema; unbekannte Felder im POST fallen weg. Meldungen
+  und Seitentitel des Moduls stehen je Sprache im Block messages, Betreff
+  und Feldbeschriftungen der Mail an den Betreiber im Block mail der
+  Kontakt-Datei der Vorlage. Ein fehlendes oder ungültiges
+  Formularschema, ein fehlender Text für eine Sprache aus CONTENT_LANGS,
+  ein fehlendes Mail-Label oder ein unbekannter Platzhalter im Betreff
+  bricht build site in der Prüfung und den Start der App ab; die Meldung
+  nennt Datei und Grund.
+  Ein Modul-Eintrag wählt mit view die Darstellung: twig (Standard) oder
+  html. Bei view html nennen form und sent je einen relativen Pfad auf
+  .html unter var/cache/html mit Pflicht-Platzhalter {lang} (ohne {slug},
+  ohne .., ohne Laufwerk oder Schema); ohne view html sind form und sent
+  verboten. Nach den Buildern prüft build site je Sprache aus
+  CONTENT_LANGS, dass beide Dateien vorliegen und die Markierungen aus V2
+  stimmen; ein Verstoß bricht den Build ab, die Meldung nennt Datei und
+  Feld bzw. Markierung. Fehlt ein Artefakt zur Laufzeit, antwortet die
+  Kontaktseite mit 500.
+- Stand: fehlt als vollständige Deklaration: Renderer-Liste und Seiten
+  deklariert; Dev-Beobachter und Navigationspfade noch verstreut.
 - Beleg:
-  - Code: Renderer-Liste in `src/resources/build/build-plan.yaml` mit Schema
+  - Code: Renderer-Liste in `vorlagen/karriere/build/build-plan.yaml` mit Schema
     `src/resources/schemas/build-plan.schema.json`, geladen von
     `src/cli/php/Site/BuildPlan.php`; Befehle in
-    `src/cli/php/Site/CommandBuilder.php`; Routen in `src/Http/Routes.php`,
-    Beobachter in `src/cli/py/dev/dev.py` (setup_watchers).
+    `src/cli/php/Site/CommandBuilder.php`; Form und Reservierung der
+    public-Ausgaben in `src/cli/php/Site/PublicOutput.php` und
+    `src/cli/php/Site/BuildPlan.php`, Inhaltsbindungen (schemas) in
+    `src/cli/php/Site/BuildPlan.php` und
+    `src/cli/php/Site/CommandContentValidator.php`, Wege der Site-Definition und
+    Überschneidung mit static.json und entries.json in
+    `src/cli/php/Site/SiteBuildService.php` (Ziele aus
+    `src/cli/php/Site/StaticAssetCopier.php` und
+    `src/cli/php/Site/CssEntryTargets.php`). `src/Http/SiteDefinition.php` lädt
+    `vorlagen/karriere/build/site.yaml` mit Seiten und modules und prüft
+    sie gegen `src/resources/schemas/site.schema.json`;
+    `src/Http/Routes.php` registriert daraus die Kontakt-Wege vor den
+    Seiten.
+    Formularschema `vorlagen/karriere/build/contact-form.yaml` mit Schema
+    `src/resources/schemas/contact-form.schema.json`, geladen von
+    `src/Http/Contact/ContactForm.php`; Blöcke messages und mail in
+    `vorlagen/karriere/contact/contact.yaml` mit Schema
+    `src/resources/schemas/contact-messages.schema.json`, geladen von
+    `src/Http/Contact/ContactMessages.php`; beide liest Routes nur mit
+    Kontakt-Eintrag. Im Build prüft sie
+    `src/cli/php/Site/ContactModuleValidator.php`, angehängt in
+    `src/cli/php/Site/SiteValidateService.php`. Die Darstellung wählt
+    `src/Http/Routes.php` über SiteDefinition::moduleHtml:
+    `src/Http/Contact/TwigContactView.php` oder
+    `src/Http/Contact/HtmlContactView.php`; das Formular-HTML prüft im Build
+    `src/cli/php/Site/ContactHtmlCheck.php`, aufgerufen in
+    `src/cli/php/Site/SiteBuildService.php`.
+    Die Auslieferung übernehmen `src/Http/Actions/PageAction.php` und
+    `src/Http/Middleware/TokenViewMiddleware.php`.
+    Beobachter in `src/cli/py/dev/dev.py` (setup_watchers) für die
+    gewählte Vorlagenwurzel; Paketierung der Site-Definition und der
+    Twig-Quellen in den App-Slot in `scripts/pipeline_lib.sh`.
   - Test: `tests/php/Feature/BuildPlanFeatureTest.php`,
-    `tests/php/Feature/CommandBuilderFeatureTest.php`
+    `tests/php/Feature/CommandBuilderFeatureTest.php`,
+    `tests/php/Feature/CommandContentFeatureTest.php`,
+    `tests/php/Feature/SiteDefinitionFeatureTest.php`,
+    `tests/php/Feature/PageDeliveryFeatureTest.php`,
+    `tests/php/Feature/ContactRouteFeatureTest.php`,
+    `tests/php/Contact/ContactFormTest.php`,
+    `tests/php/Contact/ContactMessagesTest.php`,
+    `tests/php/Feature/ContactFeatureTest.php`,
+    `tests/php/Feature/ContactFormSchemaFeatureTest.php`,
+    `tests/php/Feature/ContactBuildFeatureTest.php`,
+    `tests/php/Contact/ContactHtmlMarkersTest.php`,
+    `tests/php/Feature/ContactHtmlFeatureTest.php`,
+    `tests/php/Feature/ContactHtmlBuildFeatureTest.php`,
+    `tests/py/test_template_boundary.py`,
+    `tests/py/test_template_slot_apache.py`, `tests/py/test_dev_template_root.py`,
+    `tests/py/test_verify_artifact.py`
 
 ### V5 Deploy
 
@@ -151,7 +360,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 ## Offen
 
-- V4: Renderer-Liste ist deklariert; Routen und Dev-Beobachter stehen noch
-  nicht in einer Deklaration.
+- V4: Dev-Beobachter in `src/cli/py/dev/dev.py` und fest verdrahtete
+  Navigationspfade in `vorlagen/karriere/php/Site/SiteHeaderRenderer.php` (`$routes`).
 - V6: Aufgabennamen und Handler tragen Lebenslauf-Namen statt
   inhaltsneutraler Namen.

@@ -1,0 +1,46 @@
+intro:
+  de: Ihre Nachricht wird direkt an mich weitergeleitet — ohne Datenbankablage.
+  en: Your message is forwarded directly to me — without database storage.
+  es: Su mensaje se reenvía directamente a mí, sin almacenamiento en base de datos.
+  pt: A sua mensagem é encaminhada diretamente para mim, sem armazenamento numa base de dados.
+# Meldungen des Kontakt-Moduls je Sprache, gelesen zur Laufzeit.
+# Schema des Gerüsts: src/resources/schemas/contact-messages.schema.json
+messages:
+  title:
+    de: Kontakt
+    en: Contact
+    es: Contacto
+    pt: Contato
+  invalid:
+    de: Bitte alle Felder korrekt ausfüllen.
+    en: Please fill in all fields correctly.
+    es: Por favor, rellene todos los campos correctamente.
+    pt: Por favor, preencha todos os campos corretamente.
+  session_expired:
+    de: Die Seite wurde aktualisiert. Bitte das Formular erneut absenden.
+    en: The page has been updated. Please submit the form again.
+    es: La página se ha actualizado. Por favor, envíe el formulario de nuevo.
+    pt: A página foi atualizada. Por favor, envie o formulário novamente.
+  send_failed:
+    de: Versand fehlgeschlagen. Bitte später erneut versuchen.
+    en: Sending failed. Please try again later.
+    es: El envío ha fallado. Por favor, inténtelo de nuevo más tarde.
+    pt: O envio falhou. Por favor, tente novamente mais tarde.
+  rate_limited_title:
+    de: Zu viele Anfragen
+    en: Too many requests
+    es: Demasiadas solicitudes
+    pt: Demasiados pedidos
+  rate_limited_text:
+    de: Bitte später erneut versuchen.
+    en: Please try again later.
+    es: Por favor, inténtelo de nuevo más tarde.
+    pt: Por favor, tente novamente mais tarde.
+# Mail an den Betreiber, gleich für jede Anfragesprache. {feldname} im
+# Betreff wird durch den Wert des Feldes ersetzt.
+mail:
+  subject: Neue Nachricht von {name}
+  labels:
+    name: Name
+    email: E-Mail
+    message: Nachricht

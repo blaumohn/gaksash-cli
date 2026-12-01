@@ -99,6 +99,45 @@ prepare_deploy_dir() {
   cp -a var/config/config.json "$deploy_dir/var/config/config.json"
   copy_slot_htaccess "src" "$deploy_dir/src/.htaccess"
   copy_slot_htaccess "var" "$deploy_dir/var/.htaccess"
+  copy_template_runtime "$deploy_dir"
+}
+
+# Vorlage aus der vom Build kompilierten Runtime-Konfiguration: Site-
+# Definition und Twig-Quellen unter demselben relativen Pfad, gesperrt
+# per .htaccess wie src/ und var/.
+copy_template_runtime() {
+  local deploy_dir="${1:?deploy_dir fehlt}" template_path
+  template_path="$(compiled_template_path)" || return 1
+  mkdir -p "$deploy_dir/$template_path/build"
+  cp -a "$template_path/build/site.yaml" "$deploy_dir/$template_path/build/"
+  if [[ -f "$template_path/build/contact-form.yaml" ]]; then
+    cp -a "$template_path/build/contact-form.yaml" \
+      "$deploy_dir/$template_path/build/"
+  fi
+  if [[ -f "$template_path/contact/contact.yaml" ]]; then
+    mkdir -p "$deploy_dir/$template_path/contact"
+    cp -a "$template_path/contact/contact.yaml" \
+      "$deploy_dir/$template_path/contact/"
+  fi
+  cp -a "$template_path/templates" "$deploy_dir/$template_path/"
+  copy_slot_htaccess "src" "$deploy_dir/$template_path/.htaccess"
+}
+
+compiled_template_path() {
+  local config="${1:-var/config/config.json}"
+  php -r '
+    $data = json_decode((string) file_get_contents($argv[1]), true);
+    $value = $data["values"]["TEMPLATE_PATH"] ?? "";
+    if (!is_string($value) || $value === "") {
+        fwrite(STDERR, "TEMPLATE_PATH fehlt in {$argv[1]}\n");
+        exit(1);
+    }
+    echo $value;
+  ' "$config"
+}
+
+template_base_path() {
+  cli config "$PIPELINE" get TEMPLATE_PATH --phase "${1:-build}"
 }
 
 copy_slot_htaccess() {
@@ -107,7 +146,9 @@ copy_slot_htaccess() {
 }
 
 verify_artifact() {
-  local deploy_dir="${1:?deploy_dir fehlt}" missing=0
+  local deploy_dir="${1:?deploy_dir fehlt}" missing=0 template_path
+  template_path="$(compiled_template_path "$deploy_dir/var/config/config.json")" \
+    || return 1
   local files=(
     "$deploy_dir/public/index.php"
     "$deploy_dir/public/.htaccess"
@@ -115,7 +156,16 @@ verify_artifact() {
     "$deploy_dir/var/config/config.json"
     "$deploy_dir/src/.htaccess"
     "$deploy_dir/var/.htaccess"
+    "$deploy_dir/$template_path/.htaccess"
+    "$deploy_dir/$template_path/build/site.yaml"
   )
+  # Kontakt-Modul: Formularschema und Meldungen, wenn die Vorlage sie hat.
+  local rel
+  for rel in build/contact-form.yaml contact/contact.yaml; do
+    if [[ -f "$template_path/$rel" ]]; then
+      files+=("$deploy_dir/$template_path/$rel")
+    fi
+  done
   for f in "${files[@]}"; do
     if [[ ! -f "$f" ]]; then
       echo "[verify] Artefakt fehlt: ${f#"$deploy_dir/"}" >&2
@@ -124,6 +174,10 @@ verify_artifact() {
   done
   if ! diff -rq var/cache/html "$deploy_dir/var/cache/html" > /dev/null 2>&1; then
     echo "[verify] HTML-Cache im Artefakt unvollständig" >&2
+    missing=1
+  fi
+  if ! diff -rq public "$deploy_dir/public" > /dev/null 2>&1; then
+    echo "[verify] public/ im Artefakt unvollständig" >&2
     missing=1
   fi
   return "$missing"

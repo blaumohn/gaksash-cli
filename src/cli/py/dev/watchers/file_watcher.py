@@ -9,7 +9,7 @@ class ThrottledRunner:
         self._action = action
         self._last = 0.0
 
-    def __call__(self):
+    def __call__(self, _event=None):
         now = time.monotonic()
         if now - self._last < self._interval:
             return

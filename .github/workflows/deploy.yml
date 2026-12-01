@@ -51,6 +51,8 @@ jobs:
             APP_BASE_PATH: "${{ vars.APP_BASE_PATH }}"
             APP_ROOT_URL: "${{ vars.APP_ROOT_URL }}"
             TRUST_PROXY: "${{ vars.TRUST_PROXY }}"
+          site:
+            SITE_NAME: "${{ vars.SITE_NAME }}"
           content:
             CONTENT_PATH: "${{ secrets.CONTENT_PATH || vars.CONTENT_PATH }}"
             CONTENT_LANGS: "${{ vars.CONTENT_LANGS }}"

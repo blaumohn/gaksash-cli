@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+
+{% block content %}
+  {% import 'components/site/lib.html.twig' as ui %}
+
+  <article class="markdown-body" data-contact-done>
+    {{ ui.page_title('Danke') }}
+    <p>Ihre Nachricht wurde über den Mail-Server abgeschickt.</p>
+    <dl>
+      <dt>Name</dt><dd>{{ sent.name }}</dd>
+      <dt>E-Mail</dt><dd>{{ sent.email }}</dd>
+      <dt>Nachricht</dt><dd>{{ sent.message }}</dd>
+    </dl>
+    <p>{{ ui.link(path('/'), 'Zurück zur Startseite') }}</p>
+  </article>
+  <script defer src="{{ path('/js/contact-keep.js') }}"></script>
+{% endblock %}

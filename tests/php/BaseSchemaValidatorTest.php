@@ -28,7 +28,11 @@ final class BaseSchemaValidatorTest extends TestCase
 
     private function validator(): object
     {
-        return new class(new ConfigValues([]), dirname(__DIR__, 2)) extends BaseSchemaValidator {
+        return new class(
+            new ConfigValues([]),
+            dirname(__DIR__, 2),
+            dirname(__DIR__, 2) . '/vorlagen/karriere'
+        ) extends BaseSchemaValidator {
             public function validateYamlFileForTest(
                 string $path,
                 string $schemaName,

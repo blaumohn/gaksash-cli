@@ -3,6 +3,9 @@
 namespace App\Http\Actions;
 
 use App\Http\AppContext;
+use App\Http\Contact\ContactForm;
+use App\Http\Contact\ContactMessages;
+use App\Http\Contact\ContactView;
 use App\Http\ResponseHelper;
 use App\Http\View\PageViewBuilder;
 use Psr\Http\Message\ResponseInterface;
@@ -10,11 +13,12 @@ use Psr\Http\Message\ServerRequestInterface;
 
 final class ContactFormAction
 {
-    private AppContext $context;
-
-    public function __construct(AppContext $context)
-    {
-        $this->context = $context;
+    public function __construct(
+        private readonly AppContext $context,
+        private readonly ContactForm $form,
+        private readonly ContactMessages $messages,
+        private readonly ContactView $view
+    ) {
     }
 
     public function __invoke(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -49,9 +53,10 @@ final class ContactFormAction
             $this->context->htmlCache->getHeaderFragmentForLang($lang),
             $this->context->htmlCache->getFooterFragmentForLang($lang)
         );
+        $messages = $this->messages;
         $html = $this->context->twig->render('error.html.twig', [
-            'title' => 'Zu viele Anfragen',
-            'message' => 'Bitte später erneut versuchen.',
+            'title' => $messages->text('rate_limited_title', $lang),
+            'message' => $messages->text('rate_limited_text', $lang),
         ] + $base);
         return ResponseHelper::html($response, $html, $status);
     }
@@ -59,23 +64,16 @@ final class ContactFormAction
     private function renderForm(ServerRequestInterface $request, ResponseInterface $response, string $ipHash, ?string $error): ResponseInterface
     {
         $lang = (string) $request->getAttribute('lang');
-        $base = PageViewBuilder::base(
-            $this->context->htmlCache->getHeaderFragmentForLang($lang),
-            $this->context->htmlCache->getFooterFragmentForLang($lang)
-        );
         $challenge = $this->context->captchaService->createChallenge($ipHash);
         $captchaId = $challenge['captcha_id'];
         $captchaUrl = '/captcha.png?id=' . urlencode($captchaId);
-        $html = $this->context->twig->render("@generated/contact/{$lang}.twig", [
-            'title' => 'Kontakt',
-            'form' => [
-                'show_error' => $error !== null,
-                'error_text' => $error ?? '',
-                'captcha_id' => $captchaId,
-                'captcha_url' => $captchaUrl,
-                'values' => ['name' => '', 'email' => '', 'message' => ''],
-            ],
-        ] + $base);
+        $html = $this->view->form(
+            $lang,
+            $this->form->emptyValues(),
+            $captchaId,
+            $captchaUrl,
+            $error
+        );
         return ResponseHelper::html($response, $html);
     }
 }

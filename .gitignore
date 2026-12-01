@@ -1,6 +1,8 @@
 AGENTS.md
 /vendor/
-/public/css
+/public/*
+!/public/index.php
+!/public/.htaccess
 /.phpunit.result.cache
 /.venv/
 /test-results/
@@ -8,4 +10,4 @@ AGENTS.md
 /.local/
 /var/*
 !/var/**/.gitkeep
-/node_modules/
+node_modules/

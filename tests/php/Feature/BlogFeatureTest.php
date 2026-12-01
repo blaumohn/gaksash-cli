@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use App\Cli\ConfigValues;
-use App\Cli\Site\BlogIndexRenderer;
-use App\Cli\Site\BlogPostRenderer;
+use Vorlage\Karriere\Site\BlogIndexRenderer;
+use Vorlage\Karriere\Site\BlogPostRenderer;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Filesystem\Path;
@@ -89,8 +89,11 @@ final class BlogFeatureTest extends FeatureTestCase
     {
         $config = $this->prepareBlog('de,es');
         $output = new NullOutput();
-        (new BlogIndexRenderer($config, $this->root))->render($output);
-        (new BlogPostRenderer($config, $this->root))->render($output);
+        $template = $this->templateRoot();
+        (new BlogIndexRenderer($config, $this->root, $template))
+            ->render($output);
+        (new BlogPostRenderer($config, $this->root, $template))
+            ->render($output);
 
         $indexHtml = (string) file_get_contents($this->root . '/var/cache/html/blog/de/index.html');
         self::assertStringContainsString(
@@ -116,7 +119,7 @@ final class BlogFeatureTest extends FeatureTestCase
     public function testRenderingFailsWithoutSpanishTranslation(): void
     {
         $config = $this->prepareBlog('es');
-        $path = $this->root . '/src/resources/build/labels.json';
+        $path = $this->root . '/vorlagen/karriere/build/labels.json';
         $data = json_decode((string) file_get_contents($path), true);
         unset($data['blog']['childLabels']['all_posts']['value']['es']);
         $json = json_encode($data, JSON_THROW_ON_ERROR);
@@ -126,14 +129,18 @@ final class BlogFeatureTest extends FeatureTestCase
         $this->expectExceptionMessage(
             'Übersetzung für Sprache es fehlt.'
         );
-        (new BlogPostRenderer($config, $this->root))
+        (new BlogPostRenderer(
+            $config,
+            $this->root,
+            $this->templateRoot()
+        ))
             ->render(new NullOutput());
     }
 
     public function testRenderingFailsWithoutBackLinkLabel(): void
     {
         $config = $this->prepareBlog('es');
-        $path = $this->root . '/src/resources/build/labels.json';
+        $path = $this->root . '/vorlagen/karriere/build/labels.json';
         $labels = json_decode((string) file_get_contents($path), true);
         unset($labels['blog']['childLabels']['all_posts']);
         $json = json_encode($labels, JSON_THROW_ON_ERROR);
@@ -141,13 +148,17 @@ final class BlogFeatureTest extends FeatureTestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Label blog.all_posts fehlt.');
-        (new BlogPostRenderer($config, $this->root))
+        (new BlogPostRenderer(
+            $config,
+            $this->root,
+            $this->templateRoot()
+        ))
             ->render(new NullOutput());
     }
 
     private function prepareBlog(string $languages): ConfigValues
     {
-        $fixtures = 'src/resources/fixtures';
+        $fixtures = 'vorlagen/karriere/fixtures';
         $blogDir = Path::join($this->root, $fixtures, 'blog');
         mkdir($blogDir, 0775, true);
         $post = 'blog-beispiel.yaml';

@@ -11,7 +11,16 @@ use Symfony\Component\Yaml\Yaml;
 
 abstract class BaseSchemaValidator implements ContentValidatorInterface
 {
-    public function __construct(protected ConfigValues $config, protected string $rootPath) {}
+    /**
+     * @param string $rootPath App-Root (Ausgabe, Instanzdaten)
+     * @param string $templateRoot aufgelöste Vorlagenwurzel (Quellen)
+     */
+    public function __construct(
+        protected ConfigValues $config,
+        protected string $rootPath,
+        protected string $templateRoot
+    ) {
+    }
 
     public function validateContent(OutputInterface $output): bool
     {
@@ -95,7 +104,7 @@ abstract class BaseSchemaValidator implements ContentValidatorInterface
 
     protected function checkValid(mixed $data, string $schemaName, OutputInterface $output): bool
     {
-        $schemaPath = Path::join($this->rootPath, 'src', 'resources', 'build', 'schemas', $schemaName);
+        $schemaPath = Path::join($this->templateRoot, 'build', 'schemas', $schemaName);
         $errors = (new SchemaValidator($schemaPath))->validate($data);
         if ($errors === []) {
             return true;

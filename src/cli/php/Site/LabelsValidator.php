@@ -12,7 +12,9 @@ final class LabelsValidator extends BaseSchemaValidator
     public function validateContent(OutputInterface $output): bool
     {
         try {
-            $labels = LabelCatalog::fromJsonFile($this->labelsPath())->labels();
+            $labels = LabelCatalog::fromJsonFile(
+                self::labelsPath($this->templateRoot)
+            )->labels();
         } catch (\Throwable $e) {
             $output->writeln("<error>Labels: {$e->getMessage()}</error>");
             return false;
@@ -30,9 +32,8 @@ final class LabelsValidator extends BaseSchemaValidator
         return [self::SCHEMA];
     }
 
-    private function labelsPath(): string
+    public static function labelsPath(string $templateRoot): string
     {
-        return Path::join($this->rootPath, 'src', 'resources', 'build', 'labels.json');
+        return Path::join($templateRoot, 'build', 'labels.json');
     }
-
 }

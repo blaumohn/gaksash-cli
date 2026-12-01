@@ -10,6 +10,10 @@ if (is_file($autoload)) {
     require_once $autoload;
 }
 
+// Mitgelieferte Karriere-Vorlage: Namensraum ihres PHP-Baums für Tests,
+// die Vorlage-Klassen direkt verwenden.
+require_once __DIR__ . '/../../vorlagen/karriere/autoload.php';
+
 $deployState = __DIR__
     . '/../../src/resources/deploy-root/webroot/deploy-state.php';
 if (is_file($deployState)) {

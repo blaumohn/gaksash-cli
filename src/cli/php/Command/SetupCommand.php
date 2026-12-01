@@ -4,6 +4,8 @@ namespace App\Cli\Command;
 
 use App\Cli\PythonResolver;
 use App\Cli\Setup\SampleContentCopier;
+use App\Cli\Setup\TemplateNodeDependencies;
+use App\Http\TemplateRoot;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -54,6 +56,19 @@ final class SetupCommand extends BasePipelinePhaseCommand
 
     private function runSetupSteps(InputInterface $input, OutputInterface $output): bool
     {
+        try {
+            $template = new TemplateNodeDependencies(
+                $this->templateRoot()
+            );
+            $templateCommand = $template->command(
+                $this->npmCacheDir($input)
+            );
+        } catch (\RuntimeException $exception) {
+            $output->writeln(
+                '<error>' . $exception->getMessage() . '</error>'
+            );
+            return false;
+        }
         $resolver = new PythonResolver($this->appRoot());
         if (!$this->ensureVenv($resolver, $input, $output)) {
             return false;
@@ -63,6 +78,17 @@ final class SetupCommand extends BasePipelinePhaseCommand
         }
         if (!$this->installNodeDependencies($input, $output)) {
             return false;
+        }
+        if ($templateCommand !== null) {
+            $installed = $this->runCommand(
+                $templateCommand,
+                $output,
+                $input->isInteractive(),
+                $template->workingDir()
+            );
+            if (!$installed) {
+                return false;
+            }
         }
         return $this->ensureA11yBrowser($input, $output);
     }
@@ -90,7 +116,18 @@ final class SetupCommand extends BasePipelinePhaseCommand
 
     private function sampleContentCopier(): SampleContentCopier
     {
-        return new SampleContentCopier($this->appRoot());
+        return new SampleContentCopier(
+            $this->appRoot(),
+            $this->templateRoot()
+        );
+    }
+
+    private function templateRoot(): string
+    {
+        return TemplateRoot::resolve(
+            $this->appRoot(),
+            $this->commandConfig()->get(TemplateRoot::KEY)
+        );
     }
 
     private function installPythonDeps(InputInterface $input, OutputInterface $output): bool
@@ -171,9 +208,16 @@ final class SetupCommand extends BasePipelinePhaseCommand
         return $value !== '' ? $value : null;
     }
 
-    private function runCommand(array $command, OutputInterface $output, bool $interactive): bool
-    {
-        $process = new Process($command, $this->appRoot());
+    private function runCommand(
+        array $command,
+        OutputInterface $output,
+        bool $interactive,
+        ?string $workingDir = null
+    ): bool {
+        $process = new Process(
+            $command,
+            $workingDir ?? $this->appRoot()
+        );
         $process->setTimeout(null);
         if ($interactive && Process::isTtySupported()) {
             $process->setTty(true);

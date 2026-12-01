@@ -14,6 +14,7 @@ main() {
   local staging_dir user_work_dir git_daemon_pid dev_server_pid REPLACE_WITH_REPOSITORY_URL
 
   run_step "README-Dev-UX: Repository bereitstellen" prepare_readme_dev_repo
+  run_step "README-Dev-UX: Port 8080 frei" ensure_port_free 8080
   run_step "README-Dev-UX: Schnellstart" schnellstart
   run_step "README-Dev-UX: Private Ansicht" private_ansicht_einrichten
 
@@ -27,6 +28,17 @@ prepare_readme_dev_repo() {
   start_git_server "$staging_dir"
   trap 'kill "${git_daemon_pid:-}" "${dev_server_pid:-}" 2>/dev/null || true' EXIT
   cd "$user_work_dir"
+}
+
+# Bricht ab, wenn 127.0.0.1:<port> schon eine Verbindung annimmt.
+# Sonst prüfte wait_for_dev_server einen fremden Dienst.
+ensure_port_free() {
+  local port="$1"
+  if (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
+    echo "Port ${port} belegt, README-Ablauf nicht prüfbar" >&2
+    return 1
+  fi
+  return 0
 }
 
 schnellstart() {

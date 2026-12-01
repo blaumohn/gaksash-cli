@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use App\Cli\ConfigValues;
-use App\Cli\Site\ErrorRenderer;
-use App\Cli\Site\LangSelectRenderer;
-use App\Cli\Site\SiteFooterRenderer;
-use App\Cli\Site\SiteHeaderRenderer;
+use Vorlage\Karriere\Site\ErrorRenderer;
+use Vorlage\Karriere\Site\LangSelectRenderer;
+use Vorlage\Karriere\Site\SiteFooterRenderer;
+use Vorlage\Karriere\Site\SiteHeaderRenderer;
 use App\Http\Security\IpHashService;
 use App\Http\Security\IpSaltService;
 use App\Http\Runtime\RuntimeAtomicWriter;
@@ -21,6 +21,9 @@ use Symfony\Component\Console\Output\NullOutput;
 
 abstract class FeatureTestCase extends TestCase
 {
+    /** Vorlagenwahl der versionierten Pipeline-Dateien. */
+    protected const TEMPLATE_PATH = 'vorlagen/karriere';
+
     protected string $root;
 
     protected function setUp(): void
@@ -30,40 +33,27 @@ abstract class FeatureTestCase extends TestCase
             $this->configSourceDir(),
             $this->root . '/src/resources/pipeline-config'
         );
-        $this->copyDir($this->projectRoot() . '/src/resources/templates', $this->root . '/src/resources/templates');
-        $this->copyFile(
-            $this->projectRoot() . '/src/resources/build/labels.json',
-            $this->root . '/src/resources/build/labels.json'
-        );
+        $this->copyTemplate(['fixtures']);
         $this->copyDir(
-            $this->projectRoot() . '/src/resources/build/schemas',
-            $this->root . '/src/resources/build/schemas'
+            $this->projectTemplateRoot() . '/fixtures/site',
+            $this->templateRoot() . '/fixtures/site'
         );
-        $plan = '/src/resources/build/build-plan.yaml';
-        $this->copyFile(
-            $this->projectRoot() . $plan,
-            $this->root . $plan
-        );
-        $schema = '/src/resources/schemas/build-plan.schema.json';
-        $this->copyFile(
-            $this->projectRoot() . $schema,
-            $this->root . $schema
-        );
-        $this->copyFile(
-            $this->projectRoot() . '/src/resources/nav.yaml',
-            $this->root . '/src/resources/nav.yaml'
-        );
+        $schemas = [
+            'build-plan.schema.json',
+            'site.schema.json',
+            'contact-form.schema.json',
+            'contact-messages.schema.json',
+        ];
+        foreach ($schemas as $schema) {
+            $rel = '/src/resources/schemas/' . $schema;
+            $this->copyFile(
+                $this->projectRoot() . $rel,
+                $this->root . $rel
+            );
+        }
         $this->copyDir(
-            $this->projectRoot() . '/src/resources/lang-select',
-            $this->root . '/src/resources/lang-select'
-        );
-        $this->copyDir(
-            $this->projectRoot() . '/src/resources/error',
-            $this->root . '/src/resources/error'
-        );
-        $this->copyDir(
-            $this->projectRoot() . '/src/resources/fixtures/site',
-            $this->root . '/src/resources/fixtures/site'
+            $this->projectRoot() . '/src/resources/assets',
+            $this->root . '/src/resources/assets'
         );
         $this->ensureDirs([
             $this->root . '/var/tmp/captcha',
@@ -82,13 +72,20 @@ abstract class FeatureTestCase extends TestCase
         $config = new ConfigValues([
             'CONTENT_LANGS' => 'de,es',
             'APP_BASE_PATH' => '/',
-            'CONTENT_PATH' => 'src/resources/fixtures',
+            'CONTENT_PATH' => self::TEMPLATE_PATH . '/fixtures',
+            'TEMPLATE_PATH' => self::TEMPLATE_PATH,
+            'SITE_NAME' => 'Alex B.',
         ]);
         $output = new NullOutput();
-        (new LangSelectRenderer($config, $this->root))->render($output);
-        (new SiteHeaderRenderer($config, $this->root))->render($output);
-        (new SiteFooterRenderer($config, $this->root))->render($output);
-        (new ErrorRenderer($config, $this->root))->render($output);
+        $template = $this->templateRoot();
+        (new LangSelectRenderer($config, $this->root, $template))
+            ->render($output);
+        (new SiteHeaderRenderer($config, $this->root, $template))
+            ->render($output);
+        (new SiteFooterRenderer($config, $this->root, $template))
+            ->render($output);
+        (new ErrorRenderer($config, $this->root, $template))
+            ->render($output);
     }
 
     protected function tearDown(): void
@@ -105,6 +102,38 @@ abstract class FeatureTestCase extends TestCase
     protected function projectRoot(): string
     {
         return dirname(__DIR__, 3);
+    }
+
+    protected function projectTemplateRoot(): string
+    {
+        return $this->projectRoot() . '/' . self::TEMPLATE_PATH;
+    }
+
+    protected function templateRoot(): string
+    {
+        return $this->root . '/' . self::TEMPLATE_PATH;
+    }
+
+    /**
+     * Kopiert die mitgelieferte Vorlage in den Test-Root, ohne die
+     * genannten Einträge der obersten Ebene.
+     *
+     * @param list<string> $exclude
+     */
+    protected function copyTemplate(array $exclude = []): void
+    {
+        $source = $this->projectTemplateRoot();
+        foreach (scandir($source) ?: [] as $item) {
+            $skip = array_merge(['.', '..'], $exclude);
+            if (in_array($item, $skip, true)) {
+                continue;
+            }
+            $path = $source . '/' . $item;
+            $target = $this->templateRoot() . '/' . $item;
+            is_dir($path)
+                ? $this->copyDir($path, $target)
+                : $this->copyFile($path, $target);
+        }
     }
 
     protected function ipHashFor(string $ip): string
@@ -195,7 +224,7 @@ abstract class FeatureTestCase extends TestCase
         );
     }
 
-    private function copyDir(string $source, string $dest): void
+    protected function copyDir(string $source, string $dest): void
     {
         if (!is_dir($dest)) {
             mkdir($dest, 0775, true);
@@ -222,7 +251,7 @@ abstract class FeatureTestCase extends TestCase
         }
     }
 
-    private function copyFile(string $source, string $dest): void
+    protected function copyFile(string $source, string $dest): void
     {
         $dir = dirname($dest);
         if (!is_dir($dir)) {

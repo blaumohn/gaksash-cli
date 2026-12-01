@@ -1,0 +1,395 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\SiteDefinition;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Yaml\Yaml;
+
+final class SiteDefinitionFeatureTest extends FeatureTestCase
+{
+    private const SITE_FILE = '/vorlagen/karriere/build/site.yaml';
+
+    public function testDeclaredPagesMatchBuildArtifacts(): void
+    {
+        $pages = SiteDefinition::load(
+            $this->projectTemplateRoot(),
+            $this->projectRoot()
+        )->pages();
+        $artifacts = file(
+            __DIR__ . '/expected/build-artifacts.txt',
+            FILE_IGNORE_NEW_LINES
+        );
+        self::assertIsArray($artifacts);
+        self::assertNotEmpty($pages);
+
+        foreach ($pages as $page) {
+            $this->assertBuiltForBothLanguages(
+                $page['artifact'],
+                $artifacts
+            );
+        }
+    }
+
+    private function assertBuiltForBothLanguages(
+        string $artifact,
+        array $artifacts
+    ): void {
+        foreach (['de', 'es'] as $lang) {
+            $path = 'html/' . str_replace('{lang}', $lang, $artifact);
+            $pattern = str_replace(
+                preg_quote('{slug}', '~'),
+                '[A-Za-z0-9_-]+',
+                preg_quote($path, '~')
+            );
+            self::assertNotEmpty(
+                preg_grep('~^' . $pattern . '$~D', $artifacts),
+                "Kein Build-Artefakt für {$path}"
+            );
+        }
+    }
+
+    #[DataProvider('invalidDefinitions')]
+    public function testRejectsDefinition(mixed $definition): void
+    {
+        $path = $this->root . self::SITE_FILE;
+        file_put_contents(
+            $path,
+            Yaml::dump($definition, flags: Yaml::DUMP_OBJECT_AS_MAP)
+        );
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($path);
+        SiteDefinition::load($this->templateRoot(), $this->root);
+    }
+
+    public static function invalidDefinitions(): iterable
+    {
+        $page = ['path' => '/', 'artifact' => 'home/{lang}.html'];
+        yield 'Seiten fehlen' => [[]];
+        yield 'leere Liste' => [['pages' => []]];
+        yield 'Liste als Zuordnung' => [
+            ['pages' => (object) [$page]],
+        ];
+        yield 'unbekannter Schlüssel' => [
+            ['pages' => [$page + ['unexpected' => true]]],
+        ];
+        yield 'Artefakt fehlt' => [['pages' => [['path' => '/']]]];
+        yield 'Token-Merkmal ist kein Boolean' => [
+            ['pages' => [$page + ['token_view' => 'true']]],
+        ];
+        yield 'Pfad doppelt' => [['pages' => [$page, $page]]];
+        yield 'ungültiger Pfad' => [
+            ['pages' => [['path' => '/a.b'] + $page]],
+        ];
+        yield 'Pfad ohne führenden Schrägstrich' => [
+            ['pages' => [['path' => 'blog/{slug}'] + $page]],
+        ];
+        yield from self::invalidArtifacts($page);
+        yield from self::invalidModules($page);
+        yield from self::invalidHtmlModules($page);
+    }
+
+    private static function invalidHtmlModules(array $page): iterable
+    {
+        $module = ['module' => 'contact', 'path' => '/kontakt'];
+        $html = $module + [
+            'view' => 'html',
+            'form' => 'contact/{lang}/form.html',
+            'sent' => 'contact/{lang}/sent.html',
+        ];
+        $without = static fn (string $key): array =>
+            array_diff_key($html, [$key => true]);
+        $cases = [
+            'view html ohne form' => $without('form'),
+            'view html ohne sent' => $without('sent'),
+            'form ohne view html' => $module
+                + ['form' => 'contact/{lang}/form.html'],
+            'sent ohne view html' => $module
+                + ['sent' => 'contact/{lang}/sent.html'],
+            'form und sent bei view twig' => ['view' => 'twig'] + $html,
+            'unbekannte view' => ['view' => 'react'] + $html,
+            'form mit {slug}' => [
+                'form' => 'contact/{lang}/{slug}.html',
+            ] + $html,
+            'sent mit {slug}' => [
+                'sent' => 'contact/{lang}/{slug}.html',
+            ] + $html,
+            'form ohne {lang}' => ['form' => 'c/form.html'] + $html,
+            'sent ohne {lang}' => ['sent' => 'c/sent.html'] + $html,
+            'form absolut' => [
+                'form' => '/contact/{lang}/form.html',
+            ] + $html,
+            'form mit ..' => ['form' => '../{lang}/form.html'] + $html,
+            'form ohne .html' => ['form' => 'c/{lang}/form'] + $html,
+        ];
+        foreach ($cases as $case => $entry) {
+            yield $case => [
+                ['pages' => [$page], 'modules' => [$entry]],
+            ];
+        }
+    }
+
+    private static function invalidModules(array $page): iterable
+    {
+        $module = ['module' => 'contact', 'path' => '/kontakt'];
+        $cases = [
+            '{slug} im Modulpfad' => [
+                ['path' => '/k/{slug}'] + $module,
+            ],
+            'unbekannter Schlüssel im Modul' => [
+                $module + ['unexpected' => true],
+            ],
+            'Modul ohne Pfad' => [['module' => 'contact']],
+            'Modul ohne Name' => [['path' => '/kontakt']],
+            'Modulpfad ohne führenden Schrägstrich' => [
+                ['path' => 'kontakt'] + $module,
+            ],
+            'Module als Zuordnung' => (object) ['contact' => $module],
+        ];
+        foreach ($cases as $case => $modules) {
+            yield $case => [
+                ['pages' => [$page], 'modules' => $modules],
+            ];
+        }
+    }
+
+    private static function invalidArtifacts(array $page): iterable
+    {
+        $patterns = [
+            'Sprache fehlt' => 'home/index.html',
+            'Slug fehlt im Pfad' => 'home/{lang}/{slug}.html',
+            'unbekannter Platzhalter' => 'home/{lang}/{other}.html',
+            'absoluter Pfad' => '/home/{lang}.html',
+            'absoluter Windows-Pfad' => 'C:\home\{lang}.html',
+            'übergeordnetes Verzeichnis' => 'home/../{lang}.html',
+            'falsche Endung' => 'home/{lang}.txt',
+        ];
+        foreach ($patterns as $case => $artifact) {
+            yield $case => [
+                ['pages' => [['artifact' => $artifact] + $page]],
+            ];
+        }
+    }
+
+    public function testKarriereDeclaresContactPath(): void
+    {
+        $site = SiteDefinition::load(
+            $this->projectTemplateRoot(),
+            $this->projectRoot()
+        );
+
+        self::assertSame('/contact', $site->modulePath('contact'));
+    }
+
+    public function testKarriereKeepsContactInTwig(): void
+    {
+        $site = SiteDefinition::load(
+            $this->projectTemplateRoot(),
+            $this->projectRoot()
+        );
+
+        self::assertNull($site->moduleHtml('contact'));
+    }
+
+    public function testHtmlModuleDeliversArtifactPaths(): void
+    {
+        $site = $this->loadDefinition([
+            'pages' => [
+                ['path' => '/', 'artifact' => 'home/{lang}.html'],
+            ],
+            'modules' => [[
+                'module' => 'contact',
+                'path' => '/kontakt',
+                'view' => 'html',
+                'form' => 'contact/{lang}/form.html',
+                'sent' => 'contact/{lang}/sent.html',
+            ]],
+        ]);
+
+        self::assertSame(
+            [
+                'form' => 'contact/{lang}/form.html',
+                'sent' => 'contact/{lang}/sent.html',
+            ],
+            $site->moduleHtml('contact')
+        );
+        self::assertSame('/kontakt', $site->modulePath('contact'));
+    }
+
+    public function testExplicitTwigViewHasNoHtmlArtifacts(): void
+    {
+        $site = $this->loadDefinition([
+            'pages' => [
+                ['path' => '/', 'artifact' => 'home/{lang}.html'],
+            ],
+            'modules' => [[
+                'module' => 'contact',
+                'path' => '/kontakt',
+                'view' => 'twig',
+            ]],
+        ]);
+
+        self::assertNull($site->moduleHtml('contact'));
+    }
+
+    public function testDefinitionWithoutModulesHasNoContactPath(): void
+    {
+        $site = $this->loadDefinition([
+            'pages' => [
+                ['path' => '/', 'artifact' => 'home/{lang}.html'],
+            ],
+        ]);
+
+        self::assertNull($site->modulePath('contact'));
+        self::assertCount(1, $site->pages());
+    }
+
+    /** @param list<string> $parts */
+    #[DataProvider('rejectedModules')]
+    public function testRejectsModuleWithReason(
+        array $definition,
+        array $parts
+    ): void {
+        try {
+            $this->loadDefinition($definition);
+            self::fail('RuntimeException erwartet');
+        } catch (RuntimeException $e) {
+            $parts[] = $this->root . self::SITE_FILE;
+            foreach ($parts as $part) {
+                self::assertStringContainsString(
+                    $part,
+                    $e->getMessage()
+                );
+            }
+        }
+    }
+
+    public static function rejectedModules(): iterable
+    {
+        $page = ['path' => '/cv', 'artifact' => 'cv.{lang}.html'];
+        $contact = ['module' => 'contact', 'path' => '/kontakt'];
+        yield 'unbekanntes Modul' => [
+            [
+                'pages' => [$page],
+                'modules' => [
+                    ['module' => 'newsletter', 'path' => '/n'],
+                ],
+            ],
+            ['newsletter', 'modules[0]', 'unbekanntes Modul'],
+        ];
+        yield 'doppeltes Modul' => [
+            [
+                'pages' => [$page],
+                'modules' => [$contact, ['path' => '/k2'] + $contact],
+            ],
+            ['contact', 'modules[1]', 'doppeltes Modul'],
+        ];
+        yield 'Modulpfad gleicht Seitenpfad' => [
+            [
+                'pages' => [$page],
+                'modules' => [['path' => '/cv'] + $contact],
+            ],
+            ['/cv', 'modules[0]', 'doppelter Pfad'],
+        ];
+        yield 'Seitenpfad doppelt' => [
+            ['pages' => [$page, $page]],
+            ['/cv', 'pages[1]', 'doppelter Pfad'],
+        ];
+        $reserved = ['/tasks/dispatch', 'fester Gerüst-Weg'];
+        yield 'Seitenpfad /tasks/dispatch' => [
+            ['pages' => [['path' => '/tasks/dispatch'] + $page]],
+            ['pages[0]', ...$reserved],
+        ];
+        yield 'Seitenpfad /tasks/{slug}' => [
+            [
+                'pages' => [[
+                    'path' => '/tasks/{slug}',
+                    'artifact' => 't/{lang}/{slug}.html',
+                ]],
+            ],
+            ['/tasks/{slug}', 'pages[0]', ...$reserved],
+        ];
+        yield 'Seitenpfad /{slug}/dispatch' => [
+            [
+                'pages' => [[
+                    'path' => '/{slug}/dispatch',
+                    'artifact' => 't/{lang}/{slug}.html',
+                ]],
+            ],
+            ['/{slug}/dispatch', 'pages[0]', ...$reserved],
+        ];
+        yield 'Modulpfad /tasks/dispatch' => [
+            [
+                'pages' => [$page],
+                'modules' => [['path' => '/tasks/dispatch'] + $contact],
+            ],
+            ['modules[0]', ...$reserved],
+        ];
+    }
+
+    #[DataProvider('allowedNearReservedPaths')]
+    public function testAllowsPathNearReservedRoute(string $path): void
+    {
+        $page = ['path' => '/', 'artifact' => 'home/{lang}.html'];
+        $site = $this->loadDefinition([
+            'pages' => [['path' => $path] + $page],
+            'modules' => [
+                ['module' => 'contact', 'path' => $path . '/k'],
+            ],
+        ]);
+
+        self::assertSame($path, $site->pages()[0]['path']);
+        self::assertSame($path . '/k', $site->modulePath('contact'));
+    }
+
+    public static function allowedNearReservedPaths(): iterable
+    {
+        yield '/tasks' => ['/tasks'];
+        yield '/tasks/dispatch/x' => ['/tasks/dispatch/x'];
+    }
+
+    public function testAllowsModulePathBelowSlugPage(): void
+    {
+        $site = $this->loadDefinition([
+            'pages' => [[
+                'path' => '/blog/{slug}',
+                'artifact' => 'blog/{lang}/{slug}.html',
+            ]],
+            'modules' => [
+                ['module' => 'contact', 'path' => '/blog/kontakt'],
+            ],
+        ]);
+
+        self::assertSame('/blog/kontakt', $site->modulePath('contact'));
+    }
+
+    private function loadDefinition(array $definition): SiteDefinition
+    {
+        file_put_contents(
+            $this->root . self::SITE_FILE,
+            Yaml::dump($definition, 4, flags: Yaml::DUMP_OBJECT_AS_MAP)
+        );
+        return SiteDefinition::load($this->templateRoot(), $this->root);
+    }
+
+    public function testRejectsMalformedYaml(): void
+    {
+        $path = $this->root . self::SITE_FILE;
+        file_put_contents($path, 'pages: [');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($path);
+        SiteDefinition::load($this->templateRoot(), $this->root);
+    }
+
+    public function testRejectsMissingFile(): void
+    {
+        $path = $this->root . self::SITE_FILE;
+        unlink($path);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($path);
+        SiteDefinition::load($this->templateRoot(), $this->root);
+    }
+}

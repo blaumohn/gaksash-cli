@@ -57,15 +57,23 @@ run_external_link_check() {
 }
 
 with_dev_server() {
-  local docroot="$1" dev_server_port=8080 pid
+  local docroot="$1" dev_server_port pid
 
   shift
+  dev_server_port="$(free_local_port)"
   pid="$(start_php_server "$dev_server_port" "$docroot" "/tmp/ci-http-${dev_server_port}.log")"
   trap 'kill '"$pid"' 2>/dev/null || true' EXIT
   wait_for_http_server "$dev_server_port"
   "$@" "http://127.0.0.1:${dev_server_port}"
   kill "$pid"
   trap - EXIT
+}
+
+free_local_port() {
+  php -r '$s = stream_socket_server("tcp://127.0.0.1:0");
+    $n = stream_socket_get_name($s, false);
+    fclose($s);
+    echo substr($n, strrpos($n, ":") + 1), "\n";'
 }
 
 start_php_server() {

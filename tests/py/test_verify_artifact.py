@@ -1,0 +1,91 @@
+"""verify_artifact aus scripts/pipeline_lib.sh gegen ein gepacktes Artefakt.
+
+Eigener App-Root und eigenes Artefakt im tmp-Ordner; der geteilte Zustand
+anderer Tests bleibt unberührt.
+"""
+
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+TEMPLATE = "vorlagen/probe"
+MESSAGE = "[verify] public/ im Artefakt unvollständig"
+
+APP_FILES = {
+    "public/index.php": "<?php\n",
+    "public/.htaccess": "RewriteEngine On\n",
+    "public/_astro/index.abc123.css": "body{}\n",
+    "public/media/werk/a.svg": "<svg></svg>\n",
+    "public/favicon.svg": "<svg id=\"f\"></svg>\n",
+    "var/cache/html/home/de/index.html": "<p>Start</p>\n",
+    f"{TEMPLATE}/build/site.yaml": "pages: []\n",
+}
+SLOT_FILES = [
+    "src/Http/bootstrap.php",
+    "src/.htaccess",
+    "var/.htaccess",
+    f"{TEMPLATE}/.htaccess",
+]
+
+
+def write(path, body):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body, encoding="utf-8")
+
+
+class VerifyArtifactPublicTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="verify-84415-"))
+        self.app = self.tmp / "app"
+        self.slot = self.tmp / "deploy" / "app-a"
+        self.app.mkdir(parents=True)
+        (self.app / "scripts").symlink_to(ROOT / "scripts")
+        for rel, body in APP_FILES.items():
+            write(self.app / rel, body)
+        config = json.dumps({"values": {"TEMPLATE_PATH": TEMPLATE}})
+        write(self.app / "var/config/config.json", config)
+        for rel in ["public", "var/cache/html", f"{TEMPLATE}/build"]:
+            shutil.copytree(self.app / rel, self.slot / rel)
+        write(self.slot / "var/config/config.json", config)
+        for rel in SLOT_FILES:
+            write(self.slot / rel, "x\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def verify(self):
+        return subprocess.run(
+            ["bash", "-c", '. scripts/pipeline_lib.sh; verify_artifact "$1"',
+             "_", str(self.slot)],
+            cwd=self.app, capture_output=True, text=True, check=False,
+        )
+
+    def test_vollstaendiges_artefakt_besteht(self):
+        result = self.verify()
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn(MESSAGE, result.stderr)
+
+    def test_fehlende_public_datei_meldet_unvollstaendig(self):
+        (self.slot / "public/media/werk/a.svg").unlink()
+
+        result = self.verify()
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(MESSAGE, result.stderr)
+
+    def test_fehlender_public_ordner_meldet_unvollstaendig(self):
+        shutil.rmtree(self.slot / "public/_astro")
+
+        result = self.verify()
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(MESSAGE, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

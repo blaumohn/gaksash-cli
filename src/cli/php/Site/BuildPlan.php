@@ -4,38 +4,55 @@ namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
 use App\Http\SchemaValidator;
+use App\Http\SiteDefinition;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 /**
  * Build-Plan der Vorlage: welche Builder in welcher Reihenfolge laufen.
- * Quelle ist src/resources/build/build-plan.yaml.
+ * Quelle ist build/build-plan.yaml unter der gewählten Vorlagenwurzel.
+ * Ein optionaler Einstieg autoload.php der Vorlage wird vor der Prüfung
+ * der Renderer-Klassen eingebunden. public-Ausgaben der Befehle werden
+ * beim Laden auf Form, Reservierung und Überschneidung geprüft, ihre
+ * Inhaltsbindungen (schemas) auf Schemaname, Schemadatei und Pfad.
  */
 final class BuildPlan
 {
+    public const AUTOLOAD_FILE = 'autoload.php';
+
+    /** Einstieg der App unter public/; kein public-Ziel trifft ihn. */
+    private const APP_ENTRY_FILES = ['index.php', '.htaccess'];
+
     /**
      * Einträge in Dateireihenfolge: Renderer-Klasse oder Befehl.
      *
      * @param list<
      *     array{renderer: class-string<ContentRendererInterface>}
      *     |array{
-     *         number: int, argv: list<string>, outputs: list<string>
+     *         number: int, argv: list<string>, outputs: list<string>,
+     *         public: list<PublicOutput>,
+     *         bindings: list<ContentBinding>
      *     }
      * > $entries
      */
     private function __construct(
         private readonly array $entries,
-        private readonly string $rootPath
+        private readonly string $rootPath,
+        private readonly string $templateRoot
     ) {
     }
 
-    public static function load(string $rootPath): self
-    {
+    /**
+     * @param string $rootPath App-Root (Ausgabe, Arbeitsordner)
+     * @param string $templateRoot aufgelöste Vorlagenwurzel
+     */
+    public static function load(
+        string $rootPath,
+        string $templateRoot
+    ): self {
         $planPath = Path::join(
-            $rootPath,
-            'src',
-            'resources',
+            $templateRoot,
             'build',
             'build-plan.yaml'
         );
@@ -72,12 +89,86 @@ final class BuildPlan
             );
         }
 
+        self::loadTemplateAutoload($templateRoot);
+
         $entries = [];
         foreach ($data['builders'] as $index => $entry) {
-            $entries[] = self::entry($entry, $index + 1, $planPath);
+            $entries[] = self::entry(
+                $entry,
+                $index + 1,
+                $planPath,
+                $templateRoot
+            );
         }
+        self::checkPublicOverlaps($entries, $planPath);
 
-        return new self($entries, $rootPath);
+        return new self($entries, $rootPath, $templateRoot);
+    }
+
+    /**
+     * Alle erklärten public-Ausgaben in Dateireihenfolge.
+     *
+     * @return list<PublicOutput>
+     */
+    public function publicOutputs(): array
+    {
+        $outputs = [];
+        foreach ($this->entries as $entry) {
+            foreach ($entry['public'] ?? [] as $public) {
+                $outputs[] = $public;
+            }
+        }
+        return $outputs;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $entries
+     */
+    private static function checkPublicOverlaps(
+        array $entries,
+        string $planPath
+    ): void {
+        /** @var list<PublicOutput> $all */
+        $all = array_merge(...array_map(
+            static fn (array $entry): array => $entry['public'] ?? [],
+            $entries
+        ));
+        $seen = [];
+        foreach ($all as $output) {
+            $earlier = self::firstOverlap($output, $seen);
+            if ($earlier !== null) {
+                throw new \RuntimeException(
+                    "Build-Plan, Eintrag {$earlier->number}: "
+                        . "public-Ausgabe {$earlier->path} "
+                        . 'überschneidet sich mit Eintrag '
+                        . "{$output->number}: {$output->path} "
+                        . "({$planPath})"
+                );
+            }
+            $seen[] = $output;
+        }
+    }
+
+    /** @param list<PublicOutput> $seen */
+    private static function firstOverlap(
+        PublicOutput $output,
+        array $seen
+    ): ?PublicOutput {
+        foreach ($seen as $earlier) {
+            if ($output->overlaps($earlier)) {
+                return $earlier;
+            }
+        }
+        return null;
+    }
+
+    private static function loadTemplateAutoload(
+        string $templateRoot
+    ): void {
+        $autoload = Path::join($templateRoot, self::AUTOLOAD_FILE);
+        if (is_file($autoload)) {
+            require_once $autoload;
+        }
     }
 
     /** @return ContentRendererInterface[] */
@@ -87,15 +178,27 @@ final class BuildPlan
         foreach ($this->entries as $entry) {
             if (isset($entry['renderer'])) {
                 $class = $entry['renderer'];
-                $renderers[] = new $class($config, $this->rootPath);
+                $renderers[] = new $class(
+                    $config,
+                    $this->rootPath,
+                    $this->templateRoot
+                );
                 continue;
             }
             $renderers[] = new CommandBuilder(
                 $entry['number'],
                 $entry['argv'],
                 $entry['outputs'],
+                $entry['public'],
                 $config,
-                $this->rootPath
+                $this->rootPath,
+                new CommandContentValidator(
+                    $config,
+                    $this->rootPath,
+                    $this->templateRoot,
+                    $entry['number'],
+                    $entry['bindings']
+                )
             );
         }
         return $renderers;
@@ -105,13 +208,16 @@ final class BuildPlan
      * @param array<string, mixed> $entry
      * @return array{renderer: class-string<ContentRendererInterface>}
      *     |array{
-     *         number: int, argv: list<string>, outputs: list<string>
+     *         number: int, argv: list<string>, outputs: list<string>,
+     *         public: list<PublicOutput>,
+     *         bindings: list<ContentBinding>
      *     }
      */
     private static function entry(
         array $entry,
         int $number,
-        string $planPath
+        string $planPath,
+        string $templateRoot
     ): array {
         if (isset($entry['renderer'])) {
             $class = self::rendererClass(
@@ -125,11 +231,101 @@ final class BuildPlan
         foreach ($outputs as $output) {
             self::checkOutput($output, $number, $planPath);
         }
+        $public = [];
+        foreach ($entry['command']['public'] ?? [] as $path) {
+            $public[] = self::publicOutput($path, $number, $planPath);
+        }
+        $bindings = [];
+        foreach ($entry['command']['schemas'] ?? [] as $binding) {
+            $bindings[] = self::contentBinding(
+                $binding,
+                $number,
+                $planPath,
+                $templateRoot
+            );
+        }
         return [
             'number' => $number,
             'argv' => array_values($entry['command']['argv']),
             'outputs' => $outputs,
+            'public' => $public,
+            'bindings' => $bindings,
         ];
+    }
+
+    /** @param array{schema: string, content: string} $binding */
+    private static function contentBinding(
+        array $binding,
+        int $number,
+        string $planPath,
+        string $templateRoot
+    ): ContentBinding {
+        $prefix = "Build-Plan, Eintrag {$number}: ";
+        $schema = $binding['schema'];
+        $content = $binding['content'];
+        if (self::isInvalidSchemaName($schema)) {
+            throw new \RuntimeException(
+                "{$prefix}Schemaname ungültig: {$schema} ({$planPath})"
+            );
+        }
+        $schemaPath = Path::join(
+            $templateRoot,
+            'build',
+            'schemas',
+            $schema
+        );
+        if (!is_file($schemaPath)) {
+            throw new \RuntimeException(
+                "{$prefix}Schema fehlt: {$schema} ({$planPath})"
+            );
+        }
+        $reason = PublicOutput::invalidReason($content);
+        if ($reason !== null) {
+            throw new \RuntimeException(
+                "{$prefix}Inhaltspfad ungültig ({$reason}): "
+                    . "{$content} ({$planPath})"
+            );
+        }
+        return new ContentBinding(
+            $schema,
+            $content,
+            str_ends_with($content, '/')
+        );
+    }
+
+    private static function isInvalidSchemaName(string $name): bool
+    {
+        return str_contains($name, '/')
+            || str_contains($name, '\\')
+            || $name === '.'
+            || $name === '..';
+    }
+
+    private static function publicOutput(
+        string $path,
+        int $number,
+        string $planPath
+    ): PublicOutput {
+        $reason = PublicOutput::invalidReason($path);
+        if ($reason !== null) {
+            throw new \RuntimeException(
+                "Build-Plan, Eintrag {$number}: public-Ausgabe "
+                    . "ungültig ({$reason}): {$path} ({$planPath})"
+            );
+        }
+        $output = PublicOutput::fromValid($number, $path);
+        $first = mb_strtolower($output->segments[0], 'UTF-8');
+        $reserved = in_array($first, self::APP_ENTRY_FILES, true);
+        foreach (SiteDefinition::RESERVED_PATHS as $route) {
+            $reserved = $reserved || $output->coversRoute($route);
+        }
+        if ($reserved) {
+            throw new \RuntimeException(
+                "Build-Plan, Eintrag {$number}: public-Ausgabe "
+                    . "reserviert: {$path} ({$planPath})"
+            );
+        }
+        return $output;
     }
 
     private static function checkOutput(

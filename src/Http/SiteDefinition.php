@@ -1,0 +1,239 @@
+<?php
+
+namespace App\Http;
+
+use RuntimeException;
+use Symfony\Component\Filesystem\Path;
+use Symfony\Component\Yaml\Exception\ParseException;
+use Symfony\Component\Yaml\Yaml;
+
+final class SiteDefinition
+{
+    /** Module des Gerüsts, die eine Vorlage mit Pfad erklären kann. */
+    public const KNOWN_MODULES = ['contact'];
+
+    /** Feste Wege des Gerüsts; kein Seiten- oder Modulpfad belegt sie. */
+    public const RESERVED_PATHS = ['/captcha.png', '/tasks/dispatch'];
+
+    /**
+     * @param list<array{
+     *     path: string, artifact: string, token_view: bool
+     * }> $pages
+     * @param array<string, string> $modules Modulname => Pfad
+     * @param array<
+     *     string, array{form: string, sent: string}
+     * > $moduleHtml Modulname => Artefaktpfade bei view html
+     */
+    private function __construct(
+        private readonly array $pages,
+        private readonly array $modules,
+        private readonly array $moduleHtml
+    ) {
+    }
+
+    /**
+     * @param string $templateRoot aufgelöste Vorlagenwurzel (site.yaml)
+     * @param string $appRoot App-Root (Schema des Gerüsts)
+     */
+    public static function load(
+        string $templateRoot,
+        string $appRoot
+    ): self {
+        $sitePath = Path::join($templateRoot, 'build', 'site.yaml');
+        $schemaPath = Path::join(
+            $appRoot,
+            'src/resources/schemas/site.schema.json'
+        );
+        if (!is_file($sitePath)) {
+            throw new RuntimeException(
+                "Site-Definition fehlt: {$sitePath}"
+            );
+        }
+
+        try {
+            $data = Yaml::parseFile(
+                $sitePath,
+                Yaml::PARSE_OBJECT_FOR_MAP
+            );
+        } catch (ParseException $e) {
+            throw new RuntimeException(
+                "Site-Definition: YAML-Fehler ({$sitePath}): "
+                    . $e->getMessage(),
+                0,
+                $e
+            );
+        }
+
+        $errors = (new SchemaValidator($schemaPath))->validate($data);
+        if ($errors !== []) {
+            throw new RuntimeException(
+                "Site-Definition ungültig ({$sitePath}): "
+                    . implode('; ', $errors)
+            );
+        }
+
+        $pages = [];
+        foreach ($data->pages as $index => $page) {
+            $path = $page->path;
+            $artifact = $page->artifact;
+            $entry = "pages[{$index}]";
+            if (isset($pages[$path])) {
+                throw self::duplicatePath($path, $entry, $sitePath);
+            }
+            self::assertNotReserved($path, $entry, $sitePath);
+            if (
+                str_contains($artifact, '{slug}')
+                && !str_contains($path, '{slug}')
+            ) {
+                throw new RuntimeException(
+                    "Site-Definition: {slug} fehlt im Pfad {$path} "
+                        . "({$sitePath})"
+                );
+            }
+            $pages[$path] = [
+                'path' => $path,
+                'artifact' => $artifact,
+                'token_view' => $page->token_view ?? false,
+            ];
+        }
+
+        $modules = self::loadModules($data, $pages, $sitePath);
+
+        return new self(
+            array_values($pages),
+            $modules,
+            self::loadModuleHtml($data)
+        );
+    }
+
+    /**
+     * @param object $data geprüfte Site-Definition
+     * @param array<string, mixed> $pages Seiten nach Pfad
+     * @return array<string, string> Modulname => Pfad
+     */
+    private static function loadModules(
+        object $data,
+        array $pages,
+        string $sitePath
+    ): array {
+        $modules = [];
+        foreach ($data->modules ?? [] as $index => $module) {
+            $name = $module->module;
+            $path = $module->path;
+            $entry = "modules[{$index}]";
+            if (!in_array($name, self::KNOWN_MODULES, true)) {
+                throw new RuntimeException(
+                    "Site-Definition: unbekanntes Modul {$name} "
+                        . "in {$entry} ({$sitePath})"
+                );
+            }
+            if (isset($modules[$name])) {
+                throw new RuntimeException(
+                    "Site-Definition: doppeltes Modul {$name} "
+                        . "in {$entry} ({$sitePath})"
+                );
+            }
+            $taken = isset($pages[$path])
+                || in_array($path, $modules, true);
+            if ($taken) {
+                throw self::duplicatePath($path, $entry, $sitePath);
+            }
+            self::assertNotReserved($path, $entry, $sitePath);
+            $modules[$name] = $path;
+        }
+        return $modules;
+    }
+
+    /**
+     * Artefaktpfade der Module mit view html; Schema und loadModules
+     * haben Pflicht und Eindeutigkeit schon geprüft.
+     *
+     * @param object $data geprüfte Site-Definition
+     * @return array<string, array{form: string, sent: string}>
+     */
+    private static function loadModuleHtml(object $data): array
+    {
+        $html = [];
+        foreach ($data->modules ?? [] as $module) {
+            if (($module->view ?? 'twig') !== 'html') {
+                continue;
+            }
+            $html[$module->module] = [
+                'form' => $module->form,
+                'sent' => $module->sent,
+            ];
+        }
+        return $html;
+    }
+
+    private static function duplicatePath(
+        string $path,
+        string $entry,
+        string $sitePath
+    ): RuntimeException {
+        return new RuntimeException(
+            "Site-Definition: doppelter Pfad {$path} "
+                . "in {$entry} ({$sitePath})"
+        );
+    }
+
+    /**
+     * Ein Pfad belegt einen festen Weg bei gleicher Segmentzahl, wenn
+     * jedes Segment gleich oder {slug} ist.
+     */
+    private static function assertNotReserved(
+        string $path,
+        string $entry,
+        string $sitePath
+    ): void {
+        foreach (self::RESERVED_PATHS as $reserved) {
+            if (self::covers($path, $reserved)) {
+                throw new RuntimeException(
+                    "Site-Definition: Pfad {$path} in {$entry} belegt "
+                        . "{$reserved}, fester Gerüst-Weg ({$sitePath})"
+                );
+            }
+        }
+    }
+
+    private static function covers(string $path, string $reserved): bool
+    {
+        $segments = explode('/', ltrim($path, '/'));
+        $fixed = explode('/', ltrim($reserved, '/'));
+        if (count($fixed) !== count($segments)) {
+            return false;
+        }
+        foreach ($segments as $i => $segment) {
+            if ($segment !== '{slug}' && $segment !== $fixed[$i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Deklarierter Pfad des Moduls oder null, wenn die Vorlage das
+     * Modul nicht erklärt.
+     */
+    public function modulePath(string $module): ?string
+    {
+        return $this->modules[$module] ?? null;
+    }
+
+    /**
+     * Artefaktpfade für Formular und Bestätigung, wenn das Modul mit
+     * view html erklärt ist; sonst null (Darstellung per Twig).
+     *
+     * @return array{form: string, sent: string}|null
+     */
+    public function moduleHtml(string $module): ?array
+    {
+        return $this->moduleHtml[$module] ?? null;
+    }
+
+    /** @return list<array{path: string, artifact: string, token_view: bool}> */
+    public function pages(): array
+    {
+        return $this->pages;
+    }
+}

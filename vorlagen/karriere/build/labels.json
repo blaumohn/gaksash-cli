@@ -1,0 +1,45 @@
+{
+  "cv": {
+    "value": { "de": "Lebenslauf", "en": "CV", "es": "Currículum", "pt": "Currículo" },
+    "childLabels": {
+      "motivation":      { "value": { "de": "Motivation",            "en": "Objective",                "es": "Objetivo",                         "pt": "Objetivo" } },
+      "kenntnisse":      { "value": { "de": "Kenntnisse",            "en": "Knowledge",                "es": "Conocimientos",                    "pt": "Conhecimentos" } },
+      "berufserfahrung": { "value": { "de": "Beruflicher Werdegang", "en": "Career History",           "es": "Trayectoria profesional",         "pt": "Percurso profissional" } },
+      "opensource":      { "value": { "de": "Opensource",            "en": "Opensource Contributions", "es": "Contribuciones de código abierto", "pt": "Contribuições de código aberto" } },
+      "sprachen":        { "value": { "de": "Sprachen",              "en": "Languages",                "es": "Idiomas",                          "pt": "Idiomas" } },
+      "ausbildung":      { "value": { "de": "Ausbildung",            "en": "Education",                "es": "Educacion",                        "pt": "Formação" } },
+      "vortraege":       { "value": { "de": "Öffentliche Vorträge",  "en": "Public Talks",             "es": "Charlas públicas",                 "pt": "Palestras públicas" } },
+      "interessen":      { "value": { "de": "Interessen",            "en": "Interests",                "es": "Intereses",                        "pt": "Interesses" } }
+    }
+  },
+  "contact": {
+    "value": { "de": "Kontakt", "en": "Contact", "es": "Contacto", "pt": "Contato" },
+    "childLabels": {
+      "name":    { "value": { "de": "Name",      "en": "Name",    "es": "Nombre",             "pt": "Nome" } },
+      "email":   { "value": { "de": "E-Mail",    "en": "E-Mail",  "es": "Correo electrónico", "pt": "E-mail" } },
+      "message": { "value": { "de": "Nachricht", "en": "Message", "es": "Mensaje",            "pt": "Mensagem" } },
+      "submit":  { "value": { "de": "Senden",    "en": "Send",    "es": "Enviar",             "pt": "Enviar" } },
+      "reload_hint": {
+        "value": {
+          "de": "Ohne JavaScript gehen Ihre Eingaben beim Neuladen der Seite verloren.",
+          "en": "Without JavaScript, your input is lost when the page is reloaded.",
+          "es": "Sin JavaScript, sus datos se pierden al recargar la página.",
+          "pt": "Sem JavaScript, os seus dados perdem-se ao recarregar a página."
+        }
+      }
+    }
+  },
+  "blog": {
+    "value": { "de": "Blog", "en": "Blog", "es": "Blog", "pt": "Blog" },
+    "childLabels": {
+      "all_posts": {
+        "value": {
+          "de": "Alle Posts",
+          "en": "All posts",
+          "es": "Todas las publicaciones",
+          "pt": "Todas as publicações"
+        }
+      }
+    }
+  }
+}

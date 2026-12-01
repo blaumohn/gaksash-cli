@@ -3,6 +3,8 @@
 namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
+use App\Http\SiteDefinition;
+use App\Http\TemplateRoot;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
 
@@ -11,13 +13,51 @@ final class SiteValidateService
     private const SHARED_DEFINITION_SCHEMAS = ['common.schema.json'];
 
     /** @param ContentValidatorInterface[] $validators */
-    public function __construct(private readonly array $validators, private readonly string $rootPath) {}
+    public function __construct(
+        private readonly array $validators,
+        private readonly string $templateRoot
+    ) {
+    }
 
     public static function create(ConfigValues $config, string $rootPath): self
     {
-        $validators = BuildPlan::load($rootPath)->renderers($config);
-        $validators[] = new LabelsValidator($config, $rootPath);
-        return new self($validators, $rootPath);
+        $templateRoot = TemplateRoot::resolve(
+            $rootPath,
+            $config->get(TemplateRoot::KEY)
+        );
+        $validators = BuildPlan::load($rootPath, $templateRoot)
+            ->renderers($config);
+        if (self::hasLabels($templateRoot)) {
+            $validators[] = new LabelsValidator(
+                $config,
+                $rootPath,
+                $templateRoot
+            );
+        }
+        if (self::hasContactModule($templateRoot, $rootPath)) {
+            $validators[] = new ContactModuleValidator(
+                $config,
+                $rootPath,
+                $templateRoot
+            );
+        }
+        return new self($validators, $templateRoot);
+    }
+
+    /**
+     * Ohne build/site.yaml entfällt die Prüfung; die fehlende
+     * Site-Definition meldet die Runtime selbst.
+     */
+    private static function hasContactModule(
+        string $templateRoot,
+        string $rootPath
+    ): bool {
+        $sitePath = Path::join($templateRoot, 'build', 'site.yaml');
+        if (!is_file($sitePath)) {
+            return false;
+        }
+        return SiteDefinition::load($templateRoot, $rootPath)
+            ->modulePath('contact') !== null;
     }
 
     public function validate(OutputInterface $output): bool
@@ -40,7 +80,7 @@ final class SiteValidateService
             }
         }
 
-        $schemaDir = Path::join($this->rootPath, 'src', 'resources', 'build', 'schemas');
+        $schemaDir = Path::join($this->templateRoot, 'build', 'schemas');
         $allValid = true;
         foreach (glob(Path::join($schemaDir, '*.json')) ?: [] as $schemaPath) {
             $name = basename($schemaPath);
@@ -53,5 +93,16 @@ final class SiteValidateService
             }
         }
         return $allValid;
+    }
+
+    private static function hasLabels(string $templateRoot): bool
+    {
+        return is_file(LabelsValidator::labelsPath($templateRoot))
+            || is_file(Path::join(
+                $templateRoot,
+                'build',
+                'schemas',
+                LabelsValidator::SCHEMA
+            ));
     }
 }

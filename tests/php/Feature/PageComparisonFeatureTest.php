@@ -511,16 +511,16 @@ final class PageComparisonFeatureTest extends FeatureTestCase
 
     private function prepareDemoContent(): void
     {
-        $fixtures = $this->projectRoot() . '/src/resources/fixtures';
+        $fixtures = $this->projectTemplateRoot() . '/fixtures';
         foreach (self::CONTENT_DIRS as $dir) {
             $this->copyTree(
                 $fixtures . '/' . $dir,
-                $this->root . '/src/resources/fixtures/' . $dir
+                $this->root . '/vorlagen/karriere/fixtures/' . $dir
             );
         }
         $this->copyTree(
-            $this->projectRoot() . '/src/resources/contact',
-            $this->root . '/src/resources/contact'
+            $this->projectRoot() . '/vorlagen/karriere/contact',
+            $this->root . '/vorlagen/karriere/contact'
         );
     }
 

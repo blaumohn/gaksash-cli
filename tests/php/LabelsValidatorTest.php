@@ -10,13 +10,14 @@ use Symfony\Component\Filesystem\Filesystem;
 
 final class LabelsValidatorTest extends TestCase
 {
-    private const BUILD_DIR = '/src/resources/build';
+    private const BUILD_DIR = '/vorlagen/karriere/build';
 
     public function testRepositoryLabelsAreValid(): void
     {
         $validator = new LabelsValidator(
             new ConfigValues([]),
-            dirname(__DIR__, 2)
+            dirname(__DIR__, 2),
+            dirname(__DIR__, 2) . '/vorlagen/karriere'
         );
         $output = new BufferedOutput();
 
@@ -49,7 +50,11 @@ final class LabelsValidatorTest extends TestCase
             $fs->mirror($source . '/schemas', $buildDir . '/schemas');
 
             $config = new ConfigValues([]);
-            $validator = new LabelsValidator($config, $root);
+            $validator = new LabelsValidator(
+                $config,
+                $root,
+                $root . '/vorlagen/karriere'
+            );
             $output = new BufferedOutput();
             self::assertFalse($validator->validateContent($output));
             $message = $output->fetch();

@@ -28,6 +28,28 @@ variable-groups:
           stack: Datei und stderr (Docker-Container, Apache-stderr
           erscheint als Container-stdout).
         example: "file"
+    TEMPLATE_PATH:
+      sources: [file, local, cli]
+      meta:
+        desc: "Wurzelordner der gewählten Vorlage"
+        notes: >-
+          Relativer Verzeichnispfad im App-Root, außerhalb von public/.
+          Enthält Build-Plan, Site-Definition, Twig-Quellen, Inhaltsschemas,
+          Beschriftungen, Asset-Listen und die Demo-Inhalte der Vorlage.
+          Leere Werte, absolute Pfade und ..-Segmente sind unzulässig.
+        example: "vorlagen/meine-vorlage"
+
+  site:
+    SITE_NAME:
+      sources: [file, local, cli]
+      meta:
+        desc: "Anzeigename der Site, den Vorlagen zeigen, z. B. in der Kopfzeile"
+        notes: >-
+          Wert je Pipeline. dev und preview tragen einen Demo-Wert im Repo;
+          der prod-Wert kommt nur aus .local/prod.yaml, der CLI oder der
+          GitHub-Umgebungsvariable SITE_NAME. Nicht mit name_kurz aus dem
+          Inhalt einer Vorlage oder mit SMTP_FROM_NAME verwechseln.
+        example: "Schuh-Studio Beispiel"
 
   content:
     CONTENT_PATH:
@@ -180,16 +202,21 @@ variable-groups:
         example: "0"
 
 phases:
-  setup: {}
+  setup:
+    app:
+      - TEMPLATE_PATH
 
   build:
     app:
       - APP_BASE_PATH
+      - TEMPLATE_PATH
+    site: "*"
     content: "*"
 
   runtime:
     app:
       - APP_BASE_PATH
+      - TEMPLATE_PATH
       - TRUST_PROXY
       - APP_LOG_CHANNEL
     content:

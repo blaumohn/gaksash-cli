@@ -6,12 +6,13 @@
     "github-markdown-css": "^5.9.0"
   },
   "scripts": {
-    "build:css": "postcss src/resources/build/assets/css/cv/index.css -o public/css/cv.css && postcss src/resources/build/assets/css/site.css -o public/css/site.css",
+    "build:css": "node scripts/template-css.mjs build",
     "css:watch": "python3 src/cli/py/dev/css-watch.py || python src/cli/py/dev/css-watch.py",
     "lint": "npm run lint:js && npm run lint:css && npm run lint:html",
-    "lint:css": "stylelint \"src/resources/build/assets/css/**/*.css\"",
+    "lint:css": "node scripts/template-css.mjs lint",
     "lint:html": "html-validate --config htmlvalidate.config.cjs var/cache/html",
-    "lint:js": "eslint eslint.config.js playwright.config.js htmlvalidate.config.cjs stylelint.config.cjs tests/ci/a11y.mjs tests/ci/a11y.ensure-browser.mjs tests/ci/a11y.web-server.mjs tests/ci/a11y.spec.js tests/ci/smoke.spec.js tests/ci/token.spec.js tests/ci/link-collector.mjs tests/ci/links.spec.js tests/ci/external-link-check.mjs tests/ci/link-collector.spec.js tests/ci/external-link-check.spec.js",
+    "lint:js": "eslint eslint.config.js playwright.config.js htmlvalidate.config.cjs stylelint.config.cjs scripts/template-css.mjs tests/ci/a11y.mjs tests/ci/a11y.ensure-browser.mjs tests/ci/a11y.web-server.mjs tests/ci/a11y.spec.js tests/ci/smoke.spec.js tests/ci/token.spec.js tests/ci/link-collector.mjs tests/ci/links.spec.js tests/ci/external-link-check.mjs tests/ci/link-collector.spec.js tests/ci/external-link-check.spec.js src/resources/assets/js/contact-keep.js tests/js/contact-keep.test.mjs",
+    "test:js": "node --test tests/js/*.test.mjs",
     "qa": "npm run qa:a11y",
     "qa:html": "npm run lint:html",
     "qa:a11y:ensure-browser": "node tests/ci/a11y.ensure-browser.mjs",

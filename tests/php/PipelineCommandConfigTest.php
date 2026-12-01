@@ -25,7 +25,7 @@ final class PipelineCommandConfigTest extends TestCase
 
         self::assertSame(0, $exitCode);
         self::assertStringContainsString('pipeline=dev', $tester->getDisplay());
-        self::assertStringContainsString('config=src/resources/fixtures', $tester->getDisplay());
+        self::assertStringContainsString('config=vorlagen/karriere/fixtures', $tester->getDisplay());
     }
 
     public function testBuildPhaseCliOverrideIsAccepted(): void

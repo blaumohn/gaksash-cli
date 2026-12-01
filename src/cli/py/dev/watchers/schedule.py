@@ -17,12 +17,15 @@ def schedule_yaml(observer, root_path, data_path, build_fn):
     logger.info("YAML-Watch deaktiviert (CONTENT_PATH setzen).")
 
 
-def schedule_twig(observer, root_path, build_fn):
-    if not twig.enabled():
+def schedule_twig(observer, root_path, template_root, build_fn):
+    if not twig.enabled(template_root):
         logger.info("Twig-Watch deaktiviert (Vorlagenverzeichnis fehlt).")
         return
-    watch_dir = os.path.join(root_path, "src", "resources", "templates")
-    patterns = [os.path.join(watch_dir, "**", "*.twig")]
+    watch_dir = twig.watch_dir(template_root)
+    patterns = [
+        os.path.join(watch_dir, "*.twig"),
+        os.path.join(watch_dir, "**", "*.twig"),
+    ]
     observer.schedule_watch(
         watch_dir,
         patterns,

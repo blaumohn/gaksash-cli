@@ -14,6 +14,7 @@ export default [
     files: [
       'eslint.config.js',
       'playwright.config.js',
+      'scripts/**/*.mjs',
       'tests/**/*.js',
       'tests/**/*.mjs'
     ],
@@ -25,6 +26,22 @@ export default [
         console: 'readonly',
         URL: 'readonly',
         document: 'readonly'
+      }
+    }
+  },
+  {
+    files: [
+      'src/resources/assets/js/**/*.js'
+    ],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'script',
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        location: 'readonly',
+        sessionStorage: 'readonly',
+        URL: 'readonly'
       }
     }
   },

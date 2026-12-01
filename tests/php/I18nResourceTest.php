@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use App\Cli\Site\LabelCatalog;
-use App\Http\Contact\ContactContent;
-use App\Http\Cv\CvContent;
+use Vorlage\Karriere\Contact\ContactContent;
+use Vorlage\Karriere\Cv\CvContent;
 use App\Http\Lang\I18nResourceInterface;
 use PHPUnit\Framework\TestCase;
 
