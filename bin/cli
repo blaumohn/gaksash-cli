@@ -10,4 +10,8 @@ function main(): int
     return $app->run();
 }
 
+// stdout der Befehle ist teils maschinenlesbar;
+// PHP-Meldungen gehören deshalb auf stderr.
+ini_set('display_errors', 'stderr');
+
 exit(main());

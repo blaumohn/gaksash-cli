@@ -20,9 +20,10 @@ from tests.py.template_app import (
 TEMPLATE = "vorlagen/andere"
 
 
-def build_css(app, template_path):
+def build_css(app, template_path, extra_env=None):
     env = dict(os.environ)
     env["TEMPLATE_PATH"] = template_path
+    env.update(extra_env or {})
     return subprocess.run(
         ["node", "scripts/template-css.mjs", "build"],
         cwd=app, env=env, capture_output=True, text=True,
@@ -68,6 +69,42 @@ class TemplateCssScriptTest(unittest.TestCase):
                     self.assertIn(
                         "abweichende-wurzel-84448", output.read_text()
                     )
+
+    def test_php_message_during_inner_cli_keeps_build_green(self):
+        """Eine PHP-Meldung im inneren bin/cli-Aufruf bricht nichts ab.
+
+        PHP_INI_SCAN_DIR hängt eine ini an, die per auto_prepend_file
+        eine Shutdown-Funktion mit E_USER_DEPRECATED registriert und
+        display_errors einschaltet (wie Homebrew-PHP auf dem Host).
+        """
+        with tempfile.TemporaryDirectory() as base:
+            app = make_app(base, TEMPLATE)
+            ini_dir = Path(base) / "ini"
+            ini_dir.mkdir()
+            melde = ini_dir / "melde.php"
+            melde.write_text(
+                "<?php\nregister_shutdown_function(static function ()"
+                ": void {\n    trigger_error('template-css-84419 Meldung',"
+                " E_USER_DEPRECATED);\n});\n"
+            )
+            (ini_dir / "melde.ini").write_text(
+                f"auto_prepend_file={melde}\nerror_reporting=E_ALL\n"
+                "display_errors=On\nlog_errors=Off\n"
+            )
+            entries = json.loads(
+                (app / TEMPLATE / "build/assets/css/entries.json")
+                .read_text()
+            )["entries"]
+
+            result = build_css(
+                app, TEMPLATE, {"PHP_INI_SCAN_DIR": f":{ini_dir}"}
+            )
+
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertTrue(entries)
+            for entry in entries:
+                with self.subTest(entry["output"]):
+                    self.assertTrue((app / entry["output"]).is_file())
 
 
 if __name__ == "__main__":
