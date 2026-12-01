@@ -4,13 +4,13 @@ namespace App\Cli\Command;
 
 use App\Cli\Site\SiteBuildService;
 use App\Cli\Site\SiteValidateService;
+use App\Cli\Util\TemplateCssScript;
 use App\Http\TemplateRoot;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
-use Symfony\Component\Process\Process;
 
 #[AsCommand(name: 'build', description: 'Erstellt CSS und Site-HTML.')]
 final class BuildCommand extends BasePipelinePhaseCommand
@@ -95,24 +95,20 @@ final class BuildCommand extends BasePipelinePhaseCommand
     private function runCssBuild(OutputInterface $output): int
     {
         try {
-            $templatePath = $this->commandConfig()->get(TemplateRoot::KEY);
-            TemplateRoot::resolve($this->appRoot(), $templatePath);
+            $root = TemplateRoot::resolve(
+                $this->appRoot(),
+                $this->commandConfig()->get(TemplateRoot::KEY)
+            );
         } catch (\RuntimeException $e) {
             $output->writeln('<error>' . $e->getMessage() . '</error>');
             return Command::FAILURE;
         }
-        $process = new Process(
-            ['npm', 'run', 'build:css'],
-            $this->appRoot(),
-            [TemplateRoot::KEY => $templatePath]
-        );
-        $process->run(function (string $type, string $buffer) use ($output): void {
-            $output->write($buffer);
-        });
-        if ($process->isSuccessful()) {
+        $exitCode = (new TemplateCssScript($this->appRoot()))
+            ->run('build', $root, $output);
+        if ($exitCode === 0) {
             return Command::SUCCESS;
         }
         $output->writeln('<error>CSS build failed.</error>');
-        return $process->getExitCode() ?? Command::FAILURE;
+        return $exitCode;
     }
 }

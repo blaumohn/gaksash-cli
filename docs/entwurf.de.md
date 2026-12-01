@@ -125,10 +125,17 @@ die CI-Geheimnisse und das Deploy-Ziel.
     [data-contact-error]. Die Bestätigung trägt beliebig viele Stellen
     [data-contact-sent="<feld>"]. Das action-Attribut setzt das Gerüst auf
     den Modulpfad mit APP_BASE_PATH.
-  - Asset: CSS unter public/css; entsteht über build css bzw. build:css in
-    `package.json` aus `vorlagen/karriere/build/assets/css/entries.json`, nicht über
-    build site, und ist deshalb nicht Teil der Liste. Statische Dateien
-    unter public/js kopiert build site aus `vorlagen/karriere/build/assets/static.json`;
+  - Asset: CSS unter public/css; entsteht über bin/cli build <PIPELINE> css
+    (Einstiege build:css in `package.json`, css:build in `composer.json`)
+    aus `vorlagen/karriere/build/assets/css/entries.json` (allgemein
+    build/assets/css/entries.json der Vorlagenwurzel), nicht über build
+    site, und ist deshalb nicht Teil der Liste. bin/cli löst TEMPLATE_PATH
+    der Pipeline mit App\Http\TemplateRoot auf und übergibt die
+    kanonische Wurzel als Argument an `scripts/template-css.mjs`; das
+    Skript löst selbst keine Konfiguration auf. stylelint läuft über
+    bin/cli template <PIPELINE> lint-css (Einstiege lint:css) auf
+    demselben Weg. Statische Dateien unter public/js kopiert build site
+    aus `vorlagen/karriere/build/assets/static.json`;
     sie liegen ebenfalls außerhalb der Liste.
   - Asset aus einem Befehl: Ein command-Eintrag des Build-Plans erklärt mit
     dem Schlüssel public Dateien und Ordner (abschließendes /), die das
@@ -149,9 +156,12 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `vorlagen/karriere/php/Site/HomeContentRenderer.php`; Kontaktvorlage über
     `vorlagen/karriere/php/Site/ContactContentRenderer.php`; statische Dateien über
     `src/cli/php/Site/StaticAssetCopier.php`; public-Ausgaben eines Befehls
-    über `src/cli/php/Site/CommandBuilder.php`; CSS über das Skript
-    build:css in `package.json` (`scripts/template-css.mjs`), im
-    Dev-Betrieb `src/cli/py/dev/watchers/css.py`.
+    über `src/cli/php/Site/CommandBuilder.php`; CSS über
+    `src/cli/php/Command/BuildCommand.php` und
+    `src/cli/php/Util/TemplateCssScript.php` (`scripts/template-css.mjs`
+    mit übergebener Wurzel), Lint über template <PIPELINE> lint-css in
+    `src/cli/php/Command/TemplateCommand.php`, im Dev-Betrieb
+    `src/cli/py/dev/watchers/css.py`.
   - Code (Leser): `src/Http/SiteHtmlCache.php`, eingebunden in
     `src/Http/AppContext.php`, ausgeliefert in `src/Http/Actions/`. Twig
     rendert zur Laufzeit nur in `src/Http/ErrorHandler.php`,

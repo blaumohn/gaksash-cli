@@ -12,7 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 APP_COPY = ["src", "bin", "scripts", "public", "composer.json",
-            "package.json", "postcss.config.cjs"]
+            "package.json", "postcss.config.cjs",
+            "stylelint.config.cjs"]
 LINKS = ["vendor", "node_modules", ".venv"]
 
 

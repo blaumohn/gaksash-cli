@@ -3,6 +3,7 @@
 namespace App\Cli\Command;
 
 use App\Cli\Site\SiteValidateService;
+use App\Cli\Util\TemplateCssScript;
 use App\Http\TemplateRoot;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -13,12 +14,12 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 #[AsCommand(
     name: 'template',
-    description: 'Vorlage-Operationen (validate, root).'
+    description: 'Vorlage-Operationen (validate, lint-css, root).'
 )]
 final class TemplateCommand extends BasePipelinePhaseCommand
 {
     private const USAGE =
-        'Usage: template <PIPELINE> [validate|root [WERT]]';
+        'Usage: template <PIPELINE> [validate|lint-css|root [WERT]]';
 
     protected function commandPhase(): string
     {
@@ -30,7 +31,7 @@ final class TemplateCommand extends BasePipelinePhaseCommand
         $this->addArgument(
             'task',
             InputArgument::OPTIONAL,
-            'Subtask (validate, root)'
+            'Subtask (validate, lint-css, root)'
         )->addArgument(
             'value',
             InputArgument::OPTIONAL,
@@ -47,8 +48,14 @@ final class TemplateCommand extends BasePipelinePhaseCommand
         if ($task === 'validate') {
             return $this->runValidate($output);
         }
+        if ($task === 'lint-css') {
+            return $this->runLintCss($output);
+        }
         if ($task === 'root') {
-            return $this->runRoot($input->getArgument('value'), $output);
+            return $this->runRoot(
+                $input->getArgument('value'),
+                $output
+            );
         }
         $output->writeln('<error>' . self::USAGE . '</error>');
         return Command::FAILURE;
@@ -68,6 +75,25 @@ final class TemplateCommand extends BasePipelinePhaseCommand
         return $service->validate($output)
             ? Command::SUCCESS
             : Command::FAILURE;
+    }
+
+    /**
+     * stylelint über die CSS-Dateien der Vorlagenwurzel aus
+     * TEMPLATE_PATH der Phase build.
+     */
+    private function runLintCss(OutputInterface $output): int
+    {
+        try {
+            $root = TemplateRoot::resolve(
+                $this->appRoot(),
+                $this->commandConfig()->get(TemplateRoot::KEY)
+            );
+        } catch (\RuntimeException $e) {
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
+            return Command::FAILURE;
+        }
+        return (new TemplateCssScript($this->appRoot()))
+            ->run('lint', $root, $output);
     }
 
     /**
