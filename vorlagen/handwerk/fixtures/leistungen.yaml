@@ -1,0 +1,47 @@
+# Demo-Inhalt der Leistungsseite (erfundenes Schuh-Studio, kein echter Betrieb).
+# Preise in Cent, Währung EUR; hervorgehoben: Auswahl auf der Startseite.
+# Schema: build/schemas/leistungen.schema.json
+leistungen:
+  - id: absatz-erneuern
+    titel:
+      de: Absatz erneuern
+      en: Heel replacement
+    text:
+      de: Neue Absatzflecken aus Gummi oder Leder, passend zum Schuh.
+      en: New rubber or leather heel tips that match your shoe.
+    preis_cent: 2500
+    hervorgehoben: true
+  - id: sohle-kleben
+    titel:
+      de: Sohle kleben
+      en: Sole regluing
+    text:
+      de: Lose Sohlen kleben wir dauerhaft und pressen sie über Nacht.
+      en: We reglue loose soles for good and press them overnight.
+    preis_cent: 1850
+    hervorgehoben: true
+  - id: lederpflege
+    titel:
+      de: Lederpflege
+      en: Leather care
+    text:
+      de: Reinigen, nähren und polieren für Glattleder und Rauleder.
+      en: Cleaning, conditioning and polishing for smooth leather and suede.
+    preis_cent: 1200
+  - id: reissverschluss-tauschen
+    titel:
+      de: Reißverschluss tauschen
+      en: Zip replacement
+    text:
+      de: Neuer Reißverschluss für Stiefel, eingenäht in unserer Werkstatt.
+      en: A new zip for boots, sewn in at our workshop.
+    preis_cent: 3990
+    hervorgehoben: true
+  - id: naht-ausbessern
+    titel:
+      de: Naht ausbessern
+      en: Seam repair
+    text:
+      de: Aufgegangene Nähte nähen wir von Hand nach.
+      en: We restitch open seams by hand.
+    preis_cent: 950

@@ -1,0 +1,16 @@
+---
+import MainLayout from '@/layouts/MainLayout.astro';
+import ServicesSection from '@components/sections/services/ServicesSection.astro';
+import site from 'virtual:handwerk/site';
+
+/** Leistungsseite je Sprache aus BUILD_LANGS; Inhalt aus leistungen.yaml. */
+export function getStaticPaths() {
+  return site.langs.map(lang => ({ params: { lang } }));
+}
+
+const { copy: t } = Astro.locals;
+---
+
+<MainLayout title={t.services.title}>
+  <ServicesSection title={t.services.title} />
+</MainLayout>

@@ -26,11 +26,21 @@ Gekürzt oder angepasst übernommen:
 - `src/components/ui/icons/icons.ts`: nur die Zeichen `menu`, `close`,
   `moon` und `sun`.
 - `src/components/sections/navbar&footer/Navbar.astro`: Anzeigename aus
-  `BUILD_SITE_NAME` statt Logo, ein Link auf die Startseite unter
-  `BUILD_BASE_PATH`; ohne Anmeldung, Sprachauswahl und Mega-Menü.
-- `src/components/sections/navbar&footer/FooterSection.astro`: nur
-  Anzeigename und Copyright-Zeile; ohne Linklisten, Newsletter-Formular,
-  Social-Links und Autorenhinweis.
+  `BUILD_SITE_NAME` statt Logo, Links auf Startseite und Leistungsseite
+  unter `BUILD_BASE_PATH`; ohne Anmeldung, Sprachauswahl und Mega-Menü.
+- `src/components/sections/navbar&footer/FooterSection.astro`:
+  Öffnungszeiten aus `oeffnungszeiten.yaml`, Anzeigename und
+  Copyright-Zeile; ohne Linklisten, Newsletter-Formular, Social-Links und
+  Autorenhinweis.
+- `src/components/sections/pricing/PricingSection.astro` als
+  `src/components/sections/services/ServicesSection.astro`: Karten mit
+  Name, Beschreibung und Preis je Leistung aus `leistungen.yaml`; ohne
+  Abrechnungszeitraum, Merkmalliste, Kaufknöpfe und dritte Option.
+- `src/components/sections/features/FeaturesGeneral.astro` mit
+  `src/components/ui/blocks/IconBlock.astro` als
+  `src/components/sections/services/HighlightsSection.astro`: Auswahl der
+  hervorgehobenen Leistungen mit Preis und Link auf die Leistungsseite;
+  ohne Bild und Zeichen.
 - `src/components/sections/landing/HeroSection.astro`: Titel und Text als
   reiner Text; ohne Bild, Bewertungsblock und Schaltflächen.
 - `src/components/Meta.astro`: Titel, Beschreibung und Open-Graph-Grundwerte;
@@ -43,7 +53,7 @@ Gekürzt oder angepasst übernommen:
 - `astro.config.mjs`, `tsconfig.json`, `package.json`: siehe unten.
 
 Neu in dieser Vorlage: `build.mjs`, `src/pages/[lang]/index.astro`,
-`build/`, `fixtures/`, `demo-site/`, `.gitignore`, `package-lock.json`
+`src/pages/[lang]/leistungen.astro`, `src/lib/format.ts`, `build/`, `fixtures/`, `demo-site/`, `.gitignore`, `package-lock.json`
 und diese Datei.
 
 ## Art der Änderungen
@@ -67,5 +77,8 @@ und diese Datei.
   optionale Abhängigkeit von Astro in der Lockdatei und wird nicht
   genutzt).
 - Seiten entstehen über `build.mjs` (Astro-Programm-API) statt
-  `astro build`; Texte der Startseite kommen aus `start.yaml` unter
-  `BUILD_CONTENT_PATH`, geprüft gegen `build/schemas/start.schema.json`.
+  `astro build`; Texte der Startseite kommen aus `start.yaml`,
+  Leistungen und Preise aus `leistungen.yaml`, Öffnungszeiten aus
+  `oeffnungszeiten.yaml` unter `BUILD_CONTENT_PATH`, geprüft gegen die
+  Schemas unter `build/schemas/`. Preise stehen als Cent-Betrag (EUR) im
+  Inhalt und werden je Sprache formatiert.

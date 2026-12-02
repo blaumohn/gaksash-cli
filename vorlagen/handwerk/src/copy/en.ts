@@ -10,6 +10,26 @@ export const en = {
   nav: {
     label: 'Main navigation',
     home: 'Home',
+    services: 'Services',
+  },
+  services: {
+    title: 'Services and prices',
+    highlights: 'Selected services',
+    all: 'All services and prices',
+    price: 'Price',
+  },
+  hours: {
+    title: 'Opening hours',
+    closed: 'closed',
+    days: {
+      mo: 'Monday',
+      di: 'Tuesday',
+      mi: 'Wednesday',
+      do: 'Thursday',
+      fr: 'Friday',
+      sa: 'Saturday',
+      so: 'Sunday',
+    },
   },
   footer: {
     rights: 'All rights reserved.',

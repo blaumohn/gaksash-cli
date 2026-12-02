@@ -2,10 +2,14 @@
 //
 // Aufruf durch das Gerüst (cwd = App-Root): node vorlagen/handwerk/build.mjs
 // Liest nur BUILD_CONTENT_PATH, BUILD_LANGS, BUILD_BASE_PATH, BUILD_OUT_DIR,
-// BUILD_PUBLIC_DIR und BUILD_SITE_NAME. Baut mit Astro (Programm-API,
-// base = BUILD_BASE_PATH) je Sprache BUILD_OUT_DIR/home/<lang>/index.html
-// und legt die Assets unter BUILD_PUBLIC_DIR/_astro/ ab. Astro schreibt
-// Ausgabe und Cache in einen temporären Ordner unter var/ des App-Roots.
+// BUILD_PUBLIC_DIR und BUILD_SITE_NAME. Liest start.yaml, leistungen.yaml
+// und oeffnungszeiten.yaml unter BUILD_CONTENT_PATH (Schemas prüft das
+// Gerüst vorher; hier: Text je Sprache, jeder tag höchstens einmal). Baut
+// mit Astro (Programm-API, base = BUILD_BASE_PATH) je Sprache
+// BUILD_OUT_DIR/home/<lang>/index.html und
+// BUILD_OUT_DIR/leistungen/<lang>/index.html und legt die Assets unter
+// BUILD_PUBLIC_DIR/_astro/ ab. Astro schreibt Ausgabe und Cache in einen
+// temporären Ordner unter var/ des App-Roots.
 // Fehler: Exit-Code 1 und Meldung auf stderr.
 
 import { existsSync } from 'node:fs';
@@ -25,9 +29,12 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const VIRTUAL_ID = 'virtual:handwerk/site';
 const ASSETS = '_astro';
 const START_FILE = 'start.yaml';
-const START_TEXTS = [
-  ['hero', 'titel'],
-  ['hero', 'text'],
+const LEISTUNGEN_FILE = 'leistungen.yaml';
+const OEFFNUNGSZEITEN_FILE = 'oeffnungszeiten.yaml';
+/** Seiten der Vorlage: Ordner unter Astros dist/<lang>/ → Ordner in BUILD_OUT_DIR. */
+const PAGES = [
+  ['', 'home'],
+  ['leistungen', 'leistungen'],
 ];
 
 class BuildError extends Error {}
@@ -74,15 +81,12 @@ async function readContent(contentPath, name) {
   return { file, data };
 }
 
-/** Jeder übersetzbare Text braucht einen Text je Sprache aus BUILD_LANGS. */
-function checkTexts({ file, data }, fields, langs) {
-  for (const field of fields) {
-    const name = field.join('.');
-    const texts = field.reduce(
-      (node, key) =>
-        node !== null && typeof node === 'object' ? node[key] : undefined,
-      data
-    );
+/**
+ * Jeder übersetzbare Text braucht einen Text je Sprache aus BUILD_LANGS.
+ * fields: Liste aus [Feldname für die Meldung, Zuordnung Sprache → Text].
+ */
+function checkTexts(file, fields, langs) {
+  for (const [name, texts] of fields) {
     if (texts === null || typeof texts !== 'object') {
       throw new BuildError(`${file}: Feld ${name} fehlt`);
     }
@@ -94,6 +98,58 @@ function checkTexts({ file, data }, fields, langs) {
         );
       }
     }
+  }
+}
+
+function listOf({ file, data }, key) {
+  const list = data[key];
+  if (!Array.isArray(list)) {
+    throw new BuildError(`${file}: Feld ${key} ist keine Liste`);
+  }
+  return list;
+}
+
+function checkStart(start, langs) {
+  const hero = start.data.hero ?? {};
+  checkTexts(
+    start.file,
+    [
+      ['hero.titel', hero.titel],
+      ['hero.text', hero.text],
+    ],
+    langs
+  );
+}
+
+function checkLeistungen(leistungen, langs) {
+  const fields = listOf(leistungen, 'leistungen').flatMap((item, index) => {
+    const name = `leistungen[${item?.id ?? index}]`;
+    return [
+      [`${name}.titel`, item?.titel],
+      [`${name}.text`, item?.text],
+    ];
+  });
+  checkTexts(leistungen.file, fields, langs);
+}
+
+/** Jeder tag höchstens einmal; ein Hinweis braucht jede Sprache. */
+function checkOeffnungszeiten(oeffnungszeiten, langs) {
+  const seen = new Set();
+  for (const item of listOf(oeffnungszeiten, 'tage')) {
+    const tag = item?.tag;
+    if (seen.has(tag)) {
+      throw new BuildError(
+        `${oeffnungszeiten.file}: tag ${tag} kommt mehrfach vor`
+      );
+    }
+    seen.add(tag);
+  }
+  if (oeffnungszeiten.data.hinweis !== undefined) {
+    checkTexts(
+      oeffnungszeiten.file,
+      [['hinweis', oeffnungszeiten.data.hinweis]],
+      langs
+    );
   }
 }
 
@@ -132,8 +188,19 @@ async function main() {
   const siteName = env('BUILD_SITE_NAME');
 
   const start = await readContent(contentPath, START_FILE);
-  checkTexts(start, START_TEXTS, langs);
+  const leistungen = await readContent(contentPath, LEISTUNGEN_FILE);
+  const oeffnungszeiten = await readContent(contentPath, OEFFNUNGSZEITEN_FILE);
+  checkStart(start, langs);
+  checkLeistungen(leistungen, langs);
+  checkOeffnungszeiten(oeffnungszeiten, langs);
   checkCopy(langs);
+  const site = {
+    name: siteName,
+    langs,
+    start: start.data,
+    leistungen: leistungen.data.leistungen,
+    oeffnungszeiten: oeffnungszeiten.data,
+  };
 
   // Astro verschiebt Dateien aus einem Ordner unter dem Arbeitsordner in
   // outDir (rename, gleiches Dateisystem) und legt ihn unter <cwd>/.astro
@@ -158,18 +225,21 @@ async function main() {
       cacheDir: join(work, 'cache'),
       logLevel: 'warn',
       vite: {
-        plugins: [sitePlugin({ name: siteName, langs, start: start.data })],
+        plugins: [sitePlugin(site)],
       },
     });
 
-    for (const lang of langs) {
-      const page = join(dist, lang, 'index.html');
-      if (!existsSync(page)) {
-        throw new BuildError(`Astro hat ${lang}/index.html nicht erzeugt`);
+    for (const [source, folder] of PAGES) {
+      for (const lang of langs) {
+        const rel = join(lang, source, 'index.html');
+        const page = join(dist, rel);
+        if (!existsSync(page)) {
+          throw new BuildError(`Astro hat ${rel} nicht erzeugt`);
+        }
+        const target = join(outDir, folder, lang, 'index.html');
+        await mkdir(dirname(target), { recursive: true });
+        await cp(page, target);
       }
-      const target = join(outDir, 'home', lang, 'index.html');
-      await mkdir(dirname(target), { recursive: true });
-      await cp(page, target);
     }
     const assets = join(dist, ASSETS);
     if (!existsSync(assets)) {

@@ -3,8 +3,12 @@
 builders:
   - command:
       argv: [node, vorlagen/handwerk/build.mjs]
-      outputs: ["home/{lang}/index.html"]
+      outputs: ["home/{lang}/index.html", "leistungen/{lang}/index.html"]
       public: ["_astro/"]
       schemas:
         - schema: start.schema.json
           content: start.yaml
+        - schema: leistungen.schema.json
+          content: leistungen.yaml
+        - schema: oeffnungszeiten.schema.json
+          content: oeffnungszeiten.yaml

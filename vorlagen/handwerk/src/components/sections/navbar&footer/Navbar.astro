@@ -3,6 +3,7 @@ import ThemeIcon from '@components/ThemeIcon.astro';
 import NavLink from '@components/ui/links/NavLink.astro';
 import NavbarToggle from '@components/ui/buttons/NavbarToggle.astro';
 import site from 'virtual:handwerk/site';
+import { pageUrl } from '@/lib/format';
 
 const { copy: t } = Astro.locals;
 const home = import.meta.env.BASE_URL;
@@ -38,6 +39,7 @@ const home = import.meta.env.BASE_URL;
       <div class="mt-5 flex flex-col gap-x-0 gap-y-4 md:mt-0 md:flex-row md:items-center md:justify-end md:gap-x-4 md:gap-y-0 md:ps-7 lg:gap-x-7">
         {/* Navigation links */}
         <NavLink url={home} name={t.nav.home} />
+        <NavLink url={pageUrl('/leistungen')} name={t.nav.services} />
         {/* ThemeIcon component specifically for larger screens */}
         <span class="hidden md:inline-block">
           <ThemeIcon />

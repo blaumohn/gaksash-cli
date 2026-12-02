@@ -10,6 +10,26 @@ export const de = {
   nav: {
     label: 'Hauptnavigation',
     home: 'Start',
+    services: 'Leistungen',
+  },
+  services: {
+    title: 'Leistungen und Preise',
+    highlights: 'Ausgewählte Leistungen',
+    all: 'Alle Leistungen und Preise',
+    price: 'Preis',
+  },
+  hours: {
+    title: 'Öffnungszeiten',
+    closed: 'geschlossen',
+    days: {
+      mo: 'Montag',
+      di: 'Dienstag',
+      mi: 'Mittwoch',
+      do: 'Donnerstag',
+      fr: 'Freitag',
+      sa: 'Samstag',
+      so: 'Sonntag',
+    },
   },
   footer: {
     rights: 'Alle Rechte vorbehalten.',

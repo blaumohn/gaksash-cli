@@ -4,3 +4,5 @@
 pages:
   - path: /
     artifact: home/{lang}/index.html
+  - path: /leistungen
+    artifact: leistungen/{lang}/index.html
