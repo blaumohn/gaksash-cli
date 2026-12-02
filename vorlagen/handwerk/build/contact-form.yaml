@@ -1,0 +1,18 @@
+# Formularschema der Handwerk-Vorlage: Felder des Kontaktformulars, die das
+# Kontakt-Modul des Gerüsts prüft, merkt und versendet. Die CAPTCHA-Felder
+# gehören dem Gerüst und stehen nicht hier. Die Feldnamen stimmen mit
+# src/pages/[lang]/kontakt/index.astro und gesendet.astro überein.
+# Schema: src/resources/schemas/contact-form.schema.json
+fields:
+  - name: name
+    type: text
+    required: true
+  - name: email
+    type: email
+    required: true
+  - name: telefon
+    type: text
+    required: false
+  - name: message
+    type: textarea
+    required: true

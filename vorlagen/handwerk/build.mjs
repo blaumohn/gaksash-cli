@@ -7,14 +7,20 @@
 // BUILD_CONTENT_PATH (Schemas prüft das Gerüst vorher; hier: Text je
 // Sprache, jeder tag höchstens einmal, leistung eines Werkstücks ist eine
 // id aus leistungen.yaml, Bilddatei werkstuecke/bilder/<bild> liegt vor).
-// Baut mit Astro (Programm-API, base = BUILD_BASE_PATH) je Sprache
-// BUILD_OUT_DIR/home/<lang>/index.html,
-// BUILD_OUT_DIR/leistungen/<lang>/index.html und
-// BUILD_OUT_DIR/werkstuecke/<lang>/index.html, legt die Assets unter
-// BUILD_PUBLIC_DIR/_astro/ ab und kopiert die Bilder der Werkstücke
-// byte-gleich nach BUILD_PUBLIC_DIR/media/werkstuecke/. Astro schreibt
-// Ausgabe und Cache in einen temporären Ordner unter var/ des App-Roots.
-// Fehler: Exit-Code 1 und Meldung auf stderr.
+// Baut mit Astro (Programm-API, base = BUILD_BASE_PATH) unter
+// BUILD_OUT_DIR je Sprache die Seiten home/<lang>/index.html,
+// leistungen/<lang>/index.html und werkstuecke/<lang>/index.html, das
+// Kontaktformular kontakt/<lang>/index.html mit Bestätigung
+// kontakt/<lang>/gesendet.html, die Fehlerseite fehler/<lang>.html und
+// die 404-Seite error-not-found.<lang>.html, dazu einmal die
+// Sprachauswahl sprachauswahl.html. Die Markierungen für Kontakt-Modul
+// und Laufzeitseiten prüft das Gerüst nach dem Build, nicht dieses
+// Skript. Legt die Assets unter BUILD_PUBLIC_DIR/_astro/ ab und kopiert
+// die Bilder der Werkstücke byte-gleich nach
+// BUILD_PUBLIC_DIR/media/werkstuecke/. Astro schreibt Ausgabe und Cache
+// in einen temporären Ordner unter var/ des App-Roots.
+// Fehler: Exit-Code 1 und Meldung auf stderr; fehlt eine Ausgabe von
+// Astro, nennt die Meldung ihren Pfad unter dist/.
 
 import { existsSync } from 'node:fs';
 import {
@@ -41,12 +47,21 @@ const WERKSTUECKE_DIR = 'werkstuecke';
 const BILDER_DIR = 'bilder';
 /** Ziel der Werkstückbilder unter BUILD_PUBLIC_DIR (public-Ausgabe media/). */
 const MEDIA_WERKSTUECKE = join('media', 'werkstuecke');
-/** Seiten der Vorlage: Ordner unter Astros dist/<lang>/ → Ordner in BUILD_OUT_DIR. */
+/**
+ * Ausgaben der Vorlage: Datei unter Astros dist/ → Datei unter
+ * BUILD_OUT_DIR; {lang} steht für jede Sprache aus BUILD_LANGS.
+ */
 const PAGES = [
-  ['', 'home'],
-  ['leistungen', 'leistungen'],
-  ['werkstuecke', 'werkstuecke'],
+  ['{lang}/index.html', 'home/{lang}/index.html'],
+  ['{lang}/leistungen/index.html', 'leistungen/{lang}/index.html'],
+  ['{lang}/werkstuecke/index.html', 'werkstuecke/{lang}/index.html'],
+  ['{lang}/kontakt/index.html', 'kontakt/{lang}/index.html'],
+  ['{lang}/kontakt/gesendet/index.html', 'kontakt/{lang}/gesendet.html'],
+  ['{lang}/fehler/index.html', 'fehler/{lang}.html'],
+  ['{lang}/nicht-gefunden/index.html', 'error-not-found.{lang}.html'],
 ];
+/** Einmalige Ausgaben ohne Sprache: Datei unter dist/ → BUILD_OUT_DIR. */
+const SINGLE_PAGES = [['sprachauswahl/index.html', 'sprachauswahl.html']];
 
 class BuildError extends Error {}
 
@@ -242,6 +257,17 @@ function checkCopy(langs) {
   }
 }
 
+/** Kopiert dist/<source> nach BUILD_OUT_DIR/<target>. */
+async function copyPage(dist, source, outDir, target) {
+  const page = join(dist, source);
+  if (!existsSync(page)) {
+    throw new BuildError(`Astro hat ${source} nicht erzeugt`);
+  }
+  const file = join(outDir, target);
+  await mkdir(dirname(file), { recursive: true });
+  await cp(page, file);
+}
+
 /** Vite-Plugin: stellt Name, Sprachen und Inhalt als Modul bereit. */
 function sitePlugin(site) {
   const resolved = `\0${VIRTUAL_ID}`;
@@ -311,17 +337,17 @@ async function main() {
       },
     });
 
-    for (const [source, folder] of PAGES) {
-      for (const lang of langs) {
-        const rel = join(lang, source, 'index.html');
-        const page = join(dist, rel);
-        if (!existsSync(page)) {
-          throw new BuildError(`Astro hat ${rel} nicht erzeugt`);
-        }
-        const target = join(outDir, folder, lang, 'index.html');
-        await mkdir(dirname(target), { recursive: true });
-        await cp(page, target);
-      }
+    const pages = [
+      ...PAGES.flatMap(([source, target]) =>
+        langs.map(lang => [
+          source.replaceAll('{lang}', lang),
+          target.replaceAll('{lang}', lang),
+        ])
+      ),
+      ...SINGLE_PAGES,
+    ];
+    for (const [source, target] of pages) {
+      await copyPage(dist, source, outDir, target);
     }
     const assets = join(dist, ASSETS);
     if (!existsSync(assets)) {

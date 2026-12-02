@@ -1,0 +1,29 @@
+---
+import MainLayout from '@/layouts/MainLayout.astro';
+import site from 'virtual:handwerk/site';
+
+/**
+ * 404-Seite je Sprache aus BUILD_LANGS. Die Runtime liefert sie als
+ * error-not-found.<lang>.html unverändert aus und setzt nichts ein.
+ */
+export function getStaticPaths() {
+  return site.langs.map(lang => ({ params: { lang } }));
+}
+
+const { copy: t } = Astro.locals;
+const home = import.meta.env.BASE_URL;
+---
+
+<MainLayout title={t.notFound.title}>
+  <section class="mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <h1 class="text-2xl font-bold text-neutral-800 md:text-4xl dark:text-neutral-200">
+      {t.notFound.title}
+    </h1>
+    <p class="mt-3 text-neutral-600 dark:text-neutral-400">{t.notFound.message}</p>
+    <p class="mt-8">
+      <a class="font-bold text-orange-400 hover:underline dark:text-orange-300" href={home}>
+        {t.notFound.back}
+      </a>
+    </p>
+  </section>
+</MainLayout>

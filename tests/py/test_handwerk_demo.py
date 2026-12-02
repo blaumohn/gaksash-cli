@@ -2,8 +2,10 @@
 
 Startseite, Leistungsseite und Werkstückseite je Sprache, Preise je
 Sprache formatiert, Öffnungszeiten in der Fußzeile, Bilder der
-Werkstücke byte-gleich unter public/media/werkstuecke/; Fehlerfälle mit
-Kopien des Demo-Inhalts.
+Werkstücke byte-gleich unter public/media/werkstuecke/; Kontaktformular
+mit Bestätigung, Fehlerseite und 404-Seite je Sprache, Sprachauswahl
+und das Neuladen-Skript des Gerüsts unter public/js/; Fehlerfälle mit
+Kopien des Demo-Inhalts und der Kontakt-Meldungen.
 
 Der Wrapper läuft aus <app>/scripts/site.py mit cwd = app gegen das
 echte bin/cli; die Vorlage liegt im temporären App-Root als Kopie ohne
@@ -40,6 +42,23 @@ URL = re.compile(r'\b(?:src|href)="([^"]*)"')
 IMG = re.compile(r"<img\b[^>]*>")
 ATTR = re.compile(r'\s(src|alt)="([^"]*)"')
 MEDIA = "media/werkstuecke/"
+KEEP_JS = "js/contact-keep.js"
+CONTACT_YAML = "contact/contact.yaml"
+LANG_SELECT = "sprachauswahl.html"
+# Artefakte je Sprache unter var/cache/html (Kontakt, Fehlerseite, 404).
+RUNTIME_ARTIFACTS = (
+    "kontakt/{lang}/index.html",
+    "kontakt/{lang}/gesendet.html",
+    "fehler/{lang}.html",
+    "error-not-found.{lang}.html",
+)
+# Artefakte mit Navigation: alle außer der Sprachauswahl.
+NAV_ARTIFACTS = (
+    "home/{lang}/index.html",
+    "leistungen/{lang}/index.html",
+    "werkstuecke/{lang}/index.html",
+    *RUNTIME_ARTIFACTS,
+)
 TAG = re.compile(r"<[^>]+>")
 CLOSED = {"de": "geschlossen", "en": "closed"}
 DAY_NAMES = {
@@ -165,8 +184,9 @@ class HandwerkDemoTest(unittest.TestCase):
             )
         }
         cls.pictures = template / "fixtures/werkstuecke/bilder"
-        pages = read_yaml(template / "build/site.yaml")["pages"]
-        cls.paths = {page["path"] for page in pages}
+        site = read_yaml(template / "build/site.yaml")
+        cls.paths = {page["path"] for page in site["pages"]}
+        cls.paths |= {module["path"] for module in site["modules"]}
 
     @classmethod
     def tearDownClass(cls):
@@ -215,6 +235,9 @@ class HandwerkDemoTest(unittest.TestCase):
             yaml.safe_dump(data, allow_unicode=True), encoding="utf-8"
         )
         return content, target
+
+    def artifact(self, rel):
+        return (self.app / HTML / rel).read_text(encoding="utf-8")
 
     def assert_schema_stop(self, content, target, schema, folder):
         page = self.page(folder, "de")
@@ -498,6 +521,96 @@ class HandwerkDemoTest(unittest.TestCase):
         self.assertRegex(
             output, r"bild_alt: kein Text für Sprache en\b"
         )
+
+    def test_build_writes_contact_and_runtime_artifacts_per_language(
+        self,
+    ):
+        code, output = self.build()
+        self.assertEqual(0, code, output)
+        self.assertIn("Kontakt-HTML: OK", output)
+        self.assertIn("Laufzeitseiten: OK", output)
+        self.assertTrue((self.app / HTML / LANG_SELECT).is_file())
+        for lang in LANGS:
+            for rel in RUNTIME_ARTIFACTS:
+                path = self.app / HTML / rel.format(lang=lang)
+                with self.subTest(artifact=str(path)):
+                    self.assertTrue(path.is_file())
+                    self.assertRegex(
+                        path.read_text(encoding="utf-8"),
+                        rf'<html[^>]*\slang="{lang}"',
+                    )
+
+    def test_lang_select_has_one_link_per_language(self):
+        code, output = self.build()
+        self.assertEqual(0, code, output)
+        html = self.artifact(LANG_SELECT)
+        self.assertNotIn("<nav", html)
+        links = re.findall(r'data-lang-select="([^"]*)"', html)
+        self.assertEqual(sorted(LANGS), sorted(links))
+        self.assertRegex(html, rf'<html[^>]*\slang="{LANGS[0]}"')
+
+    def test_contact_keep_script_is_published(self):
+        code, output = self.build()
+        self.assertEqual(0, code, output)
+        target = self.app / "public" / KEEP_JS
+        source = ROOT / "src/resources/assets" / KEEP_JS
+        self.assertTrue(target.is_file())
+        self.assertEqual(source.read_bytes(), target.read_bytes())
+
+    def test_contact_form_loads_script_with_base_path_and_noscript(
+        self,
+    ):
+        code, output = self.build(APP_BASE_PATH="/unter/")
+        self.assertEqual(0, code, output)
+        for lang in LANGS:
+            with self.subTest(lang=lang):
+                html = self.artifact(f"kontakt/{lang}/index.html")
+                scripts = re.findall(
+                    rf'<script\b[^>]*\bsrc="/unter/{KEEP_JS}"[^>]*>',
+                    html,
+                )
+                self.assertEqual(1, len(scripts))
+                self.assertRegex(scripts[0], r"\sdefer\b")
+                form = re.search(
+                    r"<form\b[^>]*data-contact-form.*?</form>",
+                    html,
+                    re.S,
+                )
+                self.assertIsNotNone(form)
+                noscript = form.group(0).find("<noscript")
+                button = form.group(0).find('type="submit"')
+                self.assertGreaterEqual(noscript, 0)
+                self.assertLess(noscript, button)
+
+    def test_navigation_links_contact_on_every_page(self):
+        code, output = self.build(APP_BASE_PATH="/unter/")
+        self.assertEqual(0, code, output)
+        for lang in LANGS:
+            for rel in NAV_ARTIFACTS:
+                with self.subTest(artifact=rel.format(lang=lang)):
+                    html = self.artifact(rel.format(lang=lang))
+                    header = re.search(
+                        r"<header\b.*?</header>", html, re.S
+                    )
+                    self.assertIsNotNone(header)
+                    self.assertIn(
+                        'href="/unter/kontakt"', header.group(0)
+                    )
+
+    def test_contact_messages_without_english_text_fail_build(self):
+        target = self.app / HANDWERK / CONTACT_YAML
+        original = target.read_bytes()
+        self.addCleanup(target.write_bytes, original)
+        data = read_yaml(target)
+        del data["messages"]["rate_limited_title"]["en"]
+        target.write_text(
+            yaml.safe_dump(data, allow_unicode=True), encoding="utf-8"
+        )
+        code, output = self.build()
+        self.assertNotEqual(0, code, output)
+        self.assertIn(str(target), output)
+        self.assertIn("rate_limited_title", output)
+        self.assertRegex(output, r"Sprache en\b")
 
 
 if __name__ == "__main__":

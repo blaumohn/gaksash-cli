@@ -1,6 +1,16 @@
-# Site-Definition der Handwerk-Vorlage: Seiten, die die Runtime ausliefert.
-# Kein modules-Eintrag (Kontakt folgt in app-844.4.5).
+# Site-Definition der Handwerk-Vorlage: Seiten, die die Runtime ausliefert,
+# das Kontakt-Modul des Gerüsts im HTML-Modus und die Laufzeitseiten
+# (Sprachauswahl, Fehlerseite) ohne Twig. Alle Artefakte baut build.mjs.
 # Schema: src/resources/schemas/site.schema.json
+modules:
+  - module: contact
+    path: /kontakt
+    view: html
+    form: kontakt/{lang}/index.html
+    sent: kontakt/{lang}/gesendet.html
+views:
+  lang_select: sprachauswahl.html
+  error: fehler/{lang}.html
 pages:
   - path: /
     artifact: home/{lang}/index.html

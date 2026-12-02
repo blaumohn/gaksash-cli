@@ -26,8 +26,9 @@ Gekürzt oder angepasst übernommen:
 - `src/components/ui/icons/icons.ts`: nur die Zeichen `menu`, `close`,
   `moon` und `sun`.
 - `src/components/sections/navbar&footer/Navbar.astro`: Anzeigename aus
-  `BUILD_SITE_NAME` statt Logo, Links auf Startseite, Leistungsseite und
-  Werkstückseite unter `BUILD_BASE_PATH`; ohne Anmeldung, Sprachauswahl und Mega-Menü.
+  `BUILD_SITE_NAME` statt Logo, Links auf Startseite, Leistungsseite,
+  Werkstückseite und Kontakt unter `BUILD_BASE_PATH`; ohne Anmeldung,
+  Sprachauswahl und Mega-Menü.
 - `src/components/sections/navbar&footer/FooterSection.astro`:
   Öffnungszeiten aus `oeffnungszeiten.yaml`, Anzeigename und
   Copyright-Zeile; ohne Linklisten, Newsletter-Formular, Social-Links und
@@ -52,14 +53,20 @@ Gekürzt oder angepasst übernommen:
 - `src/layouts/MainLayout.astro`: Sprache und Beschriftungen aus
   `Astro.locals`, Titel aus `BUILD_SITE_NAME`.
 - `src/middleware.ts`, `src/env.d.ts`, `src/copy/`: Sprache aus dem
-  Seitenparameter `lang`, Beschriftungen für `de` und `en` statt `en` und
-  `fr`.
+  Seitenparameter `lang` (Seiten ohne `lang` wie die Sprachauswahl
+  bekommen keine), Beschriftungen für `de` und `en` statt `en` und `fr`.
 - `astro.config.mjs`, `tsconfig.json`, `package.json`: siehe unten.
 
 Neu in dieser Vorlage: `build.mjs`, `src/pages/[lang]/index.astro`,
 `src/pages/[lang]/leistungen.astro`, `src/pages/[lang]/werkstuecke.astro`,
-`src/lib/format.ts`, `build/`, `fixtures/`, `demo-site/`, `.gitignore`,
-`package-lock.json` und diese Datei.
+das Kontaktformular `src/pages/[lang]/kontakt/index.astro` mit der
+Bestätigung `src/pages/[lang]/kontakt/gesendet.astro`, die Fehlerseite
+`src/pages/[lang]/fehler.astro`, die 404-Seite
+`src/pages/[lang]/nicht-gefunden.astro` und die Sprachauswahl
+`src/pages/sprachauswahl.astro` (eigene Seiten mit den Tailwind-Klassen
+der Vorlage, nicht die Kontakt- und 404-Seite von ScrewFast),
+`src/lib/format.ts`, `build/`, `contact/`, `fixtures/`, `demo-site/`,
+`.gitignore`, `package-lock.json` und diese Datei.
 
 ## Art der Änderungen
 

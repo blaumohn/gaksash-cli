@@ -2,9 +2,9 @@
 
 declare namespace App {
   interface Locals {
-    /** Sprache der Seite; gesetzt in `src/middleware.ts`. */
+    /** Sprache der Seite; gesetzt in `src/middleware.ts` (nur unter [lang]). */
     lang: string;
-    /** Beschriftungen für `lang`; gesetzt in `src/middleware.ts`. */
+    /** Beschriftungen für `lang`; gesetzt in `src/middleware.ts` (nur unter [lang]). */
     copy: import('@/copy').Copy;
   }
 }

@@ -1,0 +1,521 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Cli\CliContext;
+use App\Cli\Command\BuildCommand;
+use App\Http\AppContext;
+use App\Http\ConfigCompiled;
+use App\Http\Contact\ContactForm;
+use App\Http\Contact\ContactMessages;
+use App\Http\View\HtmlRuntimePageView;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PipelineConfigSpec\PipelineConfig;
+use Psr\Http\Message\ResponseInterface;
+use Slim\Psr7\Factory\ServerRequestFactory;
+use Symfony\Component\Console\Tester\CommandTester;
+
+/**
+ * Handwerk-Vorlage mit der echten Runtime: Kopie von vorlagen/handwerk
+ * im Test-Root (node_modules als Symlink auf die Installation im Repo),
+ * echter Astro-Build über BuildCommand mit der Pipeline dev, einmal je
+ * Klasse. Die Runtime startet ohne templates/ und ohne Twig und bedient
+ * Kontakt (HTML-Modus), Sprachauswahl, 429 und 404 aus den
+ * Astro-Artefakten. MAIL_STDOUT der Pipeline dev ersetzt den Versand.
+ */
+final class HandwerkRuntimeFeatureTest extends FeatureTestCase
+{
+    private const HANDWERK = 'vorlagen/handwerk';
+    private const SKIPPED = ['node_modules', '.astro', 'dist'];
+    private const SETUP_HINT = 'einmal vorab: .venv/bin/python'
+        . ' scripts/site.py vorlagen/handwerk/demo-site setup preview'
+        . ' (cli setup, npm ci in vorlagen/handwerk)';
+    private const LANGS = ['de', 'en'];
+    private const FIELDS = 'name email telefon message';
+
+    /** Ordner mit var/cache/html und public/ des Builds der Klasse. */
+    private static ?string $snapshot = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $modules = $this->projectRoot() . '/' . self::HANDWERK
+            . '/node_modules';
+        if (!is_dir($modules)) {
+            self::markTestSkipped(
+                self::HANDWERK . '/node_modules fehlt; '
+                    . self::SETUP_HINT
+            );
+        }
+        $this->copyHandwerk($modules);
+        $this->configure([
+            'TEMPLATE_PATH' => self::HANDWERK,
+            'CONTENT_PATH' => self::HANDWERK . '/fixtures',
+            'CONTENT_LANGS' => '"de,en"',
+            'APP_LOG_CHANNEL' => 'file',
+        ]);
+        if (self::$snapshot === null) {
+            $this->clearHtml();
+            $this->buildSite();
+            self::$snapshot = $this->saveSnapshot();
+            return;
+        }
+        $this->restoreSnapshot(self::$snapshot);
+    }
+
+    protected function tearDown(): void
+    {
+        // removeDir folgt Symlinks: node_modules der Vorlage im Repo
+        // darf nicht mitgelöscht werden.
+        if (isset($this->root)) {
+            self::unlinkSymlinks($this->root);
+        }
+        parent::tearDown();
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        if (self::$snapshot !== null) {
+            self::removeTree(dirname(self::$snapshot));
+            self::$snapshot = null;
+        }
+    }
+
+    public function testRuntimeStartsWithoutTemplatesAndTwig(): void
+    {
+        self::assertDirectoryDoesNotExist(
+            $this->handwerkRoot() . '/templates'
+        );
+
+        $context = AppContext::fromConfig(
+            new ConfigCompiled($this->root),
+            $this->root,
+            dirname($this->root),
+            ''
+        );
+
+        self::assertNull($context->twig);
+        self::assertInstanceOf(
+            HtmlRuntimePageView::class,
+            $context->pageView
+        );
+        $response = $this->get('/?lang=de');
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringEqualsFile(
+            $this->html('home/de/index.html'),
+            (string) $response->getBody()
+        );
+    }
+
+    public function testGetShowsAstroFormWithCaptchaAndFields(): void
+    {
+        $response = $this->get('/kontakt?lang=de');
+
+        self::assertSame(200, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        $this->assertAstroPage($xpath, 'Kontakt', 'de');
+        $form = '//form[@data-contact-form]';
+        self::assertSame(
+            '/kontakt',
+            $this->attr($xpath, $form, 'action')
+        );
+        self::assertSame(
+            self::FIELDS,
+            $this->attr($xpath, $form, 'data-contact-fields')
+        );
+        $captchaId = $this->inputValue($xpath, 'captcha_id');
+        self::assertNotSame('', $captchaId);
+        self::assertNotNull(
+            $this->buildCaptchaService()->getChallenge($captchaId)
+        );
+        self::assertSame(
+            '/captcha.png?id=' . $captchaId,
+            $this->attr($xpath, '//img[@data-contact-captcha]', 'src')
+        );
+        $error = $this->element($xpath, '//*[@data-contact-error]');
+        self::assertTrue($error->hasAttribute('hidden'));
+        self::assertSame(
+            '1',
+            (string) $xpath->evaluate(
+                'count(//script[@src="/js/contact-keep.js"][@defer])'
+            )
+        );
+    }
+
+    public function testValidPostShowsAstroConfirmationMasked(): void
+    {
+        $ip = '203.0.113.70';
+        $challenge = $this->challengeFor($ip);
+        $values = [
+            'name' => 'Erika & <Co>',
+            'email' => 'erika@example.com',
+            'telefon' => '0221 "123"',
+            'message' => 'Absatz <b>lösen</b>, bitte',
+        ];
+
+        $response = $this->post($ip, 'de', $values + [
+            'captcha_id' => $challenge['captcha_id'],
+            'captcha_answer' => $challenge['solution_text'],
+        ]);
+
+        self::assertSame(200, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        $this->assertAstroPage($xpath, 'Vielen Dank', 'de');
+        foreach ($values as $name => $value) {
+            $query = "//*[@data-contact-sent=\"{$name}\"]";
+            self::assertSame($value, $this->text($xpath, $query));
+        }
+        $body = (string) $response->getBody();
+        self::assertStringNotContainsString('<Co>', $body);
+        self::assertStringNotContainsString('<b>lösen</b>', $body);
+    }
+
+    public function testInvalidPostShowsAstroFormWithValues(): void
+    {
+        $ip = '203.0.113.71';
+        $challenge = $this->challengeFor($ip);
+
+        $response = $this->post($ip, 'en', [
+            'name' => 'Max Mustermann',
+            'email' => 'max@example.com',
+            'telefon' => '0221 123',
+            'message' => 'Hello',
+            'captcha_id' => $challenge['captcha_id'],
+            'captcha_answer' => 'wrong',
+        ]);
+
+        self::assertSame(400, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        $this->assertAstroPage($xpath, 'Contact', 'en');
+        $expected = [
+            'name' => 'Max Mustermann',
+            'email' => 'max@example.com',
+            'telefon' => '0221 123',
+        ];
+        foreach ($expected as $name => $value) {
+            self::assertSame($value, $this->inputValue($xpath, $name));
+        }
+        self::assertSame(
+            'Hello',
+            $this->text($xpath, '//textarea[@name="message"]')
+        );
+        $error = $this->element($xpath, '//*[@data-contact-error]');
+        self::assertSame(
+            $this->messages()->text('invalid', 'en'),
+            trim($error->textContent)
+        );
+        self::assertFalse($error->hasAttribute('hidden'));
+    }
+
+    public function testRateLimitAnswersWithAstroErrorPage(): void
+    {
+        $app = $this->app();
+        $server = ['REMOTE_ADDR' => '203.0.113.72'];
+        for ($i = 1; $i <= 6; $i++) {
+            $response = $app->handle(
+                (new ServerRequestFactory())
+                    ->createServerRequest(
+                        'POST',
+                        '/kontakt?lang=en',
+                        $server
+                    )
+                    ->withParsedBody([])
+            );
+        }
+
+        self::assertSame(429, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        $this->assertAstroPage($xpath, 'Error', 'en');
+        $messages = $this->messages();
+        self::assertSame(
+            $messages->text('rate_limited_title', 'en'),
+            $this->text($xpath, '//*[@data-error-title]')
+        );
+        self::assertSame(
+            $messages->text('rate_limited_text', 'en'),
+            $this->text($xpath, '//*[@data-error-message]')
+        );
+    }
+
+    public function testWithoutLangAnswersWithAstroLangSelect(): void
+    {
+        $response = $this->get('/');
+
+        self::assertSame(300, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        self::assertSame('de', $this->attr($xpath, '//html', 'lang'));
+        self::assertSame(
+            'Sprache wählen | Alex B.',
+            $this->text($xpath, '//title')
+        );
+        self::assertSame(0, $xpath->query('//nav')->length);
+        $names = ['de' => 'Deutsch', 'en' => 'English'];
+        foreach ($names as $lang => $name) {
+            $link = "//a[@data-lang-select=\"{$lang}\"]";
+            self::assertSame($name, $this->text($xpath, $link));
+            self::assertSame(
+                "?lang={$lang}",
+                $this->attr($xpath, $link, 'href')
+            );
+        }
+    }
+
+    #[DataProvider('langs')]
+    public function testUnknownPathAnswersWithAstroNotFoundPage(
+        string $lang
+    ): void {
+        $response = $this->get("/gibt-es-nicht?lang={$lang}");
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertStringEqualsFile(
+            $this->html("error-not-found.{$lang}.html"),
+            (string) $response->getBody()
+        );
+        self::assertStringContainsString(
+            'href="/kontakt"',
+            (string) $response->getBody()
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function langs(): iterable
+    {
+        foreach (self::LANGS as $lang) {
+            yield $lang => [$lang];
+        }
+    }
+
+    /**
+     * Seite aus dem Astro-Build: Sprache, Titel mit Anzeigenamen und
+     * Navigation mit dem Kontakt-Link.
+     */
+    private function assertAstroPage(
+        DOMXPath $xpath,
+        string $title,
+        string $lang
+    ): void {
+        self::assertSame($lang, $this->attr($xpath, '//html', 'lang'));
+        self::assertSame(
+            $title . ' | Alex B.',
+            $this->text($xpath, '//title')
+        );
+        self::assertSame(
+            1,
+            $xpath->query('//header//nav//a[@href="/kontakt"]')->length
+        );
+    }
+
+    /** Vorlage ohne node_modules, .astro und dist; node_modules als Symlink. */
+    private function copyHandwerk(string $modules): void
+    {
+        $source = $this->projectRoot() . '/' . self::HANDWERK;
+        $target = $this->handwerkRoot();
+        foreach (scandir($source) ?: [] as $item) {
+            $skip = array_merge(['.', '..'], self::SKIPPED);
+            if (in_array($item, $skip, true)) {
+                continue;
+            }
+            $path = $source . '/' . $item;
+            is_dir($path)
+                ? $this->copyDir($path, $target . '/' . $item)
+                : $this->copyFile($path, $target . '/' . $item);
+        }
+        symlink($modules, $target . '/node_modules');
+    }
+
+    /** @param array<string, string> $values */
+    private function configure(array $values): void
+    {
+        $file = $this->root . '/src/resources/pipeline-config/dev.yaml';
+        $yaml = (string) file_get_contents($file);
+        foreach ($values as $key => $value) {
+            $yaml = (string) preg_replace(
+                '/^(\s*' . preg_quote($key, '/') . ':\s*).*$/m',
+                '${1}' . $value,
+                $yaml,
+                1,
+                $count
+            );
+            self::assertSame(1, $count, $key);
+        }
+        file_put_contents($file, $yaml);
+        $config = new PipelineConfig(
+            $this->root,
+            'src/resources/pipeline-config'
+        );
+        $config->compile('dev', 'runtime');
+    }
+
+    private function buildSite(): void
+    {
+        $tester = new CommandTester(
+            new BuildCommand(new CliContext($this->root))
+        );
+        $exitCode = $tester->execute([
+            'pipeline' => 'dev',
+            'task' => 'site',
+        ]);
+        $display = $tester->getDisplay();
+        self::assertSame(0, $exitCode, $display);
+        foreach (['Kontakt-HTML: OK', 'Laufzeitseiten: OK'] as $line) {
+            self::assertStringContainsString($line, $display);
+        }
+    }
+
+    private function saveSnapshot(): string
+    {
+        $base = sys_get_temp_dir() . '/handwerk-runtime-'
+            . bin2hex(random_bytes(6));
+        $snapshot = $base . '/snapshot';
+        $this->copyDir(
+            $this->root . '/var/cache/html',
+            $snapshot . '/html'
+        );
+        $this->copyDir($this->root . '/public', $snapshot . '/public');
+        return $snapshot;
+    }
+
+    /** Ersetzt var/cache/html und public/ durch das Ergebnis des Builds. */
+    private function restoreSnapshot(string $snapshot): void
+    {
+        $this->clearHtml();
+        $this->copyDir($snapshot . '/html', $this->html(''));
+        $this->copyDir($snapshot . '/public', $this->root . '/public');
+    }
+
+    /** Leert var/cache/html (Karriere-Fragmente aus FeatureTestCase). */
+    private function clearHtml(): void
+    {
+        self::removeTree($this->html(''));
+        mkdir($this->html(''), 0775, true);
+    }
+
+    /** Entfernt Symlinks unter $dir, ohne ihnen zu folgen. */
+    private static function unlinkSymlinks(string $dir): void
+    {
+        foreach (scandir($dir) ?: [] as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $path = $dir . '/' . $item;
+            if (is_link($path)) {
+                unlink($path);
+            } elseif (is_dir($path)) {
+                self::unlinkSymlinks($path);
+            }
+        }
+    }
+
+    /** Löscht $dir rekursiv; Symlinks werden entfernt, nie verfolgt. */
+    private static function removeTree(string $dir): void
+    {
+        if (!is_dir($dir) || is_link($dir)) {
+            return;
+        }
+        foreach (scandir($dir) ?: [] as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $path = $dir . '/' . $item;
+            if (is_dir($path) && !is_link($path)) {
+                self::removeTree($path);
+            } else {
+                unlink($path);
+            }
+        }
+        rmdir($dir);
+    }
+
+    private function handwerkRoot(): string
+    {
+        return $this->root . '/' . self::HANDWERK;
+    }
+
+    private function html(string $relative): string
+    {
+        return $this->root . '/var/cache/html/' . $relative;
+    }
+
+    private function messages(): ContactMessages
+    {
+        $form = ContactForm::load($this->handwerkRoot(), $this->root);
+        return ContactMessages::load(
+            $this->handwerkRoot(),
+            $this->root,
+            $form,
+            self::LANGS
+        );
+    }
+
+    /** @return array{captcha_id: string, solution_text: string} */
+    private function challengeFor(string $ip): array
+    {
+        return $this->buildCaptchaService()
+            ->createChallenge($this->ipHashFor($ip));
+    }
+
+    private function get(string $uri): ResponseInterface
+    {
+        return $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', $uri)
+        );
+    }
+
+    /** @param array<string, string> $body */
+    private function post(
+        string $ip,
+        string $lang,
+        array $body
+    ): ResponseInterface {
+        return $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest(
+                    'POST',
+                    "/kontakt?lang={$lang}",
+                    ['REMOTE_ADDR' => $ip]
+                )
+                ->withParsedBody($body)
+        );
+    }
+
+    private function xpath(ResponseInterface $response): DOMXPath
+    {
+        $doc = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $doc->loadHTML(
+            '<?xml encoding="UTF-8">' . (string) $response->getBody()
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        return new DOMXPath($doc);
+    }
+
+    private function element(DOMXPath $xpath, string $query): DOMElement
+    {
+        $nodes = $xpath->query($query);
+        self::assertSame(1, $nodes->length, $query);
+        $node = $nodes->item(0);
+        self::assertInstanceOf(DOMElement::class, $node);
+        return $node;
+    }
+
+    private function attr(
+        DOMXPath $xpath,
+        string $query,
+        string $name
+    ): string {
+        return $this->element($xpath, $query)->getAttribute($name);
+    }
+
+    private function inputValue(DOMXPath $xpath, string $name): string
+    {
+        $query = "//input[@name=\"{$name}\"]";
+        return $this->attr($xpath, $query, 'value');
+    }
+
+    private function text(DOMXPath $xpath, string $query): string
+    {
+        return trim($this->element($xpath, $query)->textContent);
+    }
+}

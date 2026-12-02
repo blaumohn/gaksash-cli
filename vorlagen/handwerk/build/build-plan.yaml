@@ -1,4 +1,6 @@
-# Build-Plan der Handwerk-Vorlage: ein Befehl baut alle Seiten mit Astro.
+# Build-Plan der Handwerk-Vorlage: ein Befehl baut alle Seiten, das
+# Kontaktformular mit Bestätigung, die Sprachauswahl, die Fehlerseite
+# und die 404-Seite mit Astro.
 # Schema: src/resources/schemas/build-plan.schema.json
 builders:
   - command:
@@ -7,6 +9,11 @@ builders:
         - "home/{lang}/index.html"
         - "leistungen/{lang}/index.html"
         - "werkstuecke/{lang}/index.html"
+        - "kontakt/{lang}/index.html"
+        - "kontakt/{lang}/gesendet.html"
+        - "fehler/{lang}.html"
+        - "error-not-found.{lang}.html"
+        - "sprachauswahl.html"
       public: ["_astro/", "media/"]
       schemas:
         - schema: start.schema.json
