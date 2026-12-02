@@ -178,7 +178,7 @@ def resolve_path(root_path, value):
 
 
 def run_cv_build(root_path, overrides=None):
-    """bin/cli build des Pakets mit der Projektwurzel als cwd."""
+    """bin/cli build des Pakets, cwd und Daten in der Projektwurzel."""
     run(
         [
             "php",
@@ -189,6 +189,7 @@ def run_cv_build(root_path, overrides=None):
             *watch_paths.overrides_args(overrides),
         ],
         cwd=root_path,
+        env=template_root.cli_env(root_path),
     )
 
 

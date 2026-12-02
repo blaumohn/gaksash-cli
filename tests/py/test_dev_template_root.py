@@ -26,6 +26,7 @@ from tests.py.ports import free_port  # noqa: E402
 from tests.py.template_app import (  # noqa: E402
     error_cases,
     make_app,
+    make_project,
     template_root_error,
 )
 from tests.py.template_deps import require_template_deps  # noqa: E402
@@ -137,6 +138,7 @@ class DevRootsTest(unittest.TestCase):
                 "--overrides={}",
             ],
             cwd=self.project,
+            env={**os.environ, "APP_PROJECT_ROOT": self.project},
         )
 
 
@@ -212,50 +214,69 @@ class TemplateRootResolveTest(unittest.TestCase):
 
 
 def fake_cli(base, stdout="", stderr="", code=0):
-    """App-Root, dessen bin/cli nur die gegebene Ausgabe liefert."""
-    app = Path(base) / "fake"
-    (app / "bin").mkdir(parents=True)
-    (app / "bin/cli").write_text(
-        "<?php\n"
+    """Paketwurzel, deren bin/cli nur die gegebene Ausgabe liefert."""
+    return write_fake_cli(
+        base,
         f"fwrite(STDOUT, {json.dumps(stdout)});\n"
         f"fwrite(STDERR, {json.dumps(stderr)});\n"
         f"exit({code});\n",
-        encoding="utf-8",
     )
-    return str(app)
+
+
+def write_fake_cli(base, php):
+    """Paketwurzel unter base, deren bin/cli den PHP-Code ausführt."""
+    package = Path(base) / "fake"
+    (package / "bin").mkdir(parents=True)
+    (package / "bin/cli").write_text(f"<?php\n{php}", encoding="utf-8")
+    return str(package)
 
 
 class FakeCliTest(unittest.TestCase):
-    """Meldungen von template_root.resolve und watch_paths.resolve."""
+    """Beide Resolver starten das bin/cli der Paketwurzel."""
+
+    def setUp(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        self.base = Path(os.path.realpath(base.name))
+        # Projektwurzel ohne bin/, getrennt von der Fake-Paketwurzel.
+        self.project = self.base / "projekt"
+        self.project.mkdir()
+
+    def resolve(self, package, module, *args):
+        with patch.object(
+            template_root, "package_root", return_value=Path(package)
+        ):
+            return module.resolve(str(self.project), *args)
 
     def resolve_error(self, module, *args, **output):
+        """Meldung des Resolvers und Pfad des gestarteten bin/cli."""
         with tempfile.TemporaryDirectory() as base:
-            app = fake_cli(base, **output)
+            package = fake_cli(base, **output)
             with self.assertRaises(RuntimeError) as raised:
-                module.resolve(app, *args)
-        return str(raised.exception)
+                self.resolve(package, module, *args)
+        return str(raised.exception), os.path.join(package, "bin/cli")
 
     def test_root_requires_exactly_one_line(self):
         for stdout in ["a\nb\n", "", "\n", "  \n"]:
             with self.subTest(stdout=stdout):
-                message = self.resolve_error(
+                message, _ = self.resolve_error(
                     template_root, "x", stdout=stdout
                 )
                 self.assertIn("genau eine nicht leere Zeile", message)
                 self.assertIn(repr(stdout), message)
 
     def test_root_failure_names_stderr(self):
-        message = self.resolve_error(
+        message, _ = self.resolve_error(
             template_root, "x", stdout="aus", stderr="Grund\n", code=1
         )
         self.assertEqual("Grund", message)
 
     def test_root_failure_without_stderr_names_command(self):
-        message = self.resolve_error(
+        message, cli = self.resolve_error(
             template_root, "-x", stdout="nur stdout", code=3
         )
         self.assertEqual(
-            "php bin/cli template dev root -- -x endete mit "
+            f"php {cli} template dev root -- -x endete mit "
             "Exit-Code 3 ohne Meldung auf stderr",
             message,
         )
@@ -266,23 +287,38 @@ class FakeCliTest(unittest.TestCase):
             ({"stdout": "Konfiguration\n"}, "Konfiguration"),
             (
                 {},
-                "php bin/cli template dev watch --overrides={} endete "
+                "php {cli} template dev watch --overrides={{}} endete "
                 "mit Exit-Code 1 ohne Meldung auf stderr",
             ),
         ]
         for output, expected in cases:
             with self.subTest(output=output):
-                message = self.resolve_error(
+                message, cli = self.resolve_error(
                     watch_paths, "dev", "{}", code=1, **output
                 )
-                self.assertEqual(expected, message)
+                self.assertEqual(expected.format(cli=cli), message)
 
     def test_watch_lists_lines(self):
-        with tempfile.TemporaryDirectory() as base:
-            app = fake_cli(base, stdout="/a/src\n/a/build.mjs\n")
+        package = fake_cli(self.base, stdout="/a/src\n/a/build.mjs\n")
+        self.assertEqual(
+            ["/a/src", "/a/build.mjs"],
+            self.resolve(package, watch_paths, "dev"),
+        )
+
+    def test_cli_gets_project_root_as_cwd_and_env(self):
+        other = self.base / "anders"
+        other.mkdir()
+        package = write_fake_cli(
+            self.base,
+            "echo getcwd().'|'.getenv('APP_PROJECT_ROOT').PHP_EOL;\n",
+        )
+        expected = f"{self.project}|{self.project}"
+        with patch.dict(os.environ, {"APP_PROJECT_ROOT": str(other)}):
             self.assertEqual(
-                ["/a/src", "/a/build.mjs"],
-                watch_paths.resolve(app, "dev"),
+                expected, self.resolve(package, template_root, "x")
+            )
+            self.assertEqual(
+                [expected], self.resolve(package, watch_paths, "dev")
             )
 
 
@@ -292,6 +328,63 @@ LOCAL_YAML = (
     "content:\n"
     "  CONTENT_PATH: {content}\n"
 )
+
+
+def append_command(template, **command):
+    """Befehl an den Build-Plan hängen; Nummer des Eintrags."""
+    path = template / "build/build-plan.yaml"
+    plan = yaml.safe_load(path.read_text(encoding="utf-8"))
+    plan["builders"].append({"command": command})
+    path.write_text(yaml.safe_dump(plan), encoding="utf-8")
+    return len(plan["builders"])
+
+
+class SeparateRootsWatchersTest(unittest.TestCase):
+    """Echtes bin/cli des Repos, Projektwurzel ohne Code."""
+
+    def setUp(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        self.project = make_project(
+            base.name,
+            TEMPLATE,
+            LOCAL_YAML.format(content=f"{TEMPLATE}/fixtures"),
+        )
+        environment = patch.dict(os.environ)
+        environment.start()
+        self.addCleanup(environment.stop)
+        for name in ["TEMPLATE_PATH", "APP_PROJECT_ROOT"]:
+            os.environ.pop(name, None)
+
+    def test_template_lies_in_project_root(self):
+        self.assertEqual(
+            os.path.realpath(self.project / TEMPLATE),
+            template_root.resolve(str(self.project), TEMPLATE),
+        )
+
+    def test_watch_paths_lie_in_project_root(self):
+        append_command(
+            self.project / TEMPLATE,
+            argv=["node", "build.mjs"],
+            outputs=["x.html"],
+            watch=["build/", "nav.yaml"],
+        )
+        self.assertEqual(
+            [
+                os.path.realpath(self.project / TEMPLATE / name)
+                for name in ["build", "nav.yaml"]
+            ],
+            watch_paths.resolve(str(self.project), "dev"),
+        )
+
+    def test_invalid_value_raises_message(self):
+        value = "vorlagen/fehlt"
+        with self.assertRaises(RuntimeError) as raised:
+            template_root.resolve(str(self.project), value)
+        self.assertEqual(
+            template_root_error(self.project, value),
+            str(raised.exception),
+        )
 
 
 def app_env(app):
@@ -461,19 +554,12 @@ class DevWatchMissingTest(unittest.TestCase):
             app = make_app(
                 base, TEMPLATE, LOCAL_YAML.format(content=content)
             )
-            plan_path = app / TEMPLATE / "build/build-plan.yaml"
-            plan = yaml.safe_load(plan_path.read_text(encoding="utf-8"))
-            plan["builders"].append(
-                {
-                    "command": {
-                        "argv": ["node", "fehlt.mjs"],
-                        "outputs": ["fehlt.html"],
-                        "watch": ["build/", "fehlt.mjs"],
-                    }
-                }
+            number = append_command(
+                app / TEMPLATE,
+                argv=["node", "fehlt.mjs"],
+                outputs=["fehlt.html"],
+                watch=["build/", "fehlt.mjs"],
             )
-            plan_path.write_text(yaml.safe_dump(plan), encoding="utf-8")
-            number = len(plan["builders"])
             port = free_port()
             result = subprocess.run(
                 ["php", "bin/cli", "start", "dev", "--port", str(port)],

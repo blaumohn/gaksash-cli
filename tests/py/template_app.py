@@ -11,10 +11,27 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-APP_COPY = ["src", "bin", "scripts", "public", "composer.json",
-            "package.json", "postcss.config.cjs",
-            "stylelint.config.cjs"]
+APP_COPY = [
+    "src",
+    "bin",
+    "scripts",
+    "public",
+    "composer.json",
+    "package.json",
+    "postcss.config.cjs",
+    "stylelint.config.cjs",
+]
 LINKS = ["vendor", "node_modules", ".venv"]
+VAR_DIRS = [
+    "cache/html",
+    "cache/templates",
+    "config",
+    "log",
+    "state/locks",
+    "state/tokens",
+    "tmp/captcha",
+    "tmp/ratelimit",
+]
 
 
 def make_app(base, template, local_yaml=None):
@@ -32,23 +49,44 @@ def make_app(base, template, local_yaml=None):
             # Gerüst-Skript unter src/resources/assets/js bleibt.
             skipped = ("css", "js") if name == "public" else ()
             shutil.copytree(
-                source, target, symlinks=True,
+                source,
+                target,
+                symlinks=True,
                 ignore=shutil.ignore_patterns("__pycache__", *skipped),
             )
         else:
             shutil.copy2(source, target)
     for name in LINKS:
         (app / name).symlink_to(ROOT / name)
-    shutil.copytree(ROOT / "vorlagen" / "karriere", app / template)
-    for sub in ["cache/html", "cache/templates", "config", "log",
-                "state/locks", "state/tokens", "tmp/captcha",
-                "tmp/ratelimit"]:
-        (app / "var" / sub).mkdir(parents=True, exist_ok=True)
+    _add_data(app, template)
     if local_yaml is not None:
-        (app / ".local").mkdir()
-        local = app / ".local" / "dev.yaml"
-        local.write_text(local_yaml, encoding="utf-8")
+        _add_local_yaml(app, local_yaml)
     return app
+
+
+def make_project(base, template, local_yaml):
+    """Projektwurzel ohne Code unter base/projekt.
+
+    Nur Daten: Vorlage unter template, var-Ordner, .local/dev.yaml.
+    """
+    project = Path(base) / "projekt"
+    project.mkdir()
+    _add_data(project, template)
+    _add_local_yaml(project, local_yaml)
+    return project
+
+
+def _add_data(root, template):
+    """Karriere-Vorlage unter template und die var-Ordner."""
+    shutil.copytree(ROOT / "vorlagen" / "karriere", root / template)
+    for sub in VAR_DIRS:
+        (root / "var" / sub).mkdir(parents=True, exist_ok=True)
+
+
+def _add_local_yaml(root, local_yaml):
+    (root / ".local").mkdir()
+    local = root / ".local" / "dev.yaml"
+    local.write_text(local_yaml, encoding="utf-8")
 
 
 TEMPLATE_ROOT_ERROR = r"""
@@ -67,9 +105,17 @@ exit(1);
 def template_root_error(app, value):
     """Meldung von App\\Http\\TemplateRoot::resolve für value."""
     return subprocess.run(
-        ["php", "-r", TEMPLATE_ROOT_ERROR,
-         str(ROOT / "vendor" / "autoload.php"), str(app), value],
-        capture_output=True, text=True, check=True,
+        [
+            "php",
+            "-r",
+            TEMPLATE_ROOT_ERROR,
+            str(ROOT / "vendor" / "autoload.php"),
+            str(app),
+            value,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
 
 

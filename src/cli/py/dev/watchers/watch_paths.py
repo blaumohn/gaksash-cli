@@ -1,12 +1,11 @@
 """watch-Pfade des Build-Plans der Vorlage für den Dev-Server.
 
-Die Pfade wertet nur PHP aus (php bin/cli template dev watch); hier
-wird die Ausgabe nur gelesen, der Build-Plan nicht ein zweites Mal.
+Die Pfade wertet nur PHP aus (bin/cli template dev watch der
+Paketwurzel); hier wird die Ausgabe nur gelesen, der Build-Plan nicht
+ein zweites Mal.
 """
 
-import subprocess
-
-from .template_root import command_error
+from .template_root import cli_command, command_error, run_cli
 
 
 def overrides_args(overrides):
@@ -15,14 +14,9 @@ def overrides_args(overrides):
 
 
 def watch_command(pipeline, overrides=None):
-    return [
-        "php",
-        "bin/cli",
-        "template",
-        pipeline,
-        "watch",
-        *overrides_args(overrides),
-    ]
+    return cli_command(
+        ["template", pipeline, "watch", *overrides_args(overrides)]
+    )
 
 
 def resolve(root_path, pipeline, overrides=None):
@@ -34,13 +28,7 @@ def resolve(root_path, pipeline, overrides=None):
     gilt nur hier, nicht für template_root.
     """
     cmd = watch_command(pipeline, overrides)
-    result = subprocess.run(
-        cmd,
-        cwd=root_path,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = run_cli(root_path, cmd)
     if result.returncode != 0:
         if not result.stderr.strip() and result.stdout.strip():
             raise RuntimeError(result.stdout.strip())
