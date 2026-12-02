@@ -36,14 +36,20 @@ final class SchemaValidator
 
     private function loadSchema(): array
     {
-        $schemaJson = file_get_contents($this->schemaPath);
+        $schemaJson = is_file($this->schemaPath)
+            ? file_get_contents($this->schemaPath)
+            : false;
         if ($schemaJson === false) {
-            return [null, null, 'Schema konnte nicht geladen werden.'];
+            return [
+                null,
+                null,
+                $this->schemaError('konnte nicht geladen werden'),
+            ];
         }
 
         $decoded = json_decode($schemaJson);
         if ($decoded === null) {
-            return [null, null, 'Schema ist ungültig.'];
+            return [null, null, $this->schemaError('ist ungültig')];
         }
 
         $resolver = new SchemaResolver();
@@ -57,10 +63,16 @@ final class SchemaValidator
                 ? $loader->loadBooleanSchema($decoded)
                 : $loader->loadObjectSchema($decoded);
         } catch (\Throwable) {
-            return [null, null, 'Schema ist ungültig.'];
+            return [null, null, $this->schemaError('ist ungültig')];
         }
 
         return [$loader, $schema, null];
+    }
+
+    /** Meldung zur Schema-Datei mit vollem Pfad. */
+    private function schemaError(string $problem): string
+    {
+        return "Schema {$problem}: {$this->schemaPath}";
     }
 
     private function flattenErrors(array $errors, string $prefix = ''): array

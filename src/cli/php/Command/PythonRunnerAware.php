@@ -8,6 +8,9 @@ trait PythonRunnerAware
 {
     protected function pythonRunner(): PythonRunner
     {
-        return new PythonRunner($this->appRoot());
+        return new PythonRunner(
+            $this->packageRoot(),
+            $this->projectRoot()
+        );
     }
 }

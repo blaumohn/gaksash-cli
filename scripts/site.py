@@ -26,8 +26,8 @@ from pathlib import Path
 
 import yaml
 
-APP_ROOT = Path(__file__).resolve().parent.parent
-MANIFEST = APP_ROOT / "src/resources/pipeline-config/manifest.yaml"
+PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+MANIFEST = PACKAGE_ROOT / "src/resources/pipeline-config/manifest.yaml"
 USAGE = "Aufruf: site.py ORDNER BEFEHL PIPELINE [ARGUMENTE]"
 OPTION = "--overrides"
 
@@ -144,7 +144,7 @@ def command_line(argv):
     values.update(given)
     return [
         "php",
-        str(APP_ROOT / "bin/cli"),
+        str(PACKAGE_ROOT / "bin/cli"),
         command,
         pipeline,
         *rest,

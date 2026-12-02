@@ -354,7 +354,11 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
             ['renderer' => SiteFooterRenderer::class],
         ]);
 
-        $plan = BuildPlan::load($this->root, $this->templateRoot());
+        $plan = BuildPlan::load(
+            $this->root,
+            $this->root,
+            $this->templateRoot()
+        );
         $renderers = $plan->renderers($this->config());
 
         self::assertSame(
@@ -381,6 +385,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 
         $service = SiteValidateService::create(
             $this->config(),
+            $this->root,
             $this->root
         );
         $valid = $service->validate($output);

@@ -112,6 +112,7 @@ final class ContactBuildFeatureTest extends FeatureTestCase
                 'TEMPLATE_PATH' => self::TEMPLATE_PATH,
                 'SITE_NAME' => 'Alex B.',
             ]),
+            $this->root,
             $this->root
         );
         $valid = $service->validate($output);

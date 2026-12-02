@@ -7,7 +7,7 @@ use Symfony\Component\Filesystem\Path;
 final class SampleContentCopier
 {
     /**
-     * @param string $rootPath App-Root (Ziel .local/content)
+     * @param string $rootPath Projektwurzel (Ziel .local/content)
      * @param string $templateRoot aufgelöste Vorlagenwurzel (Demo-Quelle)
      */
     public function __construct(

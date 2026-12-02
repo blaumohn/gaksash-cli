@@ -1,18 +1,27 @@
 """Demo-Sites der CI: Liste, site_cli, Dev-Ablauf, Testfall test-site.
 
 Die Shell-Funktionen aus scripts/pipeline_lib.sh und bin/ci laufen mit
-Platzhaltern für run_step, cli und Python; kein echter CI-Lauf.
+Platzhaltern für run_step, cli und Python; kein echter CI-Lauf. Der
+CI-Runner (src/cli/py/ci/runner.py) liest Liste und Site-Ordner
+relativ zur Projektwurzel.
 """
 
+import os
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 LIST = ROOT / "tests/ci/demo-sites.txt"
 HANDWERK_DEMO = "vorlagen/handwerk/demo-site"
+
+sys.path.insert(0, str(ROOT / "src"))
+
+from cli.py.ci import runner  # noqa: E402
 
 
 def bash(script, env=None, cwd=ROOT):
@@ -327,6 +336,67 @@ class CiTestSiteTest(unittest.TestCase):
 
         self.assertEqual(1, result.returncode)
         self.assertIn("unbekannter Testfall", result.stderr)
+
+
+class RunnerProjectRootTest(unittest.TestCase):
+    """Demo-Site-Liste und Site-Ordner relativ zu APP_PROJECT_ROOT."""
+
+    def setUp(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        self.project = Path(base.name).resolve()
+        site = self.project / "vorlagen/probe/site"
+        site.mkdir(parents=True)
+        (site / "dev.yaml").write_text("SITE_NAME: Probe\n")
+        lists = self.project / "tests/ci"
+        lists.mkdir(parents=True)
+        (lists / "demo-sites.txt").write_text(
+            "# Probe\nvorlagen/probe/site\n"
+        )
+
+    def env(self, **values):
+        env = {
+            key: value
+            for key, value in os.environ.items()
+            if key != runner.DEMO_SITES_ENV
+        }
+        env["APP_PROJECT_ROOT"] = str(self.project)
+        env.update(values)
+        return patch.dict(os.environ, env, clear=True)
+
+    def test_liste_und_site_ordner_aus_der_projektwurzel(self):
+        with self.env():
+            self.assertEqual(
+                self.project / "tests/ci/demo-sites.txt",
+                runner.demo_sites_file(),
+            )
+            self.assertEqual(
+                ["vorlagen/probe/site"], runner.demo_sites("dev")
+            )
+
+    def test_relative_liste_aus_der_umgebung(self):
+        (self.project / "eigene.txt").write_text(
+            "vorlagen/probe/site\n"
+        )
+
+        with self.env(**{runner.DEMO_SITES_ENV: "eigene.txt"}):
+            self.assertEqual(
+                self.project / "eigene.txt", runner.demo_sites_file()
+            )
+            self.assertEqual(
+                ["vorlagen/probe/site"], runner.demo_sites("dev")
+            )
+
+    def test_site_ordner_nur_im_paket_fehlt_im_projekt(self):
+        (self.project / "tests/ci/demo-sites.txt").write_text(
+            f"{HANDWERK_DEMO}\n"
+        )
+
+        with (
+            self.env(),
+            self.assertRaisesRegex(RuntimeError, "Site-Ordner fehlt"),
+        ):
+            runner.demo_sites("dev")
 
 
 if __name__ == "__main__":

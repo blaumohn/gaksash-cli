@@ -41,7 +41,8 @@ final class PublishCommand extends BasePipelineCommand
         try {
             $service = SiteBuildService::create(
                 $config,
-                $this->appRoot()
+                $this->packageRoot(),
+                $this->projectRoot()
             );
             $service->build($output);
         } catch (\RuntimeException $e) {

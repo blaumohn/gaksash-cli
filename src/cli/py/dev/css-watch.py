@@ -5,6 +5,7 @@ import sys
 import time
 
 from cli.py.dev.watchers import css, template_root
+from cli.py.util.roots import project_root
 
 
 def terminate_processes(processes, exit_code):
@@ -41,7 +42,11 @@ def main():
     signal.signal(signal.SIGINT, handle_signal)
     signal.signal(signal.SIGTERM, handle_signal)
 
-    root = template_root.resolve(os.getcwd())
+    # Wie dev.py: Ausgaben und node_modules/.bin relativ zur
+    # Projektwurzel.
+    project = str(project_root())
+    os.chdir(project)
+    root = template_root.resolve(project)
     entries = template_root.css_entries(root)
     processes.extend(css.start(css.commands(entries)))
     run_event_loop(processes)

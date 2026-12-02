@@ -73,7 +73,8 @@ final class TemplateCommand extends BasePipelinePhaseCommand
         try {
             $service = SiteValidateService::create(
                 $this->commandConfig(),
-                $this->appRoot()
+                $this->packageRoot(),
+                $this->projectRoot()
             );
         } catch (\RuntimeException $e) {
             $output->writeln('<error>' . $e->getMessage() . '</error>');
@@ -92,14 +93,17 @@ final class TemplateCommand extends BasePipelinePhaseCommand
     {
         try {
             $root = TemplateRoot::resolve(
-                $this->appRoot(),
+                $this->projectRoot(),
                 $this->commandConfig()->get(TemplateRoot::KEY)
             );
         } catch (\RuntimeException $e) {
             $output->writeln('<error>' . $e->getMessage() . '</error>');
             return Command::FAILURE;
         }
-        return (new TemplateCssScript($this->appRoot()))
+        return (new TemplateCssScript(
+            $this->packageRoot(),
+            $this->projectRoot()
+        ))
             ->run('lint', $root, $output);
     }
 
@@ -114,7 +118,7 @@ final class TemplateCommand extends BasePipelinePhaseCommand
             : (string) $value;
         try {
             $resolved = TemplateRoot::resolve(
-                $this->appRoot(),
+                $this->projectRoot(),
                 $configured
             );
         } catch (\RuntimeException $e) {
@@ -139,11 +143,15 @@ final class TemplateCommand extends BasePipelinePhaseCommand
     {
         try {
             $root = TemplateRoot::resolve(
-                $this->appRoot(),
+                $this->projectRoot(),
                 $this->commandConfig()->get(TemplateRoot::KEY)
             );
             $paths = $this->watchTargets(
-                BuildPlan::load($this->appRoot(), $root),
+                BuildPlan::load(
+                    $this->packageRoot(),
+                    $this->projectRoot(),
+                    $root
+                ),
                 $root
             );
         } catch (\RuntimeException $e) {

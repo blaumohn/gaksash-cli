@@ -31,11 +31,11 @@ final class Routes
         if ($contact !== null) {
             $form = ContactForm::load(
                 $context->templateRoot,
-                $context->appRoot
+                $context->packageRoot
             );
             $messages = ContactMessages::load(
                 $context->templateRoot,
-                $context->appRoot,
+                $context->packageRoot,
                 $form,
                 (new RequestLangResolver($context))->supportedLangs()
             );

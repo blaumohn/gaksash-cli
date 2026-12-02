@@ -12,6 +12,7 @@ from cli.py.util.compose_runner import (
     runner_env,
 )
 from cli.py.util.log import Logger
+from cli.py.util.roots import project_root
 
 CI_SERVICE_DRIVER = "ci-driver"
 USAGE = "Usage: runner.py <pipeline>"
@@ -25,10 +26,10 @@ CI_TEST_CASES = (
 )
 
 # Demo-Sites der CI: versionierte Liste außerhalb des Gerüsts (je
-# Zeile ein Site-Ordner relativ zum App-Root, # und Leerzeilen zählen
-# nicht); je Eintrag ein Testfall CI_SITE_TEST_CASE mit
-# CI_SITE=<Eintrag>.
-APP_ROOT = Path(__file__).resolve().parents[4]
+# Zeile ein Site-Ordner relativ zur Projektwurzel, # und Leerzeilen
+# zählen nicht); je Eintrag ein Testfall CI_SITE_TEST_CASE mit
+# CI_SITE=<Eintrag>. Eine relative Liste gilt ebenfalls relativ zur
+# Projektwurzel.
 DEMO_SITES_FILE = "tests/ci/demo-sites.txt"
 DEMO_SITES_ENV = "CI_DEMO_SITES_FILE"
 CI_SITE_TEST_CASE = "test-site"
@@ -132,7 +133,7 @@ def start_helpers() -> None:
 
 def demo_sites_file() -> Path:
     path = Path(os.environ.get(DEMO_SITES_ENV) or DEMO_SITES_FILE)
-    return path if path.is_absolute() else APP_ROOT / path
+    return path if path.is_absolute() else project_root() / path
 
 
 def demo_sites(pipeline: str) -> list[str]:
@@ -144,12 +145,13 @@ def demo_sites(pipeline: str) -> list[str]:
             path,
         )
         return []
+    root = project_root()
     sites = []
     for raw in path.read_text(encoding="utf-8").splitlines():
         site = raw.strip()
         if not site or site.startswith("#"):
             continue
-        folder = APP_ROOT / site
+        folder = root / site
         if not folder.is_dir():
             raise RuntimeError(
                 f"[runner] {path}: Site-Ordner fehlt: {site}"

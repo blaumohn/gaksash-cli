@@ -30,17 +30,17 @@ final class ContactMessages
 
     /**
      * @param string $templateRoot aufgelöste Vorlagenwurzel
-     * @param string $appRoot App-Root (Schema des Gerüsts)
+     * @param string $packageRoot Paketwurzel (Schema des Gerüsts)
      * @param list<string> $languages Sprachen der Site
      */
     public static function load(
         string $templateRoot,
-        string $appRoot,
+        string $packageRoot,
         ContactForm $form,
         array $languages
     ): self {
         $path = Path::join($templateRoot, 'contact', 'contact.yaml');
-        $data = self::parse($path, $appRoot);
+        $data = self::parse($path, $packageRoot);
         $messages = $data['messages'];
         $mail = $data['mail'];
 
@@ -70,10 +70,12 @@ final class ContactMessages
     }
 
     /** @return array<string, mixed> geprüfte Daten als Array */
-    private static function parse(string $path, string $appRoot): array
-    {
+    private static function parse(
+        string $path,
+        string $packageRoot
+    ): array {
         $schemaPath = Path::join(
-            $appRoot,
+            $packageRoot,
             'src/resources/schemas/contact-messages.schema.json'
         );
         if (!is_file($path)) {

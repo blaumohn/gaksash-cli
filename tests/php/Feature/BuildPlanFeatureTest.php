@@ -260,6 +260,7 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     {
         $plan = BuildPlan::load(
             $this->projectRoot(),
+            $this->projectRoot(),
             $this->projectTemplateRoot()
         );
         $renderers = $plan->renderers($this->config());
@@ -277,6 +278,7 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     {
         $service = SiteBuildService::create(
             $this->config(),
+            $this->root,
             $this->root
         );
 

@@ -14,12 +14,12 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class ContactModuleValidator implements ContentValidatorInterface
 {
     /**
-     * @param string $rootPath App-Root (Schemas des Gerüsts)
+     * @param string $packageRoot Paketwurzel (Schemas des Gerüsts)
      * @param string $templateRoot aufgelöste Vorlagenwurzel
      */
     public function __construct(
         private readonly ConfigValues $config,
-        private readonly string $rootPath,
+        private readonly string $packageRoot,
         private readonly string $templateRoot
     ) {
     }
@@ -29,11 +29,11 @@ final class ContactModuleValidator implements ContentValidatorInterface
         try {
             $form = ContactForm::load(
                 $this->templateRoot,
-                $this->rootPath
+                $this->packageRoot
             );
             ContactMessages::load(
                 $this->templateRoot,
-                $this->rootPath,
+                $this->packageRoot,
                 $form,
                 $this->languages()
             );

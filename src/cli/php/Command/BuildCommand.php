@@ -60,12 +60,20 @@ final class BuildCommand extends BasePipelinePhaseCommand
             return Command::FAILURE;
         }
         try {
-            $validator = SiteValidateService::create($this->commandConfig(), $this->appRoot());
+            $validator = SiteValidateService::create(
+                $this->commandConfig(),
+                $this->packageRoot(),
+                $this->projectRoot()
+            );
             if (!$validator->validate($output)) {
                 $output->writeln('<error>Site-Inhalte ungültig — Build abgebrochen.</error>');
                 return Command::FAILURE;
             }
-            $service = SiteBuildService::create($this->commandConfig(), $this->appRoot());
+            $service = SiteBuildService::create(
+                $this->commandConfig(),
+                $this->packageRoot(),
+                $this->projectRoot()
+            );
             $service->build($output);
         } catch (\RuntimeException $e) {
             $output->writeln('<error>' . $e->getMessage() . '</error>');
@@ -96,14 +104,17 @@ final class BuildCommand extends BasePipelinePhaseCommand
     {
         try {
             $root = TemplateRoot::resolve(
-                $this->appRoot(),
+                $this->projectRoot(),
                 $this->commandConfig()->get(TemplateRoot::KEY)
             );
         } catch (\RuntimeException $e) {
             $output->writeln('<error>' . $e->getMessage() . '</error>');
             return Command::FAILURE;
         }
-        $exitCode = (new TemplateCssScript($this->appRoot()))
+        $exitCode = (new TemplateCssScript(
+            $this->packageRoot(),
+            $this->projectRoot()
+        ))
             ->run('build', $root, $output);
         if ($exitCode === 0) {
             return Command::SUCCESS;

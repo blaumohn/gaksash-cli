@@ -374,7 +374,11 @@ final class CommandContentFeatureTest extends FeatureTestCase
         $this->writeCommandPlan([$binding]);
 
         try {
-            BuildPlan::load($this->root, $this->templateRoot());
+            BuildPlan::load(
+                $this->root,
+                $this->root,
+                $this->templateRoot()
+            );
             self::fail('RuntimeException erwartet');
         } catch (\RuntimeException $e) {
             self::assertStringStartsWith(
@@ -390,7 +394,11 @@ final class CommandContentFeatureTest extends FeatureTestCase
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Build-Plan ungültig');
-        BuildPlan::load($this->root, $this->templateRoot());
+        BuildPlan::load(
+            $this->root,
+            $this->root,
+            $this->templateRoot()
+        );
     }
 
     public function testUnboundSchemaFailsCoverage(): void
@@ -488,6 +496,7 @@ final class CommandContentFeatureTest extends FeatureTestCase
         $output = new BufferedOutput();
         $service = SiteValidateService::create(
             $this->config(),
+            $this->root,
             $this->root
         );
         $valid = $service->validate($output);
@@ -519,7 +528,11 @@ final class CommandContentFeatureTest extends FeatureTestCase
     private function assertLoadFails(string $message): void
     {
         try {
-            BuildPlan::load($this->root, $this->templateRoot());
+            BuildPlan::load(
+                $this->root,
+                $this->root,
+                $this->templateRoot()
+            );
             self::fail('RuntimeException erwartet');
         } catch (\RuntimeException $e) {
             self::assertSame($message, $e->getMessage());

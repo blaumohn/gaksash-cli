@@ -3,20 +3,26 @@
 namespace App\Cli\Util;
 
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Process\Process;
 
 /**
  * Startet scripts/template-css.mjs mit einer bereits aufgelösten
  * Vorlagenwurzel. Die Wurzel kommt vom aufrufenden Befehl
  * (App\Http\TemplateRoot::resolve); das Skript löst nichts selbst auf.
+ * Das Skript kommt aus der Paketwurzel, der Arbeitsordner ist die
+ * Projektwurzel: CSS-Ausgaben und node_modules/.bin gelten relativ zu
+ * ihr.
  */
 final class TemplateCssScript
 {
     private const SCRIPT = 'scripts/template-css.mjs';
     private const TASKS = ['build', 'lint'];
 
-    public function __construct(private readonly string $appRoot)
-    {
+    public function __construct(
+        private readonly string $packageRoot,
+        private readonly string $projectRoot
+    ) {
     }
 
     public function run(
@@ -31,8 +37,13 @@ final class TemplateCssScript
             );
         }
         $process = new Process(
-            ['node', self::SCRIPT, $task, $templateRoot],
-            $this->appRoot
+            [
+                'node',
+                Path::join($this->packageRoot, self::SCRIPT),
+                $task,
+                $templateRoot,
+            ],
+            $this->projectRoot
         );
         $forward = static function (
             string $type,

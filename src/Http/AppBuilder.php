@@ -7,10 +7,25 @@ use Slim\Factory\AppFactory as SlimAppFactory;
 
 final class AppBuilder
 {
-    public static function build(ConfigCompiled $config, string $appRoot, string $deployRoot): App
-    {
+    /**
+     * @param string $appRoot Projektwurzel (var, TEMPLATE_PATH)
+     * @param ?string $packageRoot Paketwurzel (Schemas des Gerüsts);
+     *     ohne Wert der Ort dieses Codes
+     */
+    public static function build(
+        ConfigCompiled $config,
+        string $appRoot,
+        string $deployRoot,
+        ?string $packageRoot = null
+    ): App {
         $basePath = self::resolveBasePath($config->get('APP_BASE_PATH'));
-        $context = AppContext::fromConfig($config, $appRoot, $deployRoot, $basePath);
+        $context = AppContext::fromConfig(
+            $config,
+            $appRoot,
+            $deployRoot,
+            $basePath,
+            $packageRoot
+        );
 
         $app = SlimAppFactory::create();
         $app->addBodyParsingMiddleware();

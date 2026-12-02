@@ -28,15 +28,15 @@ final class ContactForm
 
     /**
      * @param string $templateRoot aufgelöste Vorlagenwurzel
-     * @param string $appRoot App-Root (Schema des Gerüsts)
+     * @param string $packageRoot Paketwurzel (Schema des Gerüsts)
      */
     public static function load(
         string $templateRoot,
-        string $appRoot
+        string $packageRoot
     ): self {
         $path = Path::join($templateRoot, 'build', 'contact-form.yaml');
         $schemaPath = Path::join(
-            $appRoot,
+            $packageRoot,
             'src/resources/schemas/contact-form.schema.json'
         );
         if (!is_file($path)) {

@@ -53,7 +53,11 @@ final class BuildPlanWatchFeatureTest extends FeatureTestCase
             ['src/', 'build/', 'build.mjs']
         );
 
-        $plan = BuildPlan::load($this->root, $this->templateRoot());
+        $plan = BuildPlan::load(
+            $this->root,
+            $this->root,
+            $this->templateRoot()
+        );
 
         self::assertSame(
             [
@@ -68,7 +72,11 @@ final class BuildPlanWatchFeatureTest extends FeatureTestCase
     public function testRealHandwerkPlanDeclaresWatchPaths(): void
     {
         $root = $this->projectRoot() . '/vorlagen/handwerk';
-        $plan = BuildPlan::load($this->projectRoot(), $root);
+        $plan = BuildPlan::load(
+            $this->projectRoot(),
+            $this->projectRoot(),
+            $root
+        );
 
         self::assertSame(
             ['src/', 'build/', 'build.mjs', 'astro.config.mjs'],
@@ -97,7 +105,11 @@ final class BuildPlanWatchFeatureTest extends FeatureTestCase
         $this->writeWatchPlan($this->templateRoot(), [$path]);
 
         try {
-            BuildPlan::load($this->root, $this->templateRoot());
+            BuildPlan::load(
+                $this->root,
+                $this->root,
+                $this->templateRoot()
+            );
             self::fail("watch-Pfad angenommen: {$path}");
         } catch (\RuntimeException $e) {
             self::assertStringContainsString(

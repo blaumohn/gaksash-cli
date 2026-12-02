@@ -173,8 +173,11 @@ final class StaticAssetCopierTest extends TestCase
     private function copy(): string
     {
         $output = new BufferedOutput();
-        (new StaticAssetCopier($this->root, $this->template))
-            ->copy($output);
+        (new StaticAssetCopier(
+            $this->root,
+            $this->root,
+            $this->template
+        ))->copy($output);
         return $output->fetch();
     }
 

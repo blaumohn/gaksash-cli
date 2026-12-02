@@ -27,18 +27,28 @@ final class SiteBuildService
      * entries.json. Diese Prüfungen laufen nur, wenn mindestens ein
      * Befehl public-Einträge erklärt; ohne public-Einträge ist z. B. eine
      * ungültige entries.json hier kein Fehler.
+     *
+     * @param string $packageRoot Paketwurzel (Schemas, Gerüst-Assets)
+     * @param string $projectRoot Projektwurzel (TEMPLATE_PATH, Ausgabe)
      */
-    public static function create(ConfigValues $config, string $rootPath): self
-    {
+    public static function create(
+        ConfigValues $config,
+        string $packageRoot,
+        string $projectRoot
+    ): self {
         $templateRoot = TemplateRoot::resolve(
-            $rootPath,
+            $projectRoot,
             $config->get(TemplateRoot::KEY)
         );
-        $plan = BuildPlan::load($rootPath, $templateRoot);
-        $staticAssets = new StaticAssetCopier($rootPath, $templateRoot);
+        $plan = BuildPlan::load($packageRoot, $projectRoot, $templateRoot);
+        $staticAssets = new StaticAssetCopier(
+            $packageRoot,
+            $projectRoot,
+            $templateRoot
+        );
         $public = $plan->publicOutputs();
         if ($public !== []) {
-            self::checkSiteRoutes($public, $rootPath, $templateRoot);
+            self::checkSiteRoutes($public, $packageRoot, $templateRoot);
             self::checkOtherWriters(
                 $public,
                 $staticAssets->targets(),
@@ -56,8 +66,18 @@ final class SiteBuildService
         return new self(
             $plan->renderers($config),
             $staticAssets,
-            self::contactHtmlCheck($config, $rootPath, $templateRoot),
-            self::runtimeViewsCheck($config, $rootPath, $templateRoot)
+            self::contactHtmlCheck(
+                $config,
+                $packageRoot,
+                $projectRoot,
+                $templateRoot
+            ),
+            self::runtimeViewsCheck(
+                $config,
+                $packageRoot,
+                $projectRoot,
+                $templateRoot
+            )
         );
     }
 
@@ -69,14 +89,14 @@ final class SiteBuildService
      */
     private static function checkSiteRoutes(
         array $public,
-        string $rootPath,
+        string $packageRoot,
         string $templateRoot
     ): void {
         $sitePath = Path::join($templateRoot, 'build', 'site.yaml');
         if (!is_file($sitePath)) {
             return;
         }
-        $site = SiteDefinition::load($templateRoot, $rootPath);
+        $site = SiteDefinition::load($templateRoot, $packageRoot);
         $routes = array_map(
             static fn (array $page): string => $page['path'],
             $site->pages()
@@ -160,25 +180,26 @@ final class SiteBuildService
      */
     private static function contactHtmlCheck(
         ConfigValues $config,
-        string $rootPath,
+        string $packageRoot,
+        string $projectRoot,
         string $templateRoot
     ): ?ContactHtmlCheck {
         if (!is_file(Path::join($templateRoot, 'build', 'site.yaml'))) {
             return null;
         }
-        $site = SiteDefinition::load($templateRoot, $rootPath);
+        $site = SiteDefinition::load($templateRoot, $packageRoot);
         $html = $site->moduleHtml('contact');
         if ($html === null) {
             return null;
         }
         return new ContactHtmlCheck(
             new ContactHtmlMarkers(
-                ContactForm::load($templateRoot, $rootPath)
+                ContactForm::load($templateRoot, $packageRoot)
             ),
             $html['form'],
             $html['sent'],
             $config,
-            $rootPath
+            $projectRoot
         );
     }
 
@@ -188,13 +209,14 @@ final class SiteBuildService
      */
     private static function runtimeViewsCheck(
         ConfigValues $config,
-        string $rootPath,
+        string $packageRoot,
+        string $projectRoot,
         string $templateRoot
     ): ?RuntimeViewsCheck {
         if (!is_file(Path::join($templateRoot, 'build', 'site.yaml'))) {
             return null;
         }
-        $site = SiteDefinition::load($templateRoot, $rootPath);
+        $site = SiteDefinition::load($templateRoot, $packageRoot);
         $views = $site->views();
         if ($views === null) {
             return null;
@@ -203,7 +225,7 @@ final class SiteBuildService
             $views['lang_select'],
             $views['error'],
             $config,
-            $rootPath
+            $projectRoot
         );
     }
 

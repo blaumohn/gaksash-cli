@@ -5,13 +5,17 @@ namespace App\Cli\Util;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Process\Process;
 
+/**
+ * Startet ein Python-Skript des Pakets mit dem Python aus .venv der
+ * Projektwurzel. Skriptpfad und PYTHONPATH kommen aus der Paketwurzel,
+ * Arbeitsordner und APP_PROJECT_ROOT sind die Projektwurzel.
+ */
 final class PythonRunner
 {
-    private string $rootPath;
-
-    public function __construct(string $rootPath)
-    {
-        $this->rootPath = $rootPath;
+    public function __construct(
+        private readonly string $packageRoot,
+        private readonly string $projectRoot
+    ) {
     }
 
     public function runScript(
@@ -24,10 +28,10 @@ final class PythonRunner
             fwrite(STDERR, "Python-Venv fehlt. Bitte zuerst setup ausführen.\n");
             return 1;
         }
-        $scriptPath = Path::join($this->rootPath, $script);
+        $scriptPath = Path::join($this->packageRoot, $script);
         $cmd = array_merge($command, [$scriptPath], $args);
         $env = $this->buildEnv($pipelineValues);
-        $process = new Process($cmd, $this->rootPath, $env);
+        $process = new Process($cmd, $this->projectRoot, $env);
         $process->setTimeout(null);
         if (Process::isTtySupported()) {
             $process->setTty(true);
@@ -43,13 +47,16 @@ final class PythonRunner
 
     private function resolveCommand(): ?array
     {
-        $venv = Path::join($this->rootPath, '.venv', 'bin', 'python');
+        $venv = Path::join($this->projectRoot, '.venv', 'bin', 'python');
         return is_file($venv) ? [$venv] : null;
     }
 
     private function buildEnv(array $pipelineValues): array
     {
-        $extras = ['PIPELINE_CFG_JSON' => $this->configJson($pipelineValues)];
+        $extras = [
+            'PIPELINE_CFG_JSON' => $this->configJson($pipelineValues),
+            'APP_PROJECT_ROOT' => $this->projectRoot,
+        ];
         $pythonPath = $this->buildPythonPath();
         if ($pythonPath !== '') {
             $extras['PYTHONPATH'] = $pythonPath;
@@ -59,8 +66,8 @@ final class PythonRunner
 
     private function buildPythonPath(): string
     {
-        $src = Path::join($this->rootPath, 'src');
-        $scripts = Path::join($this->rootPath, 'scripts');
+        $src = Path::join($this->packageRoot, 'src');
+        $scripts = Path::join($this->packageRoot, 'scripts');
         $base = $src . PATH_SEPARATOR . $scripts;
         $existing = getenv('PYTHONPATH');
         if ($existing === false || $existing === '') {

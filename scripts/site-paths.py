@@ -6,8 +6,9 @@ Aufruf (Python aus .venv, dort ist PyYAML installiert):
 
 CONFIG_JSON ist die kompilierte Konfiguration eines Builds oder eines
 Deploy-Artefakts (var/config/config.json). Das Skript liest daraus
-TEMPLATE_PATH, lädt <TEMPLATE_PATH>/build/site.yaml (relativ zum
-App-Root) und gibt JSON auf stdout aus:
+TEMPLATE_PATH, lädt <TEMPLATE_PATH>/build/site.yaml (ein relativer
+Wert gilt relativ zur Projektwurzel: APP_PROJECT_ROOT, ohne Wert die
+Paketwurzel) und gibt JSON auf stdout aus:
 
     {"pages": [...], "contact": WEG oder null}
 
@@ -24,7 +25,12 @@ from pathlib import Path
 
 import yaml
 
-APP_ROOT = Path(__file__).resolve().parent.parent
+PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+if str(PACKAGE_ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(PACKAGE_ROOT / "src"))
+
+from cli.py.util.roots import project_root  # noqa: E402
+
 USAGE = "Aufruf: site-paths.py CONFIG_JSON"
 PLACEHOLDER = re.compile(r"\{[^/]*\}")
 
@@ -58,7 +64,10 @@ def site_definition(template):
     """Inhalt von <template>/build/site.yaml als dict."""
     path = Path(template) / "build/site.yaml"
     if not path.is_absolute():
-        path = APP_ROOT / path
+        try:
+            path = project_root() / path
+        except RuntimeError as error:
+            raise SitePathsError(str(error)) from None
     if not path.is_file():
         raise SitePathsError(f"{path}: Site-Definition fehlt")
     try:

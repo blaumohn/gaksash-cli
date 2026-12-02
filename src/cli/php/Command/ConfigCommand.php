@@ -157,7 +157,7 @@ final class ConfigCommand extends BasePipelineCommand
 
     private function configInitWriter(): ConfigInitWriter
     {
-        return new ConfigInitWriter($this->appRoot());
+        return new ConfigInitWriter($this->projectRoot());
     }
 
     private function requirePhase(InputInterface $input, OutputInterface $output): ?string
@@ -190,6 +190,6 @@ final class ConfigCommand extends BasePipelineCommand
         if (Path::isAbsolute($path)) {
             return $path;
         }
-        return Path::join($this->appRoot(), $path);
+        return Path::join($this->projectRoot(), $path);
     }
 }

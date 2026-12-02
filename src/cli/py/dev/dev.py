@@ -13,11 +13,11 @@ from cli.py.dev.watchers.schedule import (
 )
 from cli.py.pipeline_cfg import PipelineCfg
 from cli.py.util.log import Logger
+from cli.py.util.roots import package_root, project_root
 from cli.py.util.run_helpers import run
 
 logger = logging.getLogger(__name__)
 
-ROOT_PATH = os.getcwd()
 DEV_PIPELINE = "dev"
 DEFAULT_PORT = 8080
 HOST = "127.0.0.1"
@@ -91,7 +91,8 @@ def parse_args(argv=None):
 
 
 def resolve_root_path():
-    return os.path.realpath(ROOT_PATH)
+    """Projektwurzel (APP_PROJECT_ROOT, sonst die Paketwurzel)."""
+    return os.path.realpath(project_root())
 
 
 class WatchSources:
@@ -142,15 +143,20 @@ def setup_watchers(supervisor, root_path, sources):
     return file_watcher
 
 
-def start_php_server(root_path, supervisor, port):
-    cmd = [
+def php_server_command(root_path, port):
+    """PHP-Server: public/ der Projektwurzel, Router aus dem Paket."""
+    return [
         "php",
         "-S",
         f"{HOST}:{port}",
         "-t",
-        "public",
-        "scripts/php-dev-server-router.php",
+        os.path.join(root_path, "public"),
+        str(package_root() / "scripts/php-dev-server-router.php"),
     ]
+
+
+def start_php_server(root_path, supervisor, port):
+    cmd = php_server_command(root_path, port)
     process = supervisor.start("php-server", cmd, cwd=root_path)
     print(f"[dev] Dev-Server: http://{HOST}:{port}/", flush=True)
     return process
@@ -172,10 +178,11 @@ def resolve_path(root_path, value):
 
 
 def run_cv_build(root_path, overrides=None):
+    """bin/cli build des Pakets mit der Projektwurzel als cwd."""
     run(
         [
             "php",
-            "bin/cli",
+            str(package_root() / "bin/cli"),
             "build",
             DEV_PIPELINE,
             "site",

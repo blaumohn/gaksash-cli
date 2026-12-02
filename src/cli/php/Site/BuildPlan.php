@@ -40,17 +40,19 @@ final class BuildPlan
      */
     private function __construct(
         private readonly array $entries,
-        private readonly string $rootPath,
+        private readonly string $projectRoot,
         private readonly string $templateRoot
     ) {
     }
 
     /**
-     * @param string $rootPath App-Root (Ausgabe, Arbeitsordner)
+     * @param string $packageRoot Paketwurzel (Schema des Gerüsts)
+     * @param string $projectRoot Projektwurzel (Ausgabe, Arbeitsordner)
      * @param string $templateRoot aufgelöste Vorlagenwurzel
      */
     public static function load(
-        string $rootPath,
+        string $packageRoot,
+        string $projectRoot,
         string $templateRoot
     ): self {
         $planPath = Path::join(
@@ -59,7 +61,7 @@ final class BuildPlan
             'build-plan.yaml'
         );
         $schemaPath = Path::join(
-            $rootPath,
+            $packageRoot,
             'src',
             'resources',
             'schemas',
@@ -104,7 +106,7 @@ final class BuildPlan
         }
         self::checkPublicOverlaps($entries, $planPath);
 
-        return new self($entries, $rootPath, $templateRoot);
+        return new self($entries, $projectRoot, $templateRoot);
     }
 
     /**
@@ -202,7 +204,7 @@ final class BuildPlan
                 $class = $entry['renderer'];
                 $renderers[] = new $class(
                     $config,
-                    $this->rootPath,
+                    $this->projectRoot,
                     $this->templateRoot
                 );
                 continue;
@@ -213,10 +215,10 @@ final class BuildPlan
                 $entry['outputs'],
                 $entry['public'],
                 $config,
-                $this->rootPath,
+                $this->projectRoot,
                 new CommandContentValidator(
                     $config,
-                    $this->rootPath,
+                    $this->projectRoot,
                     $this->templateRoot,
                     $entry['number'],
                     $entry['bindings']

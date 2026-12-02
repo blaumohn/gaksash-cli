@@ -19,25 +19,35 @@ final class SiteValidateService
     ) {
     }
 
-    public static function create(ConfigValues $config, string $rootPath): self
-    {
+    /**
+     * @param string $packageRoot Paketwurzel (Schemas des Gerüsts)
+     * @param string $projectRoot Projektwurzel (TEMPLATE_PATH, Inhalte)
+     */
+    public static function create(
+        ConfigValues $config,
+        string $packageRoot,
+        string $projectRoot
+    ): self {
         $templateRoot = TemplateRoot::resolve(
-            $rootPath,
+            $projectRoot,
             $config->get(TemplateRoot::KEY)
         );
-        $validators = BuildPlan::load($rootPath, $templateRoot)
-            ->renderers($config);
+        $validators = BuildPlan::load(
+            $packageRoot,
+            $projectRoot,
+            $templateRoot
+        )->renderers($config);
         if (self::hasLabels($templateRoot)) {
             $validators[] = new LabelsValidator(
                 $config,
-                $rootPath,
+                $projectRoot,
                 $templateRoot
             );
         }
-        if (self::hasContactModule($templateRoot, $rootPath)) {
+        if (self::hasContactModule($templateRoot, $packageRoot)) {
             $validators[] = new ContactModuleValidator(
                 $config,
-                $rootPath,
+                $packageRoot,
                 $templateRoot
             );
         }
@@ -50,13 +60,13 @@ final class SiteValidateService
      */
     private static function hasContactModule(
         string $templateRoot,
-        string $rootPath
+        string $packageRoot
     ): bool {
         $sitePath = Path::join($templateRoot, 'build', 'site.yaml');
         if (!is_file($sitePath)) {
             return false;
         }
-        return SiteDefinition::load($templateRoot, $rootPath)
+        return SiteDefinition::load($templateRoot, $packageRoot)
             ->modulePath('contact') !== null;
     }
 

@@ -13,8 +13,15 @@ abstract class BaseCliCommand extends Command
         parent::__construct();
     }
 
-    protected function appRoot(): string
+    /** Ort des Codes und der mitgelieferten Ressourcen. */
+    protected function packageRoot(): string
     {
-        return $this->context->appRoot();
+        return $this->context->packageRoot();
+    }
+
+    /** Ort der Daten des Projekts. */
+    protected function projectRoot(): string
+    {
+        return $this->context->projectRoot();
     }
 }

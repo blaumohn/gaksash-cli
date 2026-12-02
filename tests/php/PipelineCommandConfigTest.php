@@ -73,7 +73,7 @@ final class PipelineCommandConfigTest extends TestCase
             '--phase'  => 'runtime',
         ]);
 
-        $configured = (new PipelineConfig($this->context()->appRoot(), 'src/resources/pipeline-config'))
+        $configured = (new PipelineConfig($this->context()->projectRoot(), 'src/resources/pipeline-config'))
             ->values('dev', 'runtime');
 
         self::assertSame(0, $exitCode);

@@ -12,7 +12,7 @@ use Symfony\Component\Yaml\Yaml;
 abstract class BaseSchemaValidator implements ContentValidatorInterface
 {
     /**
-     * @param string $rootPath App-Root (Ausgabe, Instanzdaten)
+     * @param string $rootPath Projektwurzel (Ausgabe, Instanzdaten)
      * @param string $templateRoot aufgelöste Vorlagenwurzel (Quellen)
      */
     public function __construct(

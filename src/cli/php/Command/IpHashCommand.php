@@ -41,7 +41,7 @@ final class IpHashCommand extends BaseCliCommand
 
     private function buildService(): IpSaltService
     {
-        $rootPath = $this->appRoot();
+        $rootPath = $this->projectRoot();
         $storage = new FileStorage();
         $lockRunner = new RuntimeLockRunner(Path::join($rootPath, 'var', 'state', 'locks'));
         $writer = new RuntimeAtomicWriter();

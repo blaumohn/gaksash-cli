@@ -4,6 +4,7 @@ namespace App\Cli\Command;
 
 use App\Cli\ConfigValues;
 use PipelineConfigSpec\PipelineConfig;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -107,14 +108,31 @@ abstract class BasePipelineCommand extends BaseCliCommand
         return $this->configValues($values);
     }
 
+    /**
+     * Pipeline-Konfigordner des Pakets relativ zur Projektwurzel; darf
+     * mit .. beginnen. Im Repo: src/resources/pipeline-config.
+     */
     private function configDir(): string
     {
-        return 'src/resources/pipeline-config';
+        return Path::makeRelative(
+            Path::join(
+                $this->packageRoot(),
+                'src/resources/pipeline-config'
+            ),
+            $this->projectRoot()
+        );
     }
 
+    /**
+     * Manifest und Standardwerte aus dem Paket, .local/<pipeline>.yaml
+     * und var/config/config.json unter der Projektwurzel.
+     */
     private function configService(): PipelineConfig
     {
-        return new PipelineConfig($this->appRoot(), $this->configDir());
+        return new PipelineConfig(
+            $this->projectRoot(),
+            $this->configDir()
+        );
     }
 
     private function configValues(array $values): ConfigValues

@@ -10,7 +10,7 @@ function run_bootstrap(string $appRoot, string $vendorDir): void
 {
     $deployRoot = dirname($appRoot);
     require $vendorDir . '/autoload.php';
-    register_app_http_autoload($appRoot . '/src/Http');
+    register_app_http_autoload(__DIR__);
 
     $config = new ConfigCompiled($appRoot);
     $app = AppBuilder::build($config, $appRoot, $deployRoot);

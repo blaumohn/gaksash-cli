@@ -74,14 +74,14 @@ final class TokenCommand extends BasePipelineCommand
         $expiresAt = $ttlDays !== null ? time() + $ttlDays * 86400 : null;
         $label = $this->resolveLabel($input);
 
-        $token = $cli->add($this->appRoot(), $profile, $expiresAt, $label);
+        $token = $cli->add($this->projectRoot(), $profile, $expiresAt, $label);
         $output->writeln($token);
         return Command::SUCCESS;
     }
 
     private function runList(LocalTokenCli $cli, string $profile, OutputInterface $output): int
     {
-        $entries = $cli->list($this->appRoot(), $profile);
+        $entries = $cli->list($this->projectRoot(), $profile);
         if ($entries === []) {
             $output->writeln('Keine Freigaben für dieses Profil.');
             return Command::SUCCESS;
@@ -100,7 +100,7 @@ final class TokenCommand extends BasePipelineCommand
             return Command::FAILURE;
         }
 
-        $removed = $cli->revoke($this->appRoot(), $profile, $identifier);
+        $removed = $cli->revoke($this->projectRoot(), $profile, $identifier);
         if ($removed > 0) {
             $output->writeln("{$removed} Freigabe(n) entfernt.");
             return Command::SUCCESS;

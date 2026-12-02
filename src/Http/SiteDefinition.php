@@ -36,15 +36,15 @@ final class SiteDefinition
 
     /**
      * @param string $templateRoot aufgelöste Vorlagenwurzel (site.yaml)
-     * @param string $appRoot App-Root (Schema des Gerüsts)
+     * @param string $packageRoot Paketwurzel (Schema des Gerüsts)
      */
     public static function load(
         string $templateRoot,
-        string $appRoot
+        string $packageRoot
     ): self {
         $sitePath = Path::join($templateRoot, 'build', 'site.yaml');
         $schemaPath = Path::join(
-            $appRoot,
+            $packageRoot,
             'src/resources/schemas/site.schema.json'
         );
         if (!is_file($sitePath)) {

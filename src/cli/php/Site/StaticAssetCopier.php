@@ -9,8 +9,8 @@ use Symfony\Component\Filesystem\Path;
  * Kopiert die in build/assets/static.json der Vorlage deklarierten
  * öffentlichen Dateien bytegleich an ihr Ziel unter public/.
  * Eingänge sind relativ zur Vorlagenwurzel (source template, Standard)
- * oder zum Asset-Ordner des Gerüsts (source scaffold), Ziele relativ
- * zum App-Root.
+ * oder zum Asset-Ordner des Gerüsts unter der Paketwurzel (source
+ * scaffold), Ziele relativ zur Projektwurzel.
  */
 final class StaticAssetCopier
 {
@@ -20,7 +20,8 @@ final class StaticAssetCopier
     private const SOURCES = ['template', 'scaffold'];
 
     public function __construct(
-        private readonly string $rootPath,
+        private readonly string $packageRoot,
+        private readonly string $projectRoot,
         private readonly string $templateRoot
     ) {
     }
@@ -68,7 +69,7 @@ final class StaticAssetCopier
     private function inputBase(string $source): string
     {
         return $source === 'scaffold'
-            ? Path::join($this->rootPath, self::SCAFFOLD_ASSETS)
+            ? Path::join($this->packageRoot, self::SCAFFOLD_ASSETS)
             : $this->templateRoot;
     }
 
@@ -194,7 +195,7 @@ final class StaticAssetCopier
                     . "(deklariert in {$listPath})"
             );
         }
-        $target = Path::join($this->rootPath, $output);
+        $target = Path::join($this->projectRoot, $output);
         $dir = dirname($target);
         if (
             !is_dir($dir)

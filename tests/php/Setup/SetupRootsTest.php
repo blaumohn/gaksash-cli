@@ -1,0 +1,173 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Cli\CliContext;
+use App\Cli\Command\SetupCommand;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Process\Process;
+
+/**
+ * cli setup mit getrennten Wurzeln: requirements.txt kommt aus der
+ * Paketwurzel, .venv wird in der Projektwurzel gesucht und angelegt,
+ * npm läuft in der Projektwurzel. Eine npm-Attrappe vorn im PATH
+ * protokolliert Arbeitsordner und Argumente.
+ */
+final class SetupRootsTest extends TestCase
+{
+    private const CONFIG_DIR = 'src/resources/pipeline-config';
+    private const TEMPLATE = 'vorlagen/pruef';
+
+    private string $base;
+    private string $package;
+    private string $project;
+    private string $log;
+    private string|false|null $path = null;
+
+    protected function setUp(): void
+    {
+        $base = sys_get_temp_dir() . '/setup-roots-'
+            . bin2hex(random_bytes(6));
+        $fs = new Filesystem();
+        $fs->mirror(
+            dirname(__DIR__, 3) . '/' . self::CONFIG_DIR,
+            $base . '/paket/' . self::CONFIG_DIR
+        );
+        $fs->mkdir($base . '/projekt/' . self::TEMPLATE);
+        $this->base = (string) realpath($base);
+        $this->package = $this->base . '/paket';
+        $this->project = $this->base . '/projekt';
+        $this->log = $this->base . '/aufrufe.log';
+        $this->installNpmStub();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->restorePath();
+        (new Filesystem())->remove($this->base);
+    }
+
+    public function testInstallsPackageRequirementsIntoVenv(): void
+    {
+        file_put_contents(
+            $this->package . '/requirements.txt',
+            "probe\n"
+        );
+        $python = $this->installFakePython();
+
+        $tester = $this->runSetup();
+
+        self::assertSame(
+            0,
+            $tester->getStatusCode(),
+            $tester->getDisplay()
+        );
+        self::assertSame(
+            [
+                $this->project . '|' . $python
+                    . ' -m pip install -q -r '
+                    . $this->package . '/requirements.txt',
+                $this->project . '|npm install --loglevel=error',
+                $this->project . '|npm run qa:a11y:ensure-browser',
+            ],
+            $this->logLines()
+        );
+        self::assertDirectoryDoesNotExist($this->package . '/.venv');
+    }
+
+    public function testCreatesVenvInProjectRoot(): void
+    {
+        $tester = $this->runSetup();
+
+        self::assertSame(
+            0,
+            $tester->getStatusCode(),
+            $tester->getDisplay()
+        );
+        self::assertFileExists($this->project . '/.venv/bin/python');
+        self::assertDirectoryDoesNotExist($this->package . '/.venv');
+    }
+
+    private function runSetup(): CommandTester
+    {
+        $tester = new CommandTester(new SetupCommand(
+            new CliContext($this->package, $this->project)
+        ));
+        $tester->execute(
+            [
+                'pipeline' => 'dev',
+                '--overrides' => json_encode(
+                    ['TEMPLATE_PATH' => self::TEMPLATE]
+                ),
+            ],
+            ['interactive' => false]
+        );
+        return $tester;
+    }
+
+    private function installFakePython(): string
+    {
+        $bin = $this->project . '/.venv/bin';
+        mkdir($bin, 0775, true);
+        $python = $bin . '/python3';
+        file_put_contents(
+            $python,
+            "#!/bin/sh\n"
+                . 'printf \'%s|%s %s\n\' "$(pwd -P)" "$0" "$*" >> '
+                . escapeshellarg($this->log) . "\n"
+        );
+        chmod($python, 0755);
+        return $python;
+    }
+
+    private function installNpmStub(): void
+    {
+        $bin = $this->base . '/bin';
+        mkdir($bin, 0775, true);
+        file_put_contents(
+            $bin . '/npm',
+            "#!/bin/sh\n"
+                . 'printf \'%s|npm %s\n\' "$(pwd -P)" "$*" >> '
+                . escapeshellarg($this->log) . "\n"
+        );
+        chmod($bin . '/npm', 0755);
+
+        $this->path = getenv('PATH');
+        $path = $bin . ':' . ($this->path === false ? '' : $this->path);
+        putenv('PATH=' . $path);
+        if (array_key_exists('PATH', $_ENV)) {
+            $_ENV['PATH'] = $path;
+        }
+
+        $probe = new Process(['sh', '-c', 'command -v npm']);
+        $probe->run();
+        self::assertSame($bin . '/npm', trim($probe->getOutput()));
+    }
+
+    private function restorePath(): void
+    {
+        if ($this->path === null) {
+            return;
+        }
+        if ($this->path === false) {
+            putenv('PATH');
+            unset($_ENV['PATH']);
+            return;
+        }
+        putenv('PATH=' . $this->path);
+        if (array_key_exists('PATH', $_ENV)) {
+            $_ENV['PATH'] = $this->path;
+        }
+    }
+
+    /** @return list<string> */
+    private function logLines(): array
+    {
+        if (!is_file($this->log)) {
+            return [];
+        }
+        return file($this->log, FILE_IGNORE_NEW_LINES) ?: [];
+    }
+}

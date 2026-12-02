@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import yaml  # noqa: E402
 
+from cli.py.dev import dev  # noqa: E402
 from cli.py.dev.watchers import template_root, watch_paths  # noqa: E402
 from tests.py.ports import free_port  # noqa: E402
 from tests.py.template_app import (  # noqa: E402
@@ -73,6 +74,70 @@ class TemplateApp:
         (self.app / "public/css").mkdir(parents=True)
         (self.app / "node_modules").symlink_to(ROOT / "node_modules")
         shutil.copy2(ROOT / "postcss.config.cjs", self.app)
+
+
+class DevRootsTest(unittest.TestCase):
+    """dev.py: Projektwurzel für Daten, Paketwurzel für Code."""
+
+    def setUp(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        self.project = os.path.realpath(base.name)
+
+    def test_root_path_is_project_root(self):
+        with patch.dict(os.environ, {"APP_PROJECT_ROOT": self.project}):
+            self.assertEqual(self.project, dev.resolve_root_path())
+
+    def test_php_server_serves_project_public_with_package_router(self):
+        cmd = dev.php_server_command(self.project, 8099)
+
+        self.assertEqual(
+            [
+                "php",
+                "-S",
+                "127.0.0.1:8099",
+                "-t",
+                os.path.join(self.project, "public"),
+                str(ROOT / "scripts/php-dev-server-router.php"),
+            ],
+            cmd,
+        )
+
+    def test_server_starts_in_project_root(self):
+        calls = []
+
+        class Supervisor:
+            def start(self, name, cmd, cwd=None):
+                calls.append((name, cmd, cwd))
+
+        dev.start_php_server(self.project, Supervisor(), 8099)
+
+        self.assertEqual(
+            [
+                (
+                    "php-server",
+                    dev.php_server_command(self.project, 8099),
+                    self.project,
+                )
+            ],
+            calls,
+        )
+
+    def test_build_uses_package_cli_in_project_root(self):
+        with patch.object(dev, "run") as run:
+            dev.run_cv_build(self.project, "{}")
+
+        run.assert_called_once_with(
+            [
+                "php",
+                str(ROOT / "bin/cli"),
+                "build",
+                "dev",
+                "site",
+                "--overrides={}",
+            ],
+            cwd=self.project,
+        )
 
 
 class TemplateRootResolveTest(unittest.TestCase):

@@ -1,11 +1,38 @@
 #!/usr/bin/env php
 <?php
 
+/**
+ * Projektwurzel aus APP_PROJECT_ROOT, ohne Wert die Paketwurzel.
+ * Ein gesetzter Wert, der kein Ordner ist, ergibt null.
+ */
+function project_root(string $packageRoot): ?string
+{
+    $value = getenv('APP_PROJECT_ROOT');
+    if ($value === false || $value === '') {
+        return $packageRoot;
+    }
+    if (!is_dir($value)) {
+        return null;
+    }
+    return (string) realpath($value);
+}
+
 function main(): int
 {
+    $packageRoot = dirname(__DIR__);
+    $projectRoot = project_root($packageRoot);
+    if ($projectRoot === null) {
+        fwrite(
+            STDERR,
+            'APP_PROJECT_ROOT ist kein Ordner: '
+                . getenv('APP_PROJECT_ROOT') . "\n"
+        );
+        return 1;
+    }
+
     require __DIR__ . '/../vendor/autoload.php';
 
-    $context = new App\Cli\CliContext(dirname(__DIR__));
+    $context = new App\Cli\CliContext($packageRoot, $projectRoot);
     $app = new App\Cli\Application($context);
     return $app->run();
 }

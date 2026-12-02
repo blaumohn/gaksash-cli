@@ -47,15 +47,25 @@ final class AppContext
     public MailService $mailService;
     public IpResolver $ipResolver;
     public TaskRunner $taskRunner;
+    /** Projektwurzel: var/, aufgelöstes TEMPLATE_PATH. */
     public string $appRoot;
+    /** Paketwurzel: Schemas des Gerüsts unter src/resources. */
+    public string $packageRoot;
     public string $templateRoot;
 
+    /**
+     * @param string $appRoot Projektwurzel (var, TEMPLATE_PATH)
+     * @param ?string $packageRoot Paketwurzel (Schemas des Gerüsts);
+     *     ohne Wert der Ort dieses Codes
+     */
     public static function fromConfig(
         ConfigCompiled $config,
         string $appRoot,
         string $deployRoot,
         string $basePath,
+        ?string $packageRoot = null,
     ): self {
+        $packageRoot ??= dirname(__DIR__, 2);
         $storage = new FileStorage();
         $lockRunner = new RuntimeLockRunner($appRoot . '/var/state/locks');
         $writer = new RuntimeAtomicWriter();
@@ -65,6 +75,7 @@ final class AppContext
 
         $context = new self();
         $context->appRoot = $appRoot;
+        $context->packageRoot = $packageRoot;
         $context->templateRoot = TemplateRoot::resolve(
             $appRoot,
             $config->get(TemplateRoot::KEY)
@@ -81,7 +92,10 @@ final class AppContext
             $storage,
             $appRoot . '/var/cache/html'
         );
-        $context->site = SiteDefinition::load($templateRoot, $appRoot);
+        $context->site = SiteDefinition::load(
+            $templateRoot,
+            $packageRoot
+        );
         $context->pageView = self::buildPageView($context);
         $context->langResolver = new LangResolver();
         $context->responseFactory = new ResponseFactory();
