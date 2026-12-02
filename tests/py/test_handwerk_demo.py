@@ -584,6 +584,20 @@ class HandwerkDemoTest(unittest.TestCase):
                 self.assertGreaterEqual(noscript, 0)
                 self.assertLess(noscript, button)
 
+    def test_contact_captcha_has_data_uri_placeholder(self):
+        code, output = self.build()
+        self.assertEqual(0, code, output)
+        for lang in LANGS:
+            with self.subTest(lang=lang):
+                html = self.artifact(f"kontakt/{lang}/index.html")
+                imgs = re.findall(
+                    r"<img\b[^>]*\bdata-contact-captcha\b[^>]*>", html
+                )
+                self.assertEqual(1, len(imgs))
+                src = re.search(r'\ssrc="([^"]*)"', imgs[0])
+                self.assertIsNotNone(src)
+                self.assertRegex(src.group(1), r"^data:")
+
     def test_navigation_links_contact_on_every_page(self):
         code, output = self.build(APP_BASE_PATH="/unter/")
         self.assertEqual(0, code, output)

@@ -17,6 +17,9 @@ export function getStaticPaths() {
 }
 
 const { copy: t } = Astro.locals;
+/** Platzhalter bis zur Runtime: transparentes 1×1-GIF, kein Netzabruf. */
+const captchaPlaceholder =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const label = 'block text-sm font-medium text-neutral-700 dark:text-neutral-300';
 const input =
   'mt-2 block w-full rounded-lg border border-neutral-300 bg-neutral-50 px-4 py-3 text-sm text-neutral-700 focus:border-yellow-400 focus:ring-yellow-400 dark:border-neutral-600 dark:bg-neutral-700/30 dark:text-neutral-300';
@@ -57,7 +60,7 @@ const input =
         <img
           class="rounded-lg border border-neutral-300 dark:border-neutral-600"
           data-contact-captcha
-          src=""
+          src={captchaPlaceholder}
           alt={t.contact.captchaAlt}
           width="160"
           height="60"
