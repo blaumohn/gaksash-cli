@@ -20,10 +20,11 @@ for (const pageCase of A11yQa.pages()) {
 }
 
 const langs = A11yQa.langs();
+const [firstPage] = A11yQa.site().pages;
 
 for (const lang of langs) {
-  test(`CV setzt Dokumentsprache ${lang}`, async ({ page }) => {
-    await page.goto(`/cv?lang=${lang}`);
+  test(`${firstPage} setzt Dokumentsprache ${lang}`, async ({ page }) => {
+    await page.goto(`${firstPage}?lang=${lang}`);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
   });
 }

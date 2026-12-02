@@ -2,9 +2,10 @@
 . scripts/web_checks.sh
 
 CONTENT_SFTP_FETCHED=0
+DEMO_SITES=()
 
 run_pipeline() {
-  local deploy_dir='' is_dev=''
+  local deploy_dir='' is_dev='' site
   local -a ci_ca_cert_arg=()
 
   if [[ $PIPELINE == dev ]]; then
@@ -18,10 +19,18 @@ run_pipeline() {
 
   write_pipeline_config_from_stdin
 
+  if [[ $is_dev ]]; then
+    load_demo_sites || exit 1
+  fi
+
   pipeline_report_start
   run_step "Setup ($PIPELINE)" pipeline_setup "$is_dev"
 
-  if [[ ! $is_dev ]]; then
+  if [[ $is_dev ]]; then
+    for site in "${DEMO_SITES[@]}"; do
+      run_step "Setup $site ($PIPELINE)" site_cli "$site" setup "$PIPELINE"
+    done
+  else
     run_step "SMTP-Auth-Prüfung" run_smtp_credentials_check "${ci_ca_cert_arg[@]}"
     run_step "Content-Daten" prepare_content_data
   fi
@@ -30,29 +39,105 @@ run_pipeline() {
   # run_step "Tests" run_unit_and_feature_tests
 
   if [[ $is_dev ]]; then
-    run_step "Tests" composer test
+    run_step "Tests" env CI_REQUIRE_TEMPLATE_DEPS=1 composer test
     run_step "QA-Tooling-Selbsttest" npm run qa:tooling
-    run_step "HTTP-Smoke lokal" with_dev_server "public" run_smoke_checks
+    run_step "HTTP-Smoke lokal" with_dev_server "public" run_smoke_checks \
+      var/config/config.json
     run_step "Link-Check lokal" with_dev_server "public" run_link_checks
+    for site in "${DEMO_SITES[@]}"; do
+      run_step "Build $site ($PIPELINE)" site_cli "$site" build "$PIPELINE"
+      run_step "HTTP-Smoke $site" with_dev_server "public" run_smoke_checks \
+        var/config/config.json
+      run_step "Link-Check $site" with_dev_server "public" run_link_checks
+    done
     return
   fi
 
   run_step "Deploy-Artefakt" prepare_deploy "$deploy_dir"
-  run_step "Artefakt-HTTP-Smoke" with_dev_server "$deploy_dir/public" run_smoke_checks
+  run_step "Artefakt-HTTP-Smoke" with_dev_server "$deploy_dir/public" \
+    run_smoke_checks "$deploy_dir/var/config/config.json"
   run_step "Artefakt-HTML/A11y-QA" run_artifact_html_accessibility_checks "$deploy_dir"
   run_step "Artefakt-Link-Check" with_dev_server "$deploy_dir/public" run_link_checks
   run_step "SFTP-Deploy"           deploy
   reset_content_sftp_if_used
 }
 
+# Demo-Sites der CI: versionierte Liste außerhalb des Gerüsts, je Zeile
+# ein Site-Ordner relativ zum App-Root; Leerzeilen und Zeilen mit # am
+# Anfang zählen nicht. Pfad über CI_DEMO_SITES_FILE.
+demo_sites_file() {
+  printf '%s\n' "${CI_DEMO_SITES_FILE:-tests/ci/demo-sites.txt}"
+}
+
+demo_sites() {
+  local list line
+  list="$(demo_sites_file)"
+  if [[ ! -f "$list" ]]; then
+    ci_note "Hinweis: Demo-Site-Liste fehlt ($list), keine Demo-Sites" >&2
+    return 0
+  fi
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    printf '%s\n' "$line"
+  done < "$list"
+}
+
+# Liest die Liste nach DEMO_SITES und prüft je Eintrag Ordner und
+# Site-Datei der Pipeline; Fehler vor dem ersten Setup.
+load_demo_sites() {
+  local list site missing=0
+  list="$(demo_sites_file)"
+  mapfile -t DEMO_SITES < <(demo_sites)
+  for site in "${DEMO_SITES[@]}"; do
+    if [[ ! -d "$site" ]]; then
+      echo "[ci] Fehler: $list: Site-Ordner fehlt: $site" >&2
+      missing=1
+    elif [[ ! -f "$site/$PIPELINE.yaml" ]]; then
+      echo "[ci] Fehler: $list: Site-Datei fehlt: $site/$PIPELINE.yaml" >&2
+      missing=1
+    fi
+  done
+  return "$missing"
+}
+
+# bin/cli mit den Site-Werten aus SITE/<PIPELINE>.yaml (scripts/site.py);
+# ohne SITE bin/cli direkt.
+site_cli() {
+  local site="$1"
+  shift
+  if [[ -z "$site" ]]; then
+    cli "$@"
+    return
+  fi
+  "$(site_python)" scripts/site.py "$site" "$@"
+}
+
+# Python mit PyYAML: .venv nach dem Setup, vorher das System-Python.
+site_python() {
+  if [[ -x .venv/bin/python ]]; then
+    printf '%s\n' .venv/bin/python
+    return
+  fi
+  printf '%s\n' python3
+}
+
+# bin/cli für die Site des Laufs: CI_SITE (Preview-Testfall test-site)
+# oder, leer, die Instanz.
+pipeline_cli() {
+  site_cli "${CI_SITE:-}" "$@"
+}
+
 pipeline_setup() {
   local is_dev="$1"
 
-  cli setup "$PIPELINE" ${is_dev:+--with-sample-content}
+  pipeline_cli setup "$PIPELINE" ${is_dev:+--with-sample-content}
 }
 
 pipeline_build() {
-  cli build "$PIPELINE"
+  pipeline_cli build "$PIPELINE"
 }
 
 write_pipeline_config_from_stdin() {
@@ -144,7 +229,7 @@ compiled_template_path() {
 }
 
 template_base_path() {
-  cli config "$PIPELINE" get TEMPLATE_PATH --phase "${1:-build}"
+  pipeline_cli config "$PIPELINE" get TEMPLATE_PATH --phase "${1:-build}"
 }
 
 copy_slot_htaccess() {
@@ -217,11 +302,11 @@ prepare_content_data() {
 }
 
 content_base_path() {
-  cli config "$PIPELINE" get CONTENT_PATH --phase build
+  pipeline_cli config "$PIPELINE" get CONTENT_PATH --phase build
 }
 
 fetch_content() {
-  cli python "$PIPELINE" --phase build --phase deploy -- scripts/content-sftp-fetch.py
+  pipeline_cli python "$PIPELINE" --phase build --phase deploy scripts/content-sftp-fetch.py
 }
 
 reset_content_sftp_if_used() {
@@ -230,9 +315,11 @@ reset_content_sftp_if_used() {
 }
 
 loeschen_content_sftp() {
-  cli python "$PIPELINE" --phase deploy -- scripts/content-sftp-reset.py
+  pipeline_cli python "$PIPELINE" --phase deploy scripts/content-sftp-reset.py
 }
 
+# SMTP-Werte brauchen keine Site-Werte; site.py hängt --overrides hinten
+# an und gäbe es nach -- an das Skript weiter, deshalb bin/cli direkt.
 run_smtp_credentials_check() {
   cli python "$PIPELINE" --phase runtime -- scripts/smtp-credentials-check.py "$@"
 }
@@ -245,5 +332,5 @@ sftp_upload() {
   local overrides_arg=()
   [[ -n "${SFTP_DEPLOY_OVERRIDES:-}" ]] \
     && overrides_arg=(--overrides "$SFTP_DEPLOY_OVERRIDES")
-  cli python "$PIPELINE" --phase deploy --phase runtime "${overrides_arg[@]}" scripts/sftp-deploy.py
+  pipeline_cli python "$PIPELINE" --phase deploy --phase runtime "${overrides_arg[@]}" scripts/sftp-deploy.py
 }

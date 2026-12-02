@@ -1,38 +1,31 @@
 import { expect, test } from '@playwright/test';
 
-const contentLangs = process.env.CONTENT_LANGS;
-if (!contentLangs) {
-  throw new Error('CONTENT_LANGS muss explizit gesetzt sein');
-}
+import { A11yQa } from './a11y.mjs';
 
-const langs = contentLangs.split(',').map(l => l.trim()).filter(Boolean);
-
-const pages = ['/', '/cv', '/contact'];
+// Wege aus der Site-Definition der gebauten Vorlage (SMOKE_SITE, Ausgabe von
+// scripts/site-paths.py): pages ohne Platzhalter und der Kontaktweg.
+const langs = A11yQa.langs();
+const site = A11yQa.site();
 
 for (const lang of langs) {
   test.describe(`Smoke [${lang}]`, () => {
     test.use({ locale: lang });
 
-    test('home', async ({ page }) => {
-      await page.goto('/');
-      await expect(page.locator('main a[href*="/cv"]')).toBeVisible();
-    });
-
-    test('cv', async ({ page }) => {
-      await page.goto('/cv');
-      await expect(page.locator('section.section-experience')).toBeAttached();
-    });
-
-    test('contact', async ({ page }) => {
-      await page.goto('/contact');
-      await expect(page.locator('form')).toBeVisible();
-    });
-
-    for (const path of pages) {
-      test(`headers ${path}`, async ({ page }) => {
-        const response = await page.goto(path);
+    for (const path of site.pages) {
+      test(`page ${path}`, async ({ page }) => {
+        const response = await page.goto(`${path}?lang=${lang}`);
+        expect(response.status()).toBe(200);
         expect(response.headers()['x-content-type-options']).toBe('nosniff');
         expect(response.headers()['content-type']).toContain('text/html');
+        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      });
+    }
+
+    if (site.contact) {
+      test(`contact ${site.contact}`, async ({ page }) => {
+        const response = await page.goto(`${site.contact}?lang=${lang}`);
+        expect(response.status()).toBe(200);
+        await expect(page.locator('form').first()).toBeVisible();
       });
     }
   });

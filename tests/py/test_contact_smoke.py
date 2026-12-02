@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
@@ -63,7 +64,11 @@ class ContactSmokeTest(unittest.TestCase):
         }
         smoke = contact_smoke.ContactSmoke(
             {"APP_ROOT_URL": "http://ci-web"},
-            {"MAIL_TO_EMAIL": "ci-test@ci.invalid", "CONTENT_LANGS": "de,es"},
+            {
+                "MAIL_TO_EMAIL": "ci-test@ci.invalid",
+                "CONTENT_LANGS": "de,es",
+            },
+            "/contact",
         )
         sftp = FakeSftpClient(files)
 
@@ -78,7 +83,11 @@ class ContactSmokeTest(unittest.TestCase):
     def test_missing_captcha_state_names_expected_sftp_path(self):
         smoke = contact_smoke.ContactSmoke(
             {"APP_ROOT_URL": "http://ci-web"},
-            {"MAIL_TO_EMAIL": "ci-test@ci.invalid", "CONTENT_LANGS": "de,es"},
+            {
+                "MAIL_TO_EMAIL": "ci-test@ci.invalid",
+                "CONTENT_LANGS": "de,es",
+            },
+            "/contact",
         )
         sftp = FakeSftpClient({})
 
@@ -89,6 +98,7 @@ class ContactSmokeTest(unittest.TestCase):
 
     def test_reads_app_slot_from_state(self):
         from cli.py.deploy.slot_store import HtaccessSlotFile
+
         files = {
             ".htaccess": HtaccessSlotFile.generate("b"),
             "app-b/public/index.php": (
@@ -98,7 +108,11 @@ class ContactSmokeTest(unittest.TestCase):
         sftp = FakeSftpClient(files)
         smoke = contact_smoke.ContactSmoke(
             {"APP_ROOT_URL": "http://ci-web"},
-            {"MAIL_TO_EMAIL": "ci-test@ci.invalid", "CONTENT_LANGS": "de,es"},
+            {
+                "MAIL_TO_EMAIL": "ci-test@ci.invalid",
+                "CONTENT_LANGS": "de,es",
+            },
+            "/contact",
         )
 
         self.assertEqual(smoke.read_active_app_slot(sftp), "b")
@@ -108,7 +122,11 @@ class ContactSmokeTest(unittest.TestCase):
         sftp = FakeSftpClient(files)
         smoke = contact_smoke.ContactSmoke(
             {"APP_ROOT_URL": "http://ci-web"},
-            {"MAIL_TO_EMAIL": "ci-test@ci.invalid", "CONTENT_LANGS": "de,es"},
+            {
+                "MAIL_TO_EMAIL": "ci-test@ci.invalid",
+                "CONTENT_LANGS": "de,es",
+            },
+            "/contact",
         )
 
         expected = "Aktiver App-Slot fehlt"
@@ -119,7 +137,11 @@ class ContactSmokeTest(unittest.TestCase):
     def test_submits_form_to_deployed_contact_url(self):
         smoke = contact_smoke.ContactSmoke(
             {"APP_ROOT_URL": "http://ci-web/"},
-            {"MAIL_TO_EMAIL": "ci-test@ci.invalid", "CONTENT_LANGS": "de,es"},
+            {
+                "MAIL_TO_EMAIL": "ci-test@ci.invalid",
+                "CONTENT_LANGS": "de,es",
+            },
+            "/contact",
         )
         response = MagicMock(status_code=200)
 
@@ -135,6 +157,70 @@ class ContactSmokeTest(unittest.TestCase):
         self.assertEqual(url, "http://ci-web/contact")
         self.assertEqual(data["captcha_id"], "abc_123")
         self.assertEqual(data["captcha_answer"], "ABC123")
+
+
+class SiteContactPathTest(unittest.TestCase):
+    """Kontaktweg aus der Site-Definition der Konfiguration."""
+
+    def config(self, template):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        path = Path(base.name) / "config.json"
+        path.write_text(
+            json.dumps({"values": {"TEMPLATE_PATH": template}})
+        )
+        return str(path)
+
+    def test_kontaktweg_der_handwerk_vorlage(self):
+        path = contact_smoke.site_contact_path(
+            self.config("vorlagen/handwerk")
+        )
+
+        self.assertEqual("/kontakt", path)
+
+    def test_site_ohne_modul_contact_bricht_ab(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        template = Path(base.name) / "vorlage"
+        (template / "build").mkdir(parents=True)
+        (template / "build/site.yaml").write_text(
+            "pages:\n  - path: /\n"
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "ohne Modul contact"):
+            contact_smoke.site_contact_path(self.config(str(template)))
+
+    def test_fehlende_site_definition_nennt_pfad(self):
+        with self.assertRaisesRegex(
+            RuntimeError, "vorlagen/gibt-es-nicht"
+        ):
+            contact_smoke.site_contact_path(
+                self.config("vorlagen/gibt-es-nicht")
+            )
+
+    def test_main_ohne_konfiguration_endet_mit_exit_1(self):
+        with patch.object(sys, "argv", ["contact_smoke.py"]):
+            self.assertEqual(1, contact_smoke.main())
+
+    def test_postet_an_kontaktweg_der_site(self):
+        smoke = contact_smoke.ContactSmoke(
+            {"APP_ROOT_URL": "http://ci-web/"},
+            {
+                "MAIL_TO_EMAIL": "ci-test@ci.invalid",
+                "CONTENT_LANGS": "de",
+            },
+            "/kontakt",
+        )
+        response = MagicMock(status_code=200)
+
+        with patch.object(
+            contact_smoke.requests, "post", return_value=response
+        ) as post:
+            smoke.submit_contact_form("abc_123", "ABC123")
+
+        self.assertEqual(
+            "http://ci-web/kontakt", post.call_args.args[0]
+        )
 
 
 if __name__ == "__main__":

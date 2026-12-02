@@ -23,6 +23,7 @@ x-ci-pipeline-env: &ci-pipeline-env
   LOG_FORMAT: "${LOG_FORMAT:-}"
   CI_CONTENT_PATH: "${CI_CONTENT_PATH:-}"
   CI_CONTENT_PREPARE_SCRIPT: "${CI_CONTENT_PREPARE_SCRIPT:-}"
+  CI_SITE: "${CI_SITE:-}"
 
 x-ci-runner: &ci-runner
   <<: *ci-base

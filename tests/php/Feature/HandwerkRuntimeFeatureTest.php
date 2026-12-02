@@ -41,12 +41,11 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
         parent::setUp();
         $modules = $this->projectRoot() . '/' . self::HANDWERK
             . '/node_modules';
-        if (!is_dir($modules)) {
-            self::markTestSkipped(
-                self::HANDWERK . '/node_modules fehlt; '
-                    . self::SETUP_HINT
-            );
-        }
+        TemplateDeps::require(
+            $modules,
+            self::HANDWERK . '/node_modules',
+            self::SETUP_HINT
+        );
         $this->copyHandwerk($modules);
         $this->configure([
             'TEMPLATE_PATH' => self::HANDWERK,

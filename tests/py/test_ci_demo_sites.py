@@ -1,0 +1,333 @@
+"""Demo-Sites der CI: Liste, site_cli, Dev-Ablauf, Testfall test-site.
+
+Die Shell-Funktionen aus scripts/pipeline_lib.sh und bin/ci laufen mit
+Platzhaltern für run_step, cli und Python; kein echter CI-Lauf.
+"""
+
+import subprocess
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+LIST = ROOT / "tests/ci/demo-sites.txt"
+HANDWERK_DEMO = "vorlagen/handwerk/demo-site"
+
+
+def bash(script, env=None, cwd=ROOT):
+    return subprocess.run(
+        ["bash", "-c", textwrap.dedent(script)],
+        cwd=cwd,
+        env={"PATH": "/usr/bin:/bin", **(env or {})},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+LIB = r"""
+set -euo pipefail
+. scripts/shell_env.sh
+. scripts/pipeline_lib.sh
+"""
+
+
+class DemoSitesListTest(unittest.TestCase):
+    def list_file(self, text):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        path = Path(base.name) / "sites.txt"
+        path.write_text(text, encoding="utf-8")
+        return str(path)
+
+    def test_versionierte_liste_nennt_handwerk_demo(self):
+        result = bash(LIB + "demo_sites\n")
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn(HANDWERK_DEMO, result.stdout.splitlines())
+        self.assertTrue(LIST.is_file())
+
+    def test_kommentar_und_leerzeilen_zaehlen_nicht(self):
+        path = self.list_file(
+            "# Kopf\n\n  \nvorlagen/a/site\n# vorlagen/b/site\n"
+            "  vorlagen/c/site  \nvorlagen/d/site"
+        )
+
+        result = bash(
+            LIB + "demo_sites\n", {"CI_DEMO_SITES_FILE": path}
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(
+            ["vorlagen/a/site", "vorlagen/c/site", "vorlagen/d/site"],
+            result.stdout.splitlines(),
+        )
+
+    def test_fehlende_liste_ergibt_keine_demo_sites_mit_hinweis(self):
+        result = bash(
+            LIB + "demo_sites\n",
+            {"CI_DEMO_SITES_FILE": "/gibt-es-nicht/sites.txt"},
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout)
+        self.assertIn("/gibt-es-nicht/sites.txt", result.stderr)
+
+    def test_eintrag_ohne_site_ordner_bricht_vor_setup_ab(self):
+        path = self.list_file("# Probe\nvorlagen/gibt-es-nicht/site\n")
+
+        result = bash(
+            LIB
+            + r"""
+            PIPELINE=dev
+            write_pipeline_config_from_stdin() { :; }
+            run_step() { printf 'STEP %s\n' "$1"; }
+            run_pipeline
+            """,
+            {"CI_DEMO_SITES_FILE": path},
+        )
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("vorlagen/gibt-es-nicht/site", result.stderr)
+        self.assertIn(path, result.stderr)
+        self.assertNotIn("STEP", result.stdout)
+
+    def test_eintrag_ohne_site_datei_der_pipeline_bricht_ab(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        site = Path(base.name) / "site"
+        site.mkdir()
+        (site / "preview.yaml").write_text("SITE_NAME: Probe\n")
+        path = self.list_file(f"{site}\n")
+
+        result = bash(
+            LIB + "PIPELINE=dev\nload_demo_sites\n",
+            {"CI_DEMO_SITES_FILE": path},
+        )
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn(f"{site}/dev.yaml", result.stderr)
+
+
+class DevPipelineTest(unittest.TestCase):
+    def test_dev_lauf_richtet_ein_baut_und_prueft_jede_demo_site(self):
+        result = bash(
+            LIB
+            + r"""
+            PIPELINE=dev
+            write_pipeline_config_from_stdin() { :; }
+            run_step() { printf '%s|%s\n' "$1" "${*:2}"; }
+            run_pipeline
+            """
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        steps = [
+            line.split("|", 1) for line in result.stdout.splitlines()
+        ]
+        labels = [label for label, _ in steps]
+        site = HANDWERK_DEMO
+        self.assertEqual(
+            [
+                "Setup (dev)",
+                f"Setup {site} (dev)",
+                "Build (dev)",
+                "Tests",
+                "QA-Tooling-Selbsttest",
+                "HTTP-Smoke lokal",
+                "Link-Check lokal",
+                f"Build {site} (dev)",
+                f"HTTP-Smoke {site}",
+                f"Link-Check {site}",
+            ],
+            labels,
+        )
+        commands = dict(steps)
+        self.assertEqual(
+            f"site_cli {site} setup dev",
+            commands[f"Setup {site} (dev)"],
+        )
+        self.assertEqual(
+            f"site_cli {site} build dev",
+            commands[f"Build {site} (dev)"],
+        )
+        self.assertEqual(
+            "env CI_REQUIRE_TEMPLATE_DEPS=1 composer test",
+            commands["Tests"],
+        )
+        self.assertEqual(
+            "with_dev_server public run_smoke_checks "
+            "var/config/config.json",
+            commands[f"HTTP-Smoke {site}"],
+        )
+
+
+class SiteCliTest(unittest.TestCase):
+    def test_ohne_site_bin_cli(self):
+        result = bash(
+            LIB
+            + r"""
+            cli() { printf 'cli %s\n' "$*"; }
+            site_cli "" build dev
+            """
+        )
+
+        self.assertEqual("cli build dev", result.stdout.strip())
+
+    def test_mit_site_scripts_site_py(self):
+        result = bash(
+            LIB
+            + r"""
+            cli() { printf 'cli %s\n' "$*"; }
+            site_python() { printf 'echo\n'; }
+            site_cli vorlagen/x/site setup dev
+            """
+        )
+
+        self.assertEqual(
+            "scripts/site.py vorlagen/x/site setup dev",
+            result.stdout.strip(),
+        )
+
+    def test_python_ohne_venv_ist_python3(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+
+        result = bash(
+            f". {ROOT}/scripts/pipeline_lib.sh 2>/dev/null || true\n"
+            "site_python\n",
+            cwd=base.name,
+        )
+
+        self.assertEqual("python3", result.stdout.strip())
+
+    def test_python_mit_venv(self):
+        result = bash(LIB + "site_python\n")
+
+        self.assertEqual(".venv/bin/python", result.stdout.strip())
+
+    def test_ci_site_setup_build_und_konfiguration_ueber_site_py(self):
+        result = bash(
+            LIB
+            + r"""
+            PIPELINE=preview
+            CI_SITE=vorlagen/x/site
+            cli() { printf 'cli %s\n' "$*"; }
+            site_python() { printf 'echo\n'; }
+            pipeline_setup ""
+            pipeline_build
+            content_base_path
+            template_base_path
+            """
+        )
+
+        self.assertEqual(
+            [
+                "scripts/site.py vorlagen/x/site setup preview",
+                "scripts/site.py vorlagen/x/site build preview",
+                "scripts/site.py vorlagen/x/site config preview get "
+                "CONTENT_PATH --phase build",
+                "scripts/site.py vorlagen/x/site config preview get "
+                "TEMPLATE_PATH --phase build",
+            ],
+            result.stdout.strip().splitlines(),
+        )
+
+
+class CiTestSiteTest(unittest.TestCase):
+    """bin/ci ohne Aufruf von main: Testfall test-site und Smokes."""
+
+    def setUp(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        app = Path(base.name)
+        (app / "bin").mkdir()
+        text = (ROOT / "bin/ci").read_text(encoding="utf-8").rstrip()
+        self.assertTrue(text.endswith('main "$@"'))
+        (app / "bin/ci").write_text(text[: -len('main "$@"')])
+        (app / "scripts").symlink_to(ROOT / "scripts")
+        self.ci = app / "bin/ci"
+
+    def run_ci(self, script, ci_site=""):
+        return bash(
+            f". {self.ci}\ncd {ROOT}\n. scripts/pipeline_lib.sh\n"
+            + textwrap.dedent(script),
+            {
+                "PIPELINE": "preview",
+                "CI_WORK_BASE": "/tmp",
+                "PIPELINE_RUN_ID": "probe",
+                "CI_SITE": ci_site,
+            },
+        )
+
+    def post_deploy_steps(self, ci_site):
+        result = self.run_ci(
+            r"""
+            run_step() { printf '%s\n' "$1"; }
+            run_post_deploy_checks test-site var/deploy
+            """,
+            ci_site,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        return result.stdout.split()
+
+    def test_mit_ci_site_nur_smtp_und_contact_smoke(self):
+        self.assertEqual(
+            ["SMTP-Smoke", "Contact-Smoke"],
+            self.post_deploy_steps("vorlagen/x/site"),
+        )
+
+    def test_ohne_ci_site_auch_token_und_publish_smoke(self):
+        self.assertEqual(
+            [
+                "SMTP-Smoke",
+                "Contact-Smoke",
+                "Token-Smoke",
+                "Publish-Smoke",
+            ],
+            self.post_deploy_steps(""),
+        )
+
+    def test_contact_smoke_mit_site_und_artefakt_konfiguration(self):
+        result = self.run_ci(
+            r"""
+            cli() { printf 'cli %s\n' "$*"; }
+            site_python() { printf 'echo\n'; }
+            run_contact_smoke var/deploy
+            """,
+            "vorlagen/x/site",
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(
+            "scripts/site.py vorlagen/x/site python preview "
+            "--phase deploy --phase runtime tests/ci/contact_smoke.py "
+            "var/deploy/var/config/config.json",
+            result.stdout.strip(),
+        )
+
+    def test_testfall_test_site_verlangt_ci_site(self):
+        result = self.run_ci("setup_deploy_test_case test-site\n")
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("CI_SITE", result.stderr)
+
+    def test_testfall_test_site_mit_ci_site(self):
+        result = self.run_ci(
+            "setup_deploy_test_case test-site\n", "vorlagen/x/site"
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_unbekannter_testfall_bricht_ab(self):
+        result = self.run_ci(
+            "setup_deploy_test_case test-gibt-es-nicht\n"
+        )
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("unbekannter Testfall", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

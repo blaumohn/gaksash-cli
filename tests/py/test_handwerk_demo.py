@@ -26,6 +26,7 @@ from pathlib import Path
 import yaml
 
 from tests.py.template_app import make_app
+from tests.py.template_deps import require_template_deps
 from tests.py.test_site_wrapper import PREVIEW
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -156,10 +157,11 @@ class HandwerkDemoTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        if not NODE_MODULES.is_dir():
-            raise unittest.SkipTest(
-                f"{HANDWERK}/node_modules fehlt; einmal vorab: {SETUP}"
-            )
+        require_template_deps(
+            NODE_MODULES,
+            f"{HANDWERK}/node_modules",
+            f"einmal vorab: {SETUP}",
+        )
         cls._base = tempfile.TemporaryDirectory()
         cls.app = make_app(cls._base.name, "vorlagen/karriere")
         template = cls.app / HANDWERK

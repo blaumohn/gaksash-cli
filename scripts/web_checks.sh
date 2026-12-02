@@ -16,20 +16,24 @@ smoke_http_page_contains() {
   fi
 }
 
+# Smoke-Prüfung gegen BASE für die Site aus CONFIG (kompilierte
+# Konfiguration des Builds oder Artefakts): Wege aus der Site-Definition
+# (SMOKE_SITE) und Sprachen aus derselben Konfiguration.
 run_smoke_checks() {
-  local base="${1%/}"
-  local content_langs="${CONTENT_LANGS:-$(cli config "$PIPELINE" get CONTENT_LANGS --phase build)}"
+  local config="${1:?config fehlt}" base="${2%/}" site content_langs
 
-  PLAYWRIGHT_BASE_URL="$base" CONTENT_LANGS="$content_langs" npm run qa:smoke
+  site="$(site_paths_json "$config")" || return 1
+  content_langs="$(compiled_config_value CONTENT_LANGS "$config")" || return 1
+  PLAYWRIGHT_BASE_URL="$base" SMOKE_SITE="$site" \
+    CONTENT_LANGS="$content_langs" npm run qa:smoke
 }
 
 run_artifact_html_accessibility_checks() {
   local deploy_dir="${1:?deploy_dir fehlt}"
-  local content_langs
-  content_langs="$(cli config "$PIPELINE" get CONTENT_LANGS --phase build)"
 
   run_html_quality_checks "$deploy_dir/var/cache/html"
-  CONTENT_LANGS="$content_langs" with_dev_server "$deploy_dir/public" run_accessibility_checks
+  with_dev_server "$deploy_dir/public" run_accessibility_checks \
+    "$deploy_dir/var/config/config.json"
 }
 
 run_html_quality_checks() {
@@ -39,9 +43,34 @@ run_html_quality_checks() {
 }
 
 run_accessibility_checks() {
-  local base="${1%/}"
+  local config="${1:?config fehlt}" base="${2%/}" site content_langs
 
-  PLAYWRIGHT_BASE_URL="$base" CONTENT_LANGS="$CONTENT_LANGS" npm run qa:a11y
+  site="$(site_paths_json "$config")" || return 1
+  content_langs="$(compiled_config_value CONTENT_LANGS "$config")" || return 1
+  PLAYWRIGHT_BASE_URL="$base" SMOKE_SITE="$site" \
+    CONTENT_LANGS="$content_langs" npm run qa:a11y
+}
+
+# Wege der Site als JSON (scripts/site-paths.py).
+site_paths_json() {
+  .venv/bin/python scripts/site-paths.py "${1:?config fehlt}"
+}
+
+# Wert KEY aus den values einer kompilierten Konfiguration.
+compiled_config_value() {
+  local key="${1:?key fehlt}" config="${2:?config fehlt}"
+
+  # PHP-Code in einfachen Anführungszeichen: $ gehört PHP, nicht der Shell.
+  # shellcheck disable=SC2016
+  php -r '
+    $data = json_decode((string) file_get_contents($argv[1]), true);
+    $value = $data["values"][$argv[2]] ?? "";
+    if (!is_scalar($value) || (string) $value === "") {
+        fwrite(STDERR, "{$argv[2]} fehlt in {$argv[1]}\n");
+        exit(1);
+    }
+    echo $value;
+  ' "$config" "$key"
 }
 
 run_link_checks() {

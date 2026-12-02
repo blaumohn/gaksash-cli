@@ -1,11 +1,14 @@
-"""Ausführbares Gerüst nennt weder die Karriere-Wurzel noch
-abgelöste Quellorte.
+"""Ausführbares Gerüst nennt weder die Vorlagen-Wurzeln (Karriere,
+Handwerk) noch den Ordner einer Demo-Site noch abgelöste Quellorte.
 
 Geprüft werden PHP, Python, Shell, JS (auch unter public/) und
 Befehle in Paketdateien, auch wenn ein Pfad aus Segmenten
 zusammengesetzt ist ('src', 'resources', 'templates' oder
 'src' . '/resources'). Zulässig sind Konfiguration, Vorlage, Doku
 und Tests. Die öffentliche JS-Ausgabe ist keine Quellreferenz.
+
+Welche Demo-Sites die CI baut, steht in tests/ci/demo-sites.txt; der
+Listenname ist zulässig, der Ordnername demo-site nicht.
 
 Den Kontakt-Pfad erklärt die Vorlage in ihrer Site-Definition; das
 Gerüst nennt ihn nicht als Zeichenkette. Der Modulname contact bleibt
@@ -20,6 +23,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 TEMPLATE_ROOT = "vorlagen/karriere"
+TEMPLATE_ROOTS = [TEMPLATE_ROOT, "vorlagen/handwerk"]
+# Ordnername einer Demo-Site, nicht der Listenname demo-sites.txt.
+DEMO_SITE = r"demo-site(?:[^s]|$)"
 REPLACED_SOURCES = [
     "src/resources/build/build-plan.yaml",
     "src/resources/build/site.yaml",
@@ -32,13 +38,21 @@ REPLACED_SOURCES = [
     "src/resources/error",
     "src/resources/lang-select",
     "src/resources/fixtures",
-    *(f"src/cli/php/Site/{name}.php" for name in [
-        "BlogIndexRenderer", "BlogPostRenderer", "BlogRendererBase",
-        "ContactContentRenderer", "CvContentRenderer", "ErrorRenderer",
-        "HomeContentRenderer", "LangSelectRenderer",
-        "SiteFooterRenderer",
-        "SiteHeaderRenderer",
-    ]),
+    *(
+        f"src/cli/php/Site/{name}.php"
+        for name in [
+            "BlogIndexRenderer",
+            "BlogPostRenderer",
+            "BlogRendererBase",
+            "ContactContentRenderer",
+            "CvContentRenderer",
+            "ErrorRenderer",
+            "HomeContentRenderer",
+            "LangSelectRenderer",
+            "SiteFooterRenderer",
+            "SiteHeaderRenderer",
+        ]
+    ),
     "src/Http/Cv/CvContent.php",
     "src/Http/Cv/CvViewModelBuilder.php",
     "src/Http/Contact/ContactContent.php",
@@ -51,7 +65,8 @@ CONTACT_PATH = re.compile(r"""["']/contact(?=["'/?\s]|$)""")
 
 
 def boundary_pattern():
-    parts = [re.escape(TEMPLATE_ROOT)]
+    parts = [re.escape(root) for root in TEMPLATE_ROOTS]
+    parts.append(DEMO_SITE)
     for source in REPLACED_SOURCES:
         # Ohne führendes src/: auch 'resources', 'templates' trifft.
         tail = source.split("/", 1)[1]
@@ -67,9 +82,17 @@ def joined_segments(text):
 
 def scaffold_files():
     listed = subprocess.run(
-        ["git", "ls-files", "--cached", "--others",
-         "--exclude-standard"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
+        [
+            "git",
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.split()
     for rel in sorted(set(listed)):
         top = rel.split("/", 1)[0]
@@ -80,8 +103,9 @@ def scaffold_files():
             continue
         if rel.startswith("src/resources/pipeline-config/"):
             continue
-        if (top in ("bin", "scripts")
-                or rel.endswith(EXECUTABLE_SUFFIXES)):
+        if top in ("bin", "scripts") or rel.endswith(
+            EXECUTABLE_SUFFIXES
+        ):
             yield rel
 
 
@@ -108,6 +132,21 @@ class ScaffoldBoundaryTest(unittest.TestCase):
             with self.subTest(sample=sample):
                 self.assertTrue(pattern.search(joined_segments(sample)))
         self.assertIsNone(pattern.search("public/js/cv/tag-breite.js"))
+
+    def test_pattern_finds_handwerk_and_demo_site_folder(self):
+        pattern = boundary_pattern()
+        samples = [
+            "site.py vorlagen/handwerk/demo-site build dev",
+            "os.path.join(root, 'vorlagen', 'handwerk')",
+            "SITE=demo-site",
+            "cd demo-site/",
+        ]
+        for sample in samples:
+            with self.subTest(sample=sample):
+                self.assertTrue(first_match(pattern, sample))
+        self.assertIsNone(
+            first_match(pattern, 'list="tests/ci/demo-sites.txt"')
+        )
         self.assertIsNone(
             pattern.search(joined_segments("'resources', 'schemas'"))
         )

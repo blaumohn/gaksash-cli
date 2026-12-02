@@ -11,14 +11,27 @@ export class A11yQa {
     return raw.split(',').map(l => l.trim()).filter(Boolean);
   }
 
+  // Wege der gebauten Site: JSON aus scripts/site-paths.py in SMOKE_SITE
+  // ({"pages": [...], "contact": WEG oder null}).
+  static site() {
+    const raw = process.env.SMOKE_SITE;
+    if (!raw) {
+      throw new Error('SMOKE_SITE muss explizit gesetzt sein');
+    }
+    const site = JSON.parse(raw);
+    if (!Array.isArray(site.pages) || site.pages.length === 0) {
+      throw new Error('SMOKE_SITE ohne Wege in pages');
+    }
+    return { pages: site.pages, contact: site.contact ?? null };
+  }
+
   static pages() {
-    const langs = this.langs();
-    const langPages = langs.map(l => ({ path: `/cv?lang=${l}`, name: `public CV ${l}` }));
-    return [
-      { path: '/', name: 'home' },
-      ...langPages,
-      { path: '/contact', name: 'contact form' }
-    ];
+    const site = this.site();
+    const pages = site.pages.map(path => ({ path, name: `page ${path}` }));
+    if (site.contact) {
+      pages.push({ path: site.contact, name: `contact form ${site.contact}` });
+    }
+    return pages;
   }
 
   static launchOptions() {

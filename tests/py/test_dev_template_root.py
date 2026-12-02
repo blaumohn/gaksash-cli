@@ -27,6 +27,7 @@ from tests.py.template_app import (  # noqa: E402
     make_app,
     template_root_error,
 )
+from tests.py.template_deps import require_template_deps  # noqa: E402
 
 TEMPLATE = "vorlagen/andere"
 HANDWERK = "vorlagen/handwerk"
@@ -274,6 +275,20 @@ def contains(path, text):
     return text in read(path)
 
 
+def rewrite_until(path, text, done, every=3.0):
+    """done(); sonst path alle every Sekunden mit text neu schreiben."""
+    if done():
+        return True
+    now = time.monotonic()
+    if now - _REWRITTEN.get(path, 0.0) >= every:
+        path.write_text(text, encoding="utf-8")
+        _REWRITTEN[path] = now
+    return False
+
+
+_REWRITTEN = {}
+
+
 def http_status(url):
     """Status von GET url; Accept-Language vermeidet die Sprachwahl."""
     request = urllib.request.Request(
@@ -419,11 +434,11 @@ class HandwerkDevServerTest(unittest.TestCase):
     """Dev-Server der Handwerk-Demo über scripts/site.py start dev."""
 
     def setUp(self):
-        if not NODE_MODULES.is_dir():
-            self.skipTest(
-                f"{HANDWERK}/node_modules fehlt; einmal vorab: "
-                f"{HANDWERK_SETUP}"
-            )
+        require_template_deps(
+            NODE_MODULES,
+            f"{HANDWERK}/node_modules",
+            f"einmal vorab: {HANDWERK_SETUP}",
+        )
         self._base = tempfile.TemporaryDirectory()
         self.addCleanup(self._base.cleanup)
         self.app = make_app(self._base.name, "vorlagen/karriere")
@@ -566,13 +581,23 @@ class CssWatchScriptTest(unittest.TestCase):
                     wait_for(css_out.is_file, 30), log.read_text()
                 )
                 css_in = app / TEMPLATE / "build/assets/css/cv/base.css"
-                css_in.write_text(
+                changed = (
                     css_in.read_text()
                     + ".cv-marker-84442 { color: red; }\n"
                 )
+                # postcss --watch registriert den Beobachter erst nach
+                # dem ersten Build; eine Änderung davor geht verloren.
+                # Deshalb die Änderung bis zur Übernahme wiederholen.
                 self.assertTrue(
                     wait_for(
-                        lambda: contains(css_out, "cv-marker-84442"), 30
+                        lambda: rewrite_until(
+                            css_in,
+                            changed,
+                            lambda: contains(
+                                css_out, "cv-marker-84442"
+                            ),
+                        ),
+                        60,
                     ),
                     log.read_text(),
                 )
