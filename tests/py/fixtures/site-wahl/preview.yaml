@@ -1,0 +1,5 @@
+# Test-Site für scripts/site.py (app-844.4.16): andere Vorlagenwurzel
+# und eigener Anzeigename. Keine Geheimnisse, keine Deploy-Werte.
+TEMPLATE_PATH: vorlagen/andere-wurzel
+SITE_NAME: "Site-Wahl Demo"
+CONTENT_PATH: vorlagen/andere-wurzel/fixtures

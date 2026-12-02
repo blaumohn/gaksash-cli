@@ -85,6 +85,32 @@ die CI-Geheimnisse und das Deploy-Ziel.
   bestehenden .local/prod.yaml bricht cli config prod init ab und lässt sie
   unverändert; cli config prod lint meldet dann den fehlenden Wert, und der
   Mensch ergänzt SITE_NAME selbst.
+  Zweite Site im selben Repo (nur Stufe 2): Eine Site unterscheidet sich
+  von einer anderen nur in Werten wie TEMPLATE_PATH, SITE_NAME und
+  CONTENT_PATH. Der Wrapper scripts/site.py (Aufruf mit dem Python aus
+  .venv: site.py ORDNER BEFEHL PIPELINE [ARGUMENTE]) liest die
+  versionierte Site-Datei ORDNER/<pipeline>.yaml und ruft bin/cli BEFEHL PIPELINE mit diesen
+  Werten als --overrides auf; Gerüst, Manifest und Bibliothek bleiben
+  unverändert. Die Site-Datei ist eine flache YAML-Zuordnung KEY: WERT
+  ohne Gruppen, nur mit Variablen des Manifests und nur mit Werten vom
+  Typ Zeichenkette oder Zahl (Zahlen gehen als Zeichenkette an bin/cli);
+  bool (auch yes, no, on, off), null, Liste, Zuordnung, Datum, eine leere
+  Datei oder eine Datei ohne Zuordnung lehnt der Wrapper mit Exit 1 ab,
+  ohne bin/cli zu starten. Sie enthält keine Geheimnisse. Die Site-Werte
+  kommen als Quelle cli und gewinnen daher über die Pipeline-Datei und
+  die lokale Schicht (cli > local > file); Schlüssel, die die Site-Datei
+  nicht setzt, kommen weiter aus der Pipeline-Datei und aus
+  .local/<pipeline>.yaml des App-Roots. Die lokale Schicht ist für alle
+  Sites eines App-Roots gemeinsam. Ein im Aufruf angegebenes --overrides
+  (flaches JSON-Objekt mit Zeichenketten- oder Zahlwerten) führt der
+  Wrapper mit den Site-Werten zusammen, dessen Werte gewinnen; so kommen
+  Geheimnisse und Deploy-Werte aus dem Aufruf oder aus .local. bin/cli
+  erhält genau ein --overrides; Exit-Code, stdout und stderr stammen von
+  bin/cli. Die Ausgaben bleiben gemeinsam: var/config/config.json,
+  var/cache/html und public/ gehören zum App-Root, ein Build über den
+  Wrapper ersetzt die Ausgaben des vorigen Builds, je App-Root ist eine
+  Site zur Zeit gebaut. start lehnt der Wrapper ab, weil dev.py bei
+  Änderungen ohne Site-Werte neu baut (Durchreichen in app-844.4.6).
 - Stand: gebaut
 - Beleg:
   - Code: `src/resources/pipeline-config/manifest.yaml`,
@@ -98,12 +124,15 @@ die CI-Geheimnisse und das Deploy-Ziel.
     Kopfzeile aus SITE_NAME in
     `vorlagen/karriere/php/Site/SiteHeaderRenderer.php`, Weitergabe im Deploy
     in `.github/workflows/deploy.yml`.
+    Wahl einer zweiten Site in `scripts/site.py`.
   - Test: `tests/php/ConfigCompiledTest.php`, `tests/php/ConfigCommandTest.php`,
     `tests/php/PipelineCommandConfigTest.php`, `tests/php/TemplateRootTest.php`,
     `tests/php/Feature/TemplateRootFeatureTest.php`,
     `tests/php/SiteHeaderRendererTest.php`,
     `tests/php/Setup/TemplateNodeDependenciesTest.php`,
-    `tests/php/Feature/SetupTemplateNodeFeatureTest.php`
+    `tests/php/Feature/SetupTemplateNodeFeatureTest.php`,
+    `tests/py/test_site_wrapper.py` mit der Test-Site
+    `tests/py/fixtures/site-wahl/preview.yaml`
 
 ### V2 Build → Runtime
 

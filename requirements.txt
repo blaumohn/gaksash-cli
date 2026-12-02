@@ -10,3 +10,4 @@ pytest>=8.0,<9
 hypothesis>=6.0,<7
 tree-sitter>=0.23,<1
 tree-sitter-bash>=0.23,<1
+pyyaml>=6.0,<7
