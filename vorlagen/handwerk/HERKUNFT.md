@@ -26,8 +26,8 @@ Gekürzt oder angepasst übernommen:
 - `src/components/ui/icons/icons.ts`: nur die Zeichen `menu`, `close`,
   `moon` und `sun`.
 - `src/components/sections/navbar&footer/Navbar.astro`: Anzeigename aus
-  `BUILD_SITE_NAME` statt Logo, Links auf Startseite und Leistungsseite
-  unter `BUILD_BASE_PATH`; ohne Anmeldung, Sprachauswahl und Mega-Menü.
+  `BUILD_SITE_NAME` statt Logo, Links auf Startseite, Leistungsseite und
+  Werkstückseite unter `BUILD_BASE_PATH`; ohne Anmeldung, Sprachauswahl und Mega-Menü.
 - `src/components/sections/navbar&footer/FooterSection.astro`:
   Öffnungszeiten aus `oeffnungszeiten.yaml`, Anzeigename und
   Copyright-Zeile; ohne Linklisten, Newsletter-Formular, Social-Links und
@@ -41,6 +41,10 @@ Gekürzt oder angepasst übernommen:
   `src/components/sections/services/HighlightsSection.astro`: Auswahl der
   hervorgehobenen Leistungen mit Preis und Link auf die Leistungsseite;
   ohne Bild und Zeichen.
+- Kartenraster aus `src/components/sections/pricing/PricingSection.astro`
+  als `src/components/sections/work/WorkSection.astro`: je Werkstück
+  Bild, Titel, Beschreibung und Link auf die Leistung aus
+  `werkstuecke/*.yaml`.
 - `src/components/sections/landing/HeroSection.astro`: Titel und Text als
   reiner Text; ohne Bild, Bewertungsblock und Schaltflächen.
 - `src/components/Meta.astro`: Titel, Beschreibung und Open-Graph-Grundwerte;
@@ -53,8 +57,9 @@ Gekürzt oder angepasst übernommen:
 - `astro.config.mjs`, `tsconfig.json`, `package.json`: siehe unten.
 
 Neu in dieser Vorlage: `build.mjs`, `src/pages/[lang]/index.astro`,
-`src/pages/[lang]/leistungen.astro`, `src/lib/format.ts`, `build/`, `fixtures/`, `demo-site/`, `.gitignore`, `package-lock.json`
-und diese Datei.
+`src/pages/[lang]/leistungen.astro`, `src/pages/[lang]/werkstuecke.astro`,
+`src/lib/format.ts`, `build/`, `fixtures/`, `demo-site/`, `.gitignore`,
+`package-lock.json` und diese Datei.
 
 ## Art der Änderungen
 
@@ -81,4 +86,19 @@ und diese Datei.
   Leistungen und Preise aus `leistungen.yaml`, Öffnungszeiten aus
   `oeffnungszeiten.yaml` unter `BUILD_CONTENT_PATH`, geprüft gegen die
   Schemas unter `build/schemas/`. Preise stehen als Cent-Betrag (EUR) im
-  Inhalt und werden je Sprache formatiert.
+  Inhalt und werden je Sprache formatiert. Werkstücke stehen je Datei
+  unter `werkstuecke/`; `build.mjs` kopiert ihre Bilder aus
+  `werkstuecke/bilder/` byte-gleich nach
+  `BUILD_PUBLIC_DIR/media/werkstuecke/` (public-Ausgabe `media/`), ohne
+  Bildbearbeitung.
+
+## Demo-Bilder
+
+Die Bilder der Demo-Werkstücke unter `fixtures/werkstuecke/bilder/`
+(`halbschuh-absatz.svg`, `sneaker-sohle.svg`,
+`stiefel-reissverschluss.svg`) sind für diese Vorlage selbst erzeugte
+SVG-Zeichnungen: je ein Schuh vor und nach der Reparatur. Sie zeigen
+keinen echten Betrieb, enthalten keine Fotos und nichts aus ScrewFast.
+
+- Lizenz: CC0 1.0 (Public Domain Dedication),
+  https://creativecommons.org/publicdomain/zero/1.0/

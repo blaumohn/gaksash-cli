@@ -1,7 +1,9 @@
 """Handwerk-Vorlage: echter Build der Demo-Site über scripts/site.py.
 
-Startseite und Leistungsseite je Sprache, Preise je Sprache formatiert,
-Öffnungszeiten in der Fußzeile; Fehlerfälle mit Kopien des Demo-Inhalts.
+Startseite, Leistungsseite und Werkstückseite je Sprache, Preise je
+Sprache formatiert, Öffnungszeiten in der Fußzeile, Bilder der
+Werkstücke byte-gleich unter public/media/werkstuecke/; Fehlerfälle mit
+Kopien des Demo-Inhalts.
 
 Der Wrapper läuft aus <app>/scripts/site.py mit cwd = app gegen das
 echte bin/cli; die Vorlage liegt im temporären App-Root als Kopie ohne
@@ -35,6 +37,9 @@ SETUP = (
     "--overrides '<Pflichtwerte wie PREVIEW>'"
 )
 URL = re.compile(r'\b(?:src|href)="([^"]*)"')
+IMG = re.compile(r"<img\b[^>]*>")
+ATTR = re.compile(r'\s(src|alt)="([^"]*)"')
+MEDIA = "media/werkstuecke/"
 TAG = re.compile(r"<[^>]+>")
 CLOSED = {"de": "geschlossen", "en": "closed"}
 DAY_NAMES = {
@@ -97,6 +102,22 @@ def price(cents, lang):
     return "€" + amount
 
 
+def images(html):
+    """img-Elemente als Liste von (src, alt), alt mit aufgelösten
+    Entitäten; fehlt ein Attribut, ist der Wert None."""
+    found = []
+    for tag in IMG.findall(html):
+        attrs = dict(ATTR.findall(tag))
+        alt = attrs.get("alt")
+        found.append(
+            (
+                attrs.get("src"),
+                None if alt is None else html_lib.unescape(alt),
+            )
+        )
+    return found
+
+
 def footer_text(html):
     footer = re.search(r"<footer\b.*?</footer>", html, re.S)
     return visible_text(footer.group(0)) if footer else ""
@@ -137,6 +158,13 @@ class HandwerkDemoTest(unittest.TestCase):
         cls.hours = read_yaml(
             template / "fixtures/oeffnungszeiten.yaml"
         )
+        cls.works = {
+            path.name: read_yaml(path)
+            for path in sorted(
+                (template / "fixtures/werkstuecke").glob("*.yaml")
+            )
+        }
+        cls.pictures = template / "fixtures/werkstuecke/bilder"
         pages = read_yaml(template / "build/site.yaml")["pages"]
         cls.paths = {page["path"] for page in pages}
 
@@ -159,6 +187,20 @@ class HandwerkDemoTest(unittest.TestCase):
             lang: self.page(folder, lang).read_text(encoding="utf-8")
             for lang in LANGS
         }
+
+    def assert_work_build_fails(self, name, file, change, remove=None):
+        """Build mit geänderter Kopie eines Werkstücks (remove: Datei,
+        die in der Kopie entfällt); Exit ungleich 0, keine
+        Werkstückseite. Liefert geänderte Datei und Ausgabe."""
+        content, target = self.content_copy(name, file, change)
+        if remove is not None:
+            (content / remove).unlink()
+        page = self.page("werkstuecke", "de")
+        page.unlink(missing_ok=True)
+        code, output = self.build(CONTENT_PATH=str(content))
+        self.assertNotEqual(0, code, output)
+        self.assertFalse(page.exists())
+        return target, output
 
     def content_copy(self, name, file, change):
         """Kopie des Demo-Inhalts im App-Root; change ändert die Daten
@@ -352,6 +394,110 @@ class HandwerkDemoTest(unittest.TestCase):
         self.assertNotEqual(0, code, output)
         self.assertIn("oeffnungszeiten.yaml", output)
         self.assertRegex(output, r"\btag di\b")
+
+    def test_demo_site_builds_work_page_per_language(self):
+        self.assertIn("/werkstuecke", self.paths)
+        self.assertGreaterEqual(len(self.works), 3)
+        pages = self.assert_built(
+            "werkstuecke", APP_BASE_PATH="/unter/"
+        )
+        for lang, html in pages.items():
+            with self.subTest(lang=lang):
+                self.assertRegex(html, rf'<html[^>]*\slang="{lang}"')
+                main = re.search(r"<main\b.*?</main>", html, re.S)
+                self.assertIsNotNone(main)
+                text = visible_text(main.group(0))
+                shown = dict(images(main.group(0)))
+                for name, work in self.works.items():
+                    self.assertIn(work["titel"][lang], text, name)
+                    self.assertIn(
+                        work["beschreibung"][lang], text, name
+                    )
+                    url = f"/unter/{MEDIA}{work['bild']}"
+                    self.assertIn(url, shown, name)
+                    self.assertEqual(work["bild_alt"][lang], shown[url])
+
+    def test_work_images_are_published_unchanged(self):
+        pages = self.assert_built(
+            "werkstuecke", APP_BASE_PATH="/unter/"
+        )
+        for lang, html in pages.items():
+            with self.subTest(lang=lang):
+                urls = [src for src, _ in images(html) if src]
+                self.assertEqual(len(self.works), len(urls))
+                for url in urls:
+                    self.assertTrue(
+                        url.startswith(f"/unter/{MEDIA}"), url
+                    )
+                    target = self.app / "public" / url[len("/unter/") :]
+                    source = self.pictures / Path(url).name
+                    self.assertTrue(target.is_file(), url)
+                    self.assertEqual(
+                        source.read_bytes(), target.read_bytes()
+                    )
+
+    def test_navigation_links_work_page_on_every_page(self):
+        for folder in ("home", "leistungen", "werkstuecke"):
+            pages = self.assert_built(folder, APP_BASE_PATH="/unter/")
+            for lang, html in pages.items():
+                with self.subTest(page=folder, lang=lang):
+                    header = re.search(
+                        r"<header\b.*?</header>", html, re.S
+                    )
+                    self.assertIsNotNone(header)
+                    self.assertIn(
+                        'href="/unter/werkstuecke"', header.group(0)
+                    )
+
+    def test_missing_work_image_fails_build(self):
+        name, work = next(iter(self.works.items()))
+        target, output = self.assert_work_build_fails(
+            "inhalt-bild-fehlt",
+            f"werkstuecke/{name}",
+            lambda _: None,
+            remove=f"werkstuecke/bilder/{work['bild']}",
+        )
+        self.assertIn(str(target), output)
+        self.assertIn(work["bild"], output)
+
+    def test_image_with_wrong_extension_stops_before_build_script(self):
+        name = next(iter(self.works))
+
+        def change(data):
+            data["bild"] = "schuh.gif"
+
+        content, target = self.content_copy(
+            "inhalt-bild-endung", f"werkstuecke/{name}", change
+        )
+        self.assert_schema_stop(
+            content, target, "werkstueck.schema.json", "werkstuecke"
+        )
+
+    def test_unknown_service_in_work_fails_build(self):
+        name = next(iter(self.works))
+
+        def change(data):
+            data["leistung"] = "schuhe-faerben"
+
+        target, output = self.assert_work_build_fails(
+            "inhalt-leistung-unbekannt", f"werkstuecke/{name}", change
+        )
+        self.assertIn(str(target), output)
+        self.assertIn("schuhe-faerben", output)
+
+    def test_work_without_english_alt_text_fails_build(self):
+        name = next(iter(self.works))
+
+        def change(data):
+            del data["bild_alt"]["en"]
+
+        target, output = self.assert_work_build_fails(
+            "inhalt-alt-ohne-en", f"werkstuecke/{name}", change
+        )
+        self.assertIn(str(target), output)
+        self.assertRegex(
+            output, r"bild_alt: kein Text für Sprache en\b"
+        )
 
 
 if __name__ == "__main__":

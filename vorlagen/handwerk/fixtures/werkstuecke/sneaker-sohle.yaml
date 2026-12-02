@@ -1,0 +1,13 @@
+# Demo-Werkstück (erfundenes Schuh-Studio, kein echter Betrieb).
+# Schema: build/schemas/werkstueck.schema.json; Bild unter bilder/.
+titel:
+  de: Sneaker mit geklebter Sohle
+  en: Sneaker with a reglued sole
+beschreibung:
+  de: Die Sohle hatte sich an der Spitze gelöst. Nach dem Kleben und Pressen über Nacht hält sie wieder dicht.
+  en: The sole had come loose at the toe. After gluing and pressing overnight it holds tight again.
+bild: sneaker-sohle.svg
+bild_alt:
+  de: Zeichnung eines Sneakers vor und nach der Reparatur, links mit offener Sohle an der Spitze, rechts mit geschlossener Sohle.
+  en: Drawing of a sneaker before and after the repair, on the left with the sole open at the toe, on the right with the sole closed.
+leistung: sohle-kleben

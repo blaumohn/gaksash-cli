@@ -16,3 +16,11 @@ export function formatPrice(cents: number, lang: string): string {
 export function pageUrl(path: string): string {
   return `${import.meta.env.BASE_URL.replace(/\/$/, '')}${path}`;
 }
+
+/**
+ * URL eines Bilds aus der public-Ausgabe media/ (z. B.
+ * `werkstuecke/schuh.svg`) mit BUILD_BASE_PATH als Präfix.
+ */
+export function mediaUrl(file: string): string {
+  return pageUrl(`/media/${file}`);
+}

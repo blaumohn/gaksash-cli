@@ -37,6 +37,18 @@ declare module 'virtual:handwerk/site' {
       }[];
       hinweis?: Texte;
     };
+    /**
+     * Werkstücke aus werkstuecke/*.yaml, sortiert nach Dateiname; id ist
+     * der Dateiname ohne .yaml, bild liegt unter media/werkstuecke/.
+     */
+    werkstuecke: {
+      id: string;
+      titel: Texte;
+      beschreibung: Texte;
+      bild: string;
+      bild_alt: Texte;
+      leistung?: string;
+    }[];
   };
   export default site;
 }

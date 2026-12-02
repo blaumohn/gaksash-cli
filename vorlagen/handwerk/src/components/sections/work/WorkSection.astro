@@ -1,0 +1,59 @@
+---
+import site from 'virtual:handwerk/site';
+import { mediaUrl, pageUrl } from '@/lib/format';
+
+/**
+ * Werkstücke aus werkstuecke/*.yaml: je Werkstück Bild mit alt-Text,
+ * Titel, Beschreibung und, falls angegeben, ein Link auf die Leistung.
+ * Abgeleitet aus dem Kartenraster des Preisabschnitts (ServicesSection).
+ * Das Bild ist ein schlichtes img aus der public-Ausgabe media/, ohne
+ * Bildbearbeitung durch Astro.
+ */
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const { lang, copy: t } = Astro.locals;
+const leistungen = new Map(site.leistungen.map(item => [item.id, item]));
+---
+
+<section class="mx-auto max-w-[85rem] px-4 py-10 sm:px-6 lg:px-8 lg:py-14 2xl:max-w-full">
+  {/* Section heading */}
+  <div class="mx-auto mb-10 max-w-2xl text-center lg:mb-14">
+    <h1 class="text-2xl font-bold tracking-tight text-balance text-neutral-800 md:text-4xl md:leading-tight dark:text-neutral-200">
+      {title}
+    </h1>
+  </div>
+  {/* One card per piece of work */}
+  <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    {site.werkstuecke.map(item => {
+      const leistung = item.leistung ? leistungen.get(item.leistung) : undefined;
+      return (
+        <li id={item.id} class="flex flex-col overflow-hidden rounded-xl bg-gray-800">
+          <img
+            src={mediaUrl(`werkstuecke/${item.bild}`)}
+            alt={item.bild_alt[lang]}
+            class="w-full bg-neutral-100"
+            loading="lazy"
+          />
+          <div class="flex grow flex-col p-6">
+            <h2 class="text-xl font-bold text-neutral-100">{item.titel[lang]}</h2>
+            <p class="mt-2 grow text-indigo-200">{item.beschreibung[lang]}</p>
+            {leistung && (
+              <p class="mt-4 text-sm text-neutral-300">
+                {t.work.service}:{' '}
+                <a
+                  class="underline hover:text-neutral-100"
+                  href={`${pageUrl('/leistungen')}#${leistung.id}`}
+                >
+                  {leistung.titel[lang]}
+                </a>
+              </p>
+            )}
+          </div>
+        </li>
+      );
+    })}
+  </ul>
+</section>

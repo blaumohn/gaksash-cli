@@ -11,12 +11,17 @@ export const de = {
     label: 'Hauptnavigation',
     home: 'Start',
     services: 'Leistungen',
+    work: 'Werkstücke',
   },
   services: {
     title: 'Leistungen und Preise',
     highlights: 'Ausgewählte Leistungen',
     all: 'Alle Leistungen und Preise',
     price: 'Preis',
+  },
+  work: {
+    title: 'Werkstücke aus unserer Werkstatt',
+    service: 'Leistung',
   },
   hours: {
     title: 'Öffnungszeiten',

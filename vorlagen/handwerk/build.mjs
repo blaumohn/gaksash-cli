@@ -2,26 +2,32 @@
 //
 // Aufruf durch das Gerüst (cwd = App-Root): node vorlagen/handwerk/build.mjs
 // Liest nur BUILD_CONTENT_PATH, BUILD_LANGS, BUILD_BASE_PATH, BUILD_OUT_DIR,
-// BUILD_PUBLIC_DIR und BUILD_SITE_NAME. Liest start.yaml, leistungen.yaml
-// und oeffnungszeiten.yaml unter BUILD_CONTENT_PATH (Schemas prüft das
-// Gerüst vorher; hier: Text je Sprache, jeder tag höchstens einmal). Baut
-// mit Astro (Programm-API, base = BUILD_BASE_PATH) je Sprache
-// BUILD_OUT_DIR/home/<lang>/index.html und
-// BUILD_OUT_DIR/leistungen/<lang>/index.html und legt die Assets unter
-// BUILD_PUBLIC_DIR/_astro/ ab. Astro schreibt Ausgabe und Cache in einen
-// temporären Ordner unter var/ des App-Roots.
+// BUILD_PUBLIC_DIR und BUILD_SITE_NAME. Liest start.yaml, leistungen.yaml,
+// oeffnungszeiten.yaml und werkstuecke/*.yaml (nicht rekursiv) unter
+// BUILD_CONTENT_PATH (Schemas prüft das Gerüst vorher; hier: Text je
+// Sprache, jeder tag höchstens einmal, leistung eines Werkstücks ist eine
+// id aus leistungen.yaml, Bilddatei werkstuecke/bilder/<bild> liegt vor).
+// Baut mit Astro (Programm-API, base = BUILD_BASE_PATH) je Sprache
+// BUILD_OUT_DIR/home/<lang>/index.html,
+// BUILD_OUT_DIR/leistungen/<lang>/index.html und
+// BUILD_OUT_DIR/werkstuecke/<lang>/index.html, legt die Assets unter
+// BUILD_PUBLIC_DIR/_astro/ ab und kopiert die Bilder der Werkstücke
+// byte-gleich nach BUILD_PUBLIC_DIR/media/werkstuecke/. Astro schreibt
+// Ausgabe und Cache in einen temporären Ordner unter var/ des App-Roots.
 // Fehler: Exit-Code 1 und Meldung auf stderr.
 
 import { existsSync } from 'node:fs';
 import {
+  copyFile,
   cp,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   rm,
   symlink,
 } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
@@ -31,10 +37,15 @@ const ASSETS = '_astro';
 const START_FILE = 'start.yaml';
 const LEISTUNGEN_FILE = 'leistungen.yaml';
 const OEFFNUNGSZEITEN_FILE = 'oeffnungszeiten.yaml';
+const WERKSTUECKE_DIR = 'werkstuecke';
+const BILDER_DIR = 'bilder';
+/** Ziel der Werkstückbilder unter BUILD_PUBLIC_DIR (public-Ausgabe media/). */
+const MEDIA_WERKSTUECKE = join('media', 'werkstuecke');
 /** Seiten der Vorlage: Ordner unter Astros dist/<lang>/ → Ordner in BUILD_OUT_DIR. */
 const PAGES = [
   ['', 'home'],
   ['leistungen', 'leistungen'],
+  ['werkstuecke', 'werkstuecke'],
 ];
 
 class BuildError extends Error {}
@@ -153,6 +164,74 @@ function checkOeffnungszeiten(oeffnungszeiten, langs) {
   }
 }
 
+/**
+ * Werkstücke: je Datei *.yaml direkt in werkstuecke/ ein Eintrag mit id
+ * aus dem Dateinamen, sortiert nach Dateiname wie beim Gerüst.
+ */
+async function readWerkstuecke(contentPath) {
+  const dir = join(contentPath, WERKSTUECKE_DIR);
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch (error) {
+    throw new BuildError(`${dir}/: nicht lesbar (${error.message})`);
+  }
+  const names = entries
+    .filter(entry => entry.isFile() && entry.name.endsWith('.yaml'))
+    .map(entry => entry.name)
+    .sort();
+  const werkstuecke = [];
+  for (const name of names) {
+    const content = await readContent(dir, name);
+    werkstuecke.push({ ...content, id: name.slice(0, -'.yaml'.length) });
+  }
+  return werkstuecke;
+}
+
+/**
+ * Text je Sprache, leistung ist eine id aus leistungen.yaml, die
+ * Bilddatei liegt unter werkstuecke/bilder/. Liefert je Werkstück den
+ * Weg der Bildquelle.
+ */
+function checkWerkstuecke(werkstuecke, leistungen, contentPath, langs) {
+  const ids = new Set(
+    listOf(leistungen, 'leistungen').map(item => item?.id)
+  );
+  const bilder = join(contentPath, WERKSTUECKE_DIR, BILDER_DIR);
+  return werkstuecke.map(({ file, data }) => {
+    checkTexts(
+      file,
+      [
+        ['titel', data.titel],
+        ['beschreibung', data.beschreibung],
+        ['bild_alt', data.bild_alt],
+      ],
+      langs
+    );
+    if (data.leistung !== undefined && !ids.has(data.leistung)) {
+      throw new BuildError(
+        `${file}: leistung ${data.leistung} ist keine id aus ${LEISTUNGEN_FILE}`
+      );
+    }
+    const source = join(bilder, String(data.bild));
+    if (!existsSync(source)) {
+      throw new BuildError(
+        `${file}: Bild ${data.bild} fehlt (erwartet: ${source})`
+      );
+    }
+    return source;
+  });
+}
+
+/** Bilder byte-gleich nach BUILD_PUBLIC_DIR/media/werkstuecke/. */
+async function copyBilder(sources, publicDir) {
+  const target = join(publicDir, MEDIA_WERKSTUECKE);
+  await mkdir(target, { recursive: true });
+  for (const source of sources) {
+    await copyFile(source, join(target, basename(source)));
+  }
+}
+
 function checkCopy(langs) {
   for (const lang of langs) {
     if (!existsSync(join(ROOT, 'src', 'copy', `${lang}.ts`))) {
@@ -193,6 +272,8 @@ async function main() {
   checkStart(start, langs);
   checkLeistungen(leistungen, langs);
   checkOeffnungszeiten(oeffnungszeiten, langs);
+  const werkstuecke = await readWerkstuecke(contentPath);
+  const bilder = checkWerkstuecke(werkstuecke, leistungen, contentPath, langs);
   checkCopy(langs);
   const site = {
     name: siteName,
@@ -200,6 +281,7 @@ async function main() {
     start: start.data,
     leistungen: leistungen.data.leistungen,
     oeffnungszeiten: oeffnungszeiten.data,
+    werkstuecke: werkstuecke.map(({ id, data }) => ({ id, ...data })),
   };
 
   // Astro verschiebt Dateien aus einem Ordner unter dem Arbeitsordner in
@@ -246,6 +328,7 @@ async function main() {
       throw new BuildError(`Astro hat keine Assets unter ${ASSETS}/ erzeugt`);
     }
     await cp(assets, join(publicDir, ASSETS), { recursive: true });
+    await copyBilder(bilder, publicDir);
   } finally {
     await rm(work, { recursive: true, force: true });
   }

@@ -11,12 +11,17 @@ export const en = {
     label: 'Main navigation',
     home: 'Home',
     services: 'Services',
+    work: 'Our work',
   },
   services: {
     title: 'Services and prices',
     highlights: 'Selected services',
     all: 'All services and prices',
     price: 'Price',
+  },
+  work: {
+    title: 'Work from our workshop',
+    service: 'Service',
   },
   hours: {
     title: 'Opening hours',

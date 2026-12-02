@@ -6,3 +6,5 @@ pages:
     artifact: home/{lang}/index.html
   - path: /leistungen
     artifact: leistungen/{lang}/index.html
+  - path: /werkstuecke
+    artifact: werkstuecke/{lang}/index.html
