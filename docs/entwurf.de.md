@@ -324,6 +324,29 @@ die CI-Geheimnisse und das Deploy-Ziel.
   Ordner braucht mindestens eine Datei *.yaml. Die Meldung nennt Eintrag,
   Schema und Pfad; alle Bindungen werden geprüft. Zwei Einträge dürfen
   dasselbe Schema binden; ohne schemas prüft ein Befehl keinen Inhalt.
+  Der optionale Schlüssel watch eines command-Eintrags listet Quellen der
+  Vorlage, die der Dev-Server zusätzlich beobachtet: Pfade relativ zur
+  Vorlagenwurzel, mit abschließendem / ein Ordner (rekursiv), sonst eine
+  Datei, z. B. watch: ["src/", "build/", "build.mjs"]. Beim Laden
+  ungültig sind wie bei public absolute Pfade (auch Laufwerk oder
+  Schema), leere Segmente und die Segmente . und ..; die Meldung nennt
+  Eintrag und Pfad. Die Existenz prüft der Build nicht.
+  php bin/cli template <PIPELINE> watch [--overrides JSON] gibt je Zeile
+  einen absoluten Pfad aus (Einträge, dann Pfade in erklärter
+  Reihenfolge, Ordner ohne /); ohne watch gibt er nichts aus (Exit 0),
+  ein fehlender Pfad endet mit Exit 1 und einer Meldung auf stderr, die
+  Eintrag und Pfad nennt. Den Build-Plan wertet nur PHP aus.
+  Der Dev-Server (bin/cli start, src/cli/py/dev/dev.py) beobachtet den
+  ganzen Ordner CONTENT_PATH rekursiv (jede Datei), templates/ der
+  Vorlage (*.twig), falls vorhanden, die CSS-Eingänge aus
+  build/assets/css/entries.json und jeden Pfad aus template dev watch;
+  jede Änderung baut mit build dev site neu. Ein fehlender watch-Pfad
+  beendet dev.py vor dem Start des PHP-Servers mit Exit 1 und der
+  Meldung. Ein --overrides von bin/cli start geht an dev.py und an jeden
+  seiner Aufrufe von bin/cli, so dass Neubauten dieselben Site-Werte
+  verwenden wie der Start; scripts/site.py ORDNER start dev startet so
+  eine zweite Site. Lese-Ereignisse lösen keinen Neubau aus, und ein
+  Build schreibt nichts unter die beobachteten Pfade.
   Das Kontakt-Modul liest Felder und Regeln aus dem Formularschema der
   Vorlage (je Feld Name, Art text, email oder textarea, Pflicht). Die
   CAPTCHA-Felder captcha_id und captcha_answer gehören dem Gerüst und
@@ -367,8 +390,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
   Grund; fehlt die Sprachauswahl oder die Fehlerseite für 429, antwortet
   die Runtime über den ErrorHandler mit 500. Die Paketierung kopiert
   templates/ der Vorlage und var/cache/templates nur, wenn vorhanden.
-- Stand: fehlt als vollständige Deklaration: Renderer-Liste und Seiten
-  deklariert; Dev-Beobachter und Navigationspfade noch verstreut.
+- Stand: fehlt als vollständige Deklaration: Renderer-Liste, Seiten und
+  Beobachtungspfade (watch) deklariert; Navigationspfade noch verstreut.
 - Beleg:
   - Code: Renderer-Liste in `vorlagen/karriere/build/build-plan.yaml` mit Schema
     `src/resources/schemas/build-plan.schema.json`, geladen von
@@ -410,10 +433,13 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/cli/php/Site/SiteBuildService.php`.
     Die Auslieferung übernehmen `src/Http/Actions/PageAction.php` und
     `src/Http/Middleware/TokenViewMiddleware.php`.
-    Beobachter in `src/cli/py/dev/dev.py` (setup_watchers) für die
-    gewählte Vorlagenwurzel; Paketierung der Site-Definition und, falls
+    Beobachter in `src/cli/py/dev/dev.py` (setup_watchers) und
+    `src/cli/py/dev/watchers/` für die gewählte Vorlagenwurzel, watch-Pfade
+    aus `src/cli/php/Site/BuildPlan.php` über template watch in
+    `src/cli/php/Command/TemplateCommand.php`; Paketierung der Site-Definition und, falls
     vorhanden, der Twig-Quellen in den App-Slot in `scripts/pipeline_lib.sh`.
   - Test: `tests/php/Feature/BuildPlanFeatureTest.php`,
+    `tests/php/Feature/BuildPlanWatchFeatureTest.php`,
     `tests/php/Feature/CommandBuilderFeatureTest.php`,
     `tests/php/Feature/CommandContentFeatureTest.php`,
     `tests/php/Feature/SiteDefinitionFeatureTest.php`,
@@ -432,7 +458,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `tests/php/Feature/RuntimeHtmlBuildFeatureTest.php`,
     `tests/py/test_template_boundary.py`,
     `tests/py/test_template_slot_apache.py`, `tests/py/test_dev_template_root.py`,
-    `tests/py/test_verify_artifact.py`
+    `tests/py/test_site_wrapper.py`, `tests/py/test_verify_artifact.py`
 
 ### V5 Deploy
 
@@ -460,7 +486,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 ## Offen
 
-- V4: Dev-Beobachter in `src/cli/py/dev/dev.py` und fest verdrahtete
-  Navigationspfade in `vorlagen/karriere/php/Site/SiteHeaderRenderer.php` (`$routes`).
+- V4: fest verdrahtete Navigationspfade in
+  `vorlagen/karriere/php/Site/SiteHeaderRenderer.php` (`$routes`).
 - V6: Aufgabennamen und Handler tragen Lebenslauf-Namen statt
   inhaltsneutraler Namen.

@@ -2,6 +2,7 @@
 
 namespace App\Cli\Command;
 
+use App\Cli\Site\BuildPlan;
 use App\Cli\Site\SiteValidateService;
 use App\Cli\Util\TemplateCssScript;
 use App\Http\TemplateRoot;
@@ -11,15 +12,17 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Filesystem\Path;
 
 #[AsCommand(
     name: 'template',
-    description: 'Vorlage-Operationen (validate, lint-css, root).'
+    description: 'Vorlage-Operationen '
+        . '(validate, lint-css, root, watch).'
 )]
 final class TemplateCommand extends BasePipelinePhaseCommand
 {
-    private const USAGE =
-        'Usage: template <PIPELINE> [validate|lint-css|root [WERT]]';
+    private const USAGE = 'Usage: template <PIPELINE> '
+        . '[validate|lint-css|root [WERT]|watch]';
 
     protected function commandPhase(): string
     {
@@ -31,7 +34,8 @@ final class TemplateCommand extends BasePipelinePhaseCommand
         $this->addArgument(
             'task',
             InputArgument::OPTIONAL,
-            'Subtask (validate, lint-css, root)'
+            'Subtask (validate, lint-css, root, watch: '
+                . 'absolute watch-Pfade des Build-Plans je Zeile)'
         )->addArgument(
             'value',
             InputArgument::OPTIONAL,
@@ -56,6 +60,9 @@ final class TemplateCommand extends BasePipelinePhaseCommand
                 $input->getArgument('value'),
                 $output
             );
+        }
+        if ($task === 'watch') {
+            return $this->runWatch($output);
         }
         $output->writeln('<error>' . self::USAGE . '</error>');
         return Command::FAILURE;
@@ -119,6 +126,58 @@ final class TemplateCommand extends BasePipelinePhaseCommand
         }
         $output->writeln($resolved, OutputInterface::OUTPUT_RAW);
         return Command::SUCCESS;
+    }
+
+    /**
+     * watch-Pfade aus dem Build-Plan der Vorlagenwurzel aus
+     * TEMPLATE_PATH der Phase build: je Zeile ein absoluter Pfad
+     * (Ordner ohne abschließendes /) in der Reihenfolge der Einträge
+     * und Pfade. Ein fehlender Pfad bricht ab, bevor etwas ausgegeben
+     * wird.
+     */
+    private function runWatch(OutputInterface $output): int
+    {
+        try {
+            $root = TemplateRoot::resolve(
+                $this->appRoot(),
+                $this->commandConfig()->get(TemplateRoot::KEY)
+            );
+            $paths = $this->watchTargets(
+                BuildPlan::load($this->appRoot(), $root),
+                $root
+            );
+        } catch (\RuntimeException $e) {
+            $this->errorOutput($output)->writeln(
+                $e->getMessage(),
+                OutputInterface::OUTPUT_RAW
+            );
+            return Command::FAILURE;
+        }
+        foreach ($paths as $path) {
+            $output->writeln($path, OutputInterface::OUTPUT_RAW);
+        }
+        return Command::SUCCESS;
+    }
+
+    /** @return list<string> */
+    private function watchTargets(BuildPlan $plan, string $root): array
+    {
+        $targets = [];
+        foreach ($plan->watchPaths() as $watch) {
+            ['number' => $number, 'path' => $path] = $watch;
+            $isDir = str_ends_with($path, '/');
+            $target = Path::join($root, rtrim($path, '/'));
+            $exists = $isDir ? is_dir($target) : is_file($target);
+            if (!$exists) {
+                $kind = $isDir ? 'Ordner' : 'Datei';
+                throw new \RuntimeException(
+                    "Build-Plan, Eintrag {$number}: watch-Pfad {$path} "
+                        . "fehlt ({$kind} {$target})"
+                );
+            }
+            $targets[] = $target;
+        }
+        return $targets;
     }
 
     private function errorOutput(

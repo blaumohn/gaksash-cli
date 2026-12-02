@@ -15,7 +15,8 @@ use Symfony\Component\Yaml\Yaml;
  * Ein optionaler Einstieg autoload.php der Vorlage wird vor der Prüfung
  * der Renderer-Klassen eingebunden. public-Ausgaben der Befehle werden
  * beim Laden auf Form, Reservierung und Überschneidung geprüft, ihre
- * Inhaltsbindungen (schemas) auf Schemaname, Schemadatei und Pfad.
+ * Inhaltsbindungen (schemas) auf Schemaname, Schemadatei und Pfad, ihre
+ * Beobachtungspfade für den Dev-Server (watch) auf die Form.
  */
 final class BuildPlan
 {
@@ -32,7 +33,8 @@ final class BuildPlan
      *     |array{
      *         number: int, argv: list<string>, outputs: list<string>,
      *         public: list<PublicOutput>,
-     *         bindings: list<ContentBinding>
+     *         bindings: list<ContentBinding>,
+     *         watch: list<string>
      *     }
      * > $entries
      */
@@ -119,6 +121,26 @@ final class BuildPlan
             }
         }
         return $outputs;
+    }
+
+    /**
+     * Erklärte watch-Pfade in Dateireihenfolge: Eintrag und Pfad
+     * relativ zur Vorlagenwurzel, wie erklärt (Ordner mit /).
+     *
+     * @return list<array{number: int, path: string}>
+     */
+    public function watchPaths(): array
+    {
+        $paths = [];
+        foreach ($this->entries as $entry) {
+            foreach ($entry['watch'] ?? [] as $path) {
+                $paths[] = [
+                    'number' => $entry['number'],
+                    'path' => $path,
+                ];
+            }
+        }
+        return $paths;
     }
 
     /**
@@ -210,7 +232,8 @@ final class BuildPlan
      *     |array{
      *         number: int, argv: list<string>, outputs: list<string>,
      *         public: list<PublicOutput>,
-     *         bindings: list<ContentBinding>
+     *         bindings: list<ContentBinding>,
+     *         watch: list<string>
      *     }
      */
     private static function entry(
@@ -250,7 +273,47 @@ final class BuildPlan
             'outputs' => $outputs,
             'public' => $public,
             'bindings' => $bindings,
+            'watch' => self::commandWatch(
+                $entry['command'],
+                $number,
+                $planPath
+            ),
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $command
+     * @return list<string>
+     */
+    private static function commandWatch(
+        array $command,
+        int $number,
+        string $planPath
+    ): array {
+        $watch = [];
+        foreach ($command['watch'] ?? [] as $path) {
+            $watch[] = self::watchPath($path, $number, $planPath);
+        }
+        return $watch;
+    }
+
+    /**
+     * Beobachtungspfad relativ zur Vorlagenwurzel, Form wie public;
+     * die Existenz prüft erst template watch.
+     */
+    private static function watchPath(
+        string $path,
+        int $number,
+        string $planPath
+    ): string {
+        $reason = PublicOutput::invalidReason($path);
+        if ($reason !== null) {
+            throw new \RuntimeException(
+                "Build-Plan, Eintrag {$number}: watch-Pfad {$path} "
+                    . "ungültig ({$reason}) ({$planPath})"
+            );
+        }
+        return $path;
     }
 
     /** @param array{schema: string, content: string} $binding */

@@ -320,10 +320,50 @@ class SiteErrorTest(AppCase):
             SITE, text="--overrides", extra=["--overrides"]
         )
 
-    def test_start_is_rejected(self):
-        self.assert_rejected(
-            SITE, "start", "preview", text="app-844.4.6"
-        )
+
+# Ersatz für bin/cli: gibt die Argumente als JSON aus.
+FAKE_CLI = "<?php echo json_encode(array_slice($argv, 1));\n"
+
+
+class SiteStartTest(unittest.TestCase):
+    """start ist ein normaler Befehl: Site-Werte als --overrides."""
+
+    def test_start_passes_site_values_as_overrides(self):
+        with tempfile.TemporaryDirectory() as base:
+            app = make_app(base, TEMPLATE)
+            (app / "bin/cli").write_text(FAKE_CLI, encoding="utf-8")
+            site = Path(base) / "site"
+            site.mkdir()
+            (site / "dev.yaml").write_text(SITE_FILE, encoding="utf-8")
+            result = run_site(
+                app,
+                site,
+                "start",
+                "dev",
+                "--port",
+                "18091",
+                "--overrides",
+                '{"SITE_NAME": "Aufruf"}',
+            )
+            self.assertEqual(
+                0, result.returncode, result.stdout + result.stderr
+            )
+            values = {
+                "TEMPLATE_PATH": TEMPLATE,
+                "SITE_NAME": "Aufruf",
+                "CONTENT_PATH": f"{TEMPLATE}/fixtures",
+            }
+            self.assertEqual(
+                [
+                    "start",
+                    "dev",
+                    "--port",
+                    "18091",
+                    "--overrides="
+                    + json.dumps(values, ensure_ascii=False),
+                ],
+                json.loads(result.stdout),
+            )
 
 
 class SiteExitCodeTest(AppCase):

@@ -39,6 +39,10 @@ final class StartCommand extends BasePipelineCommand
         }
         $port = $input->getOption('port');
         $args = $port === null ? [] : ['--port', (string) $port];
+        $overrides = $input->getOption('overrides');
+        if ($overrides !== null) {
+            $args = [...$args, '--overrides', (string) $overrides];
+        }
         return $this->pythonRunner()
             ->runScript(self::SCRIPT, $values, $args);
     }

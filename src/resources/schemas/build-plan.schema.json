@@ -42,6 +42,11 @@
                     "minItems": 1,
                     "items": { "type": "string", "minLength": 1 }
                   },
+                  "watch": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "type": "string", "minLength": 1 }
+                  },
                   "schemas": {
                     "type": "array",
                     "minItems": 1,

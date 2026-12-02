@@ -10,6 +10,12 @@ Wrapper reicht die Werte als --overrides (Quelle cli) an bin/cli;
 ein im Aufruf angegebenes --overrides wird zusammengeführt, dessen
 Werte gewinnen. Exit-Code, stdout und stderr stammen von bin/cli.
 
+Jeder Befehl von bin/cli ist zulässig, auch start: der Dev-Server
+erhält die Site-Werte als --overrides und baut damit auch bei
+Änderungen neu (weitere Argumente wie --port gehen unverändert mit).
+
+    .venv/bin/python scripts/site.py ORDNER start dev --port 8090
+
 Nur Stufe 2: Gerüst, Manifest und Bibliothek bleiben unverändert.
 """
 
@@ -131,11 +137,6 @@ def command_line(argv):
     if len(argv) < 3:
         raise SiteError(USAGE)
     folder, command, pipeline, *extra = argv
-    if command == "start":
-        raise SiteError(
-            "start wird nicht unterstützt: dev.py baut bei Änderungen "
-            "ohne Site-Werte neu; Durchreichen folgt in app-844.4.6"
-        )
     values = site_values(
         Path(folder) / f"{pipeline}.yaml", manifest_keys()
     )

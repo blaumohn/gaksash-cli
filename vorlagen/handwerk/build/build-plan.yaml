@@ -1,6 +1,8 @@
 # Build-Plan der Handwerk-Vorlage: ein Befehl baut alle Seiten, das
 # Kontaktformular mit Bestätigung, die Sprachauswahl, die Fehlerseite
-# und die 404-Seite mit Astro.
+# und die 404-Seite mit Astro. watch nennt die Quellen der Vorlage, die
+# der Dev-Server zusätzlich zu CONTENT_PATH beobachtet (der Build schreibt
+# nichts darunter; Astro legt .astro/ außerhalb davon an).
 # Schema: src/resources/schemas/build-plan.schema.json
 builders:
   - command:
@@ -15,6 +17,7 @@ builders:
         - "error-not-found.{lang}.html"
         - "sprachauswahl.html"
       public: ["_astro/", "media/"]
+      watch: ["src/", "build/", "build.mjs", "astro.config.mjs"]
       schemas:
         - schema: start.schema.json
           content: start.yaml

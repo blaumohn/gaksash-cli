@@ -4,9 +4,13 @@ import os
 import sys
 
 from cli.py.dev.process_supervisor import ProcessSupervisor
-from cli.py.dev.watchers import css, template_root
+from cli.py.dev.watchers import css, template_root, watch_paths
 from cli.py.dev.watchers.file_watcher import FileWatcher
-from cli.py.dev.watchers.schedule import schedule_twig, schedule_yaml
+from cli.py.dev.watchers.schedule import (
+    schedule_content,
+    schedule_twig,
+    schedule_watch_paths,
+)
 from cli.py.pipeline_cfg import PipelineCfg
 from cli.py.util.log import Logger
 from cli.py.util.run_helpers import run
@@ -26,16 +30,17 @@ def main():
         root_path = resolve_root_path()
         os.chdir(root_path)
 
+        # Vorlage und watch-Pfade vor Build und PHP-Server: ein
+        # fehlender watch-Pfad beendet dev.py, bevor ein Server läuft.
+        sources = WatchSources.resolve(root_path, args.overrides)
+
         ensure_initial_build(args, root_path)
 
         supervisor = ProcessSupervisor()
         supervisor.install_signal_handlers()
 
         start_php_server(root_path, supervisor, args.port)
-        file_watcher = setup_watchers(
-            supervisor,
-            root_path
-        )
+        file_watcher = setup_watchers(supervisor, root_path, sources)
 
         exit_code = supervisor.run(file_watcher)
         sys.exit(exit_code)
@@ -71,8 +76,15 @@ def parse_args(argv=None):
         type=port_value,
         default=DEFAULT_PORT,
         help=(
-            f"Port des PHP-Servers auf {HOST}"
-            " (Vorgabe: %(default)s)."
+            f"Port des PHP-Servers auf {HOST} (Vorgabe: %(default)s)."
+        ),
+    )
+    parser.add_argument(
+        "--overrides",
+        default=None,
+        help=(
+            "Config-Overrides als JSON; geht an jeden Aufruf von"
+            " bin/cli (build, template watch)."
         ),
     )
     return parser.parse_args(argv)
@@ -82,30 +94,50 @@ def resolve_root_path():
     return os.path.realpath(ROOT_PATH)
 
 
+class WatchSources:
+    """Beobachtete Quellen und Site-Werte der Neubauten."""
+
+    def __init__(self, template, content_path, paths, overrides):
+        self.template = template
+        self.content_path = content_path
+        self.paths = paths
+        self.overrides = overrides
+
+    @classmethod
+    def resolve(cls, root_path, overrides=None):
+        cfg = PipelineCfg("build")
+        template = template_root.resolve(
+            root_path, cfg.get("TEMPLATE_PATH")
+        )
+        paths = watch_paths.resolve(root_path, DEV_PIPELINE, overrides)
+        content_path = resolve_path(root_path, cfg.get("CONTENT_PATH"))
+        return cls(template, content_path, paths, overrides)
+
+
 def ensure_initial_build(args, root_path):
     if args.build:
-        run_cv_build(root_path)
+        run_cv_build(root_path, args.overrides)
 
 
-def setup_watchers(supervisor, root_path):
-    cfg = PipelineCfg("build")
-    template = template_root.resolve(
-        root_path, cfg.get("TEMPLATE_PATH")
-    )
-    start_css_watch(supervisor, template)
+def setup_watchers(supervisor, root_path, sources):
+    start_css_watch(supervisor, sources.template)
     file_watcher = FileWatcher()
-    data_path = resolve_yaml_input(root_path, cfg)
 
     def build_fn(build_root):
-        run_cv_build(build_root)
+        # Ein gescheiterter Neubau (etwa halb gespeicherter Inhalt)
+        # beendet die Beobachtung nicht; die nächste Änderung baut neu.
+        try:
+            run_cv_build(build_root, sources.overrides)
+        except RuntimeError as exc:
+            logger.error(str(exc))
 
-    schedule_yaml(
-        file_watcher,
-        root_path,
-        data_path,
-        build_fn
+    schedule_content(
+        file_watcher, root_path, sources.content_path, build_fn
     )
-    schedule_twig(file_watcher, root_path, template, build_fn)
+    schedule_twig(file_watcher, root_path, sources.template, build_fn)
+    schedule_watch_paths(
+        file_watcher, root_path, sources.paths, build_fn
+    )
     file_watcher.start()
     return file_watcher
 
@@ -131,12 +163,6 @@ def start_css_watch(supervisor, template):
         supervisor.start(f"css-{index}", cmd)
 
 
-def resolve_yaml_input(root_path, cfg: PipelineCfg):
-    content_path = cfg.get("CONTENT_PATH")
-    resolved = resolve_path(root_path, content_path)
-    return os.path.join(resolved, "lebenslauf")
-
-
 def resolve_path(root_path, value):
     if not value:
         return value
@@ -145,9 +171,16 @@ def resolve_path(root_path, value):
     return os.path.join(root_path, value)
 
 
-def run_cv_build(root_path):
+def run_cv_build(root_path, overrides=None):
     run(
-        ["php", "bin/cli", "build", DEV_PIPELINE, "site"],
+        [
+            "php",
+            "bin/cli",
+            "build",
+            DEV_PIPELINE,
+            "site",
+            *watch_paths.overrides_args(overrides),
+        ],
         cwd=root_path,
     )
 

@@ -116,7 +116,7 @@ final class TemplateRootCommandTest extends TestCase
         self::assertSame(1, $tester->getStatusCode());
         self::assertStringContainsString(
             'Usage: template <PIPELINE> '
-                . '[validate|lint-css|root [WERT]]',
+                . '[validate|lint-css|root [WERT]|watch]',
             $tester->getDisplay()
         );
     }
