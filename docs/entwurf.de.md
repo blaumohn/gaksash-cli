@@ -144,6 +144,22 @@ die CI-Geheimnisse und das Deploy-Ziel.
   Wrapper ersetzt die Ausgaben des vorigen Builds, je App-Root ist eine
   Site zur Zeit gebaut. start lehnt der Wrapper ab, weil dev.py bei
   Änderungen ohne Site-Werte neu baut (Durchreichen in app-844.4.6).
+  Quelle der Bibliothek pipeline-config-spec/lib (Entwicklerwerkzeug):
+  `scripts/set-config-spec-repo.py` patcht im Ordner der composer.json
+  require (je Paket gemischt) und repositories (ersetzt) aus einem
+  Eintrag einer JSON-Liste von Quellen, etwa ein lokaler Worktree über
+  ein path-Repository oder GitHub über vcs. Die Liste liegt außerhalb
+  des Repos unter
+  $XDG_CONFIG_HOME/shared-hosting-site-toolkit/config-spec-repos.json;
+  ist XDG_CONFIG_HOME nicht gesetzt, leer oder relativ, gilt
+  ~/.config/shared-hosting-site-toolkit/config-spec-repos.json.
+  Ein Pfad als Argument hat Vorrang. Im Repo
+  liegt nur das Beispiel `scripts/config-spec-repos.example.json` ohne
+  Rechnerpfade. --entry N wählt den N-ten Eintrag ohne Rückfrage, sonst
+  fragt das Skript nach der Nummer. Danach läuft composer update für das
+  Paket, mit --no-install nur für composer.lock, mit --no-update gar
+  nicht. Fehlt die Liste oder ist der Eintrag ungültig, endet das
+  Skript mit Exit 1 und lässt composer.json unverändert.
 - Stand: gebaut
 - Beleg:
   - Code: `src/resources/pipeline-config/manifest.yaml`,
@@ -158,6 +174,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `vorlagen/karriere/php/Site/SiteHeaderRenderer.php`, Weitergabe im Deploy
     in `.github/workflows/deploy.yml`.
     Wahl einer zweiten Site in `scripts/site.py`.
+    Quelle der Bibliothek in `scripts/set-config-spec-repo.py` mit
+    dem Beispiel `scripts/config-spec-repos.example.json`.
   - Test: `tests/php/ConfigCompiledTest.php`, `tests/php/ConfigCommandTest.php`,
     `tests/php/PipelineCommandConfigTest.php`, `tests/php/TemplateRootTest.php`,
     `tests/php/Feature/TemplateRootFeatureTest.php`,
@@ -165,7 +183,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `tests/php/Setup/TemplateNodeDependenciesTest.php`,
     `tests/php/Feature/SetupTemplateNodeFeatureTest.php`,
     `tests/py/test_site_wrapper.py` mit der Test-Site
-    `tests/py/fixtures/site-wahl/preview.yaml`
+    `tests/py/fixtures/site-wahl/preview.yaml`,
+    `tests/py/test_set_config_spec_repo.py`
 
 ### V2 Build → Runtime
 

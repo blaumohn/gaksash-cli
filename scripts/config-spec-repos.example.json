@@ -1,0 +1,33 @@
+{
+  "entry": [
+    {
+      "desc": "Lokaler Worktree (path, ../pipeline-config-spec-php)",
+      "composer": {
+        "require": {
+          "pipeline-config-spec/lib": "@dev"
+        },
+        "repositories": [
+          {
+            "type": "path",
+            "url": "../pipeline-config-spec-php"
+          }
+        ]
+      }
+    },
+    {
+      "desc": "GitHub main (vcs)",
+      "composer": {
+        "require": {
+          "pipeline-config-spec/lib": "dev-main@dev"
+        },
+        "repositories": [
+          {
+            "type": "vcs",
+            "url":
+              "https://github.com/blaumohn/pipeline-config-spec-php"
+          }
+        ]
+      }
+    }
+  ]
+}
