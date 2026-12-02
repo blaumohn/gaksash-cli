@@ -23,11 +23,14 @@ final class SiteDefinition
      * @param array<
      *     string, array{form: string, sent: string}
      * > $moduleHtml Modulname => Artefaktpfade bei view html
+     * @param array{lang_select: string, error: string}|null $views
+     *     Artefaktpfade der Laufzeitseiten; null ohne Block views
      */
     private function __construct(
         private readonly array $pages,
         private readonly array $modules,
-        private readonly array $moduleHtml
+        private readonly array $moduleHtml,
+        private readonly ?array $views
     ) {
     }
 
@@ -102,7 +105,8 @@ final class SiteDefinition
         return new self(
             array_values($pages),
             $modules,
-            self::loadModuleHtml($data)
+            self::loadModuleHtml($data),
+            self::loadViews($data)
         );
     }
 
@@ -164,6 +168,24 @@ final class SiteDefinition
             ];
         }
         return $html;
+    }
+
+    /**
+     * Artefaktpfade der Laufzeitseiten; das Schema hat Pflicht und Form
+     * schon geprüft.
+     *
+     * @param object $data geprüfte Site-Definition
+     * @return array{lang_select: string, error: string}|null
+     */
+    private static function loadViews(object $data): ?array
+    {
+        if (!isset($data->views)) {
+            return null;
+        }
+        return [
+            'lang_select' => $data->views->lang_select,
+            'error' => $data->views->error,
+        ];
     }
 
     private static function duplicatePath(
@@ -229,6 +251,18 @@ final class SiteDefinition
     public function moduleHtml(string $module): ?array
     {
         return $this->moduleHtml[$module] ?? null;
+    }
+
+    /**
+     * Artefaktpfade der Laufzeitseiten unter var/cache/html, wenn die
+     * Vorlage den Block views erklärt: Sprachauswahl ohne Platzhalter,
+     * Fehlerseite mit {lang}. Ohne Block null (Darstellung per Twig).
+     *
+     * @return array{lang_select: string, error: string}|null
+     */
+    public function views(): ?array
+    {
+        return $this->views;
     }
 
     /** @return list<array{path: string, artifact: string, token_view: bool}> */

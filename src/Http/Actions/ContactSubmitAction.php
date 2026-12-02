@@ -7,7 +7,6 @@ use App\Http\Contact\ContactForm;
 use App\Http\Contact\ContactMessages;
 use App\Http\Contact\ContactView;
 use App\Http\ResponseHelper;
-use App\Http\View\PageViewBuilder;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -73,14 +72,11 @@ final class ContactSubmitAction
     private function renderRateLimit(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $lang = (string) $request->getAttribute('lang');
-        $base = PageViewBuilder::base(
-            $this->context->htmlCache->getHeaderFragmentForLang($lang),
-            $this->context->htmlCache->getFooterFragmentForLang($lang)
+        $html = $this->context->pageView->error(
+            $lang,
+            $this->messages->text('rate_limited_title', $lang),
+            $this->messages->text('rate_limited_text', $lang)
         );
-        $html = $this->context->twig->render('error.html.twig', [
-            'title' => $this->messages->text('rate_limited_title', $lang),
-            'message' => $this->messages->text('rate_limited_text', $lang),
-        ] + $base);
         return ResponseHelper::html($response, $html, 429);
     }
 

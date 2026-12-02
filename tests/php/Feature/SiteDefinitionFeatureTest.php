@@ -364,6 +364,102 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
         self::assertSame('/blog/kontakt', $site->modulePath('contact'));
     }
 
+    public function testKarriereDeclaresNoViews(): void
+    {
+        $site = SiteDefinition::load(
+            $this->projectTemplateRoot(),
+            $this->projectRoot()
+        );
+
+        self::assertNull($site->views());
+    }
+
+    public function testViewsDeliverArtifactPaths(): void
+    {
+        $views = [
+            'lang_select' => 'sprachwahl/index.html',
+            'error' => 'fehler/{lang}/500.html',
+        ];
+        $site = $this->loadDefinition([
+            'pages' => [
+                ['path' => '/', 'artifact' => 'home/{lang}.html'],
+            ],
+            'views' => $views,
+        ]);
+
+        self::assertSame($views, $site->views());
+    }
+
+    /** @param array<string, mixed> $views Block views der Definition */
+    #[DataProvider('invalidViews')]
+    public function testRejectsInvalidViews(array $views): void
+    {
+        try {
+            $this->loadDefinition([
+                'pages' => [
+                    ['path' => '/', 'artifact' => 'home/{lang}.html'],
+                ],
+                'views' => $views,
+            ]);
+            self::fail('RuntimeException erwartet');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString(
+                'Site-Definition ungültig ('
+                    . $this->root . self::SITE_FILE,
+                $e->getMessage()
+            );
+            self::assertStringContainsString('views', $e->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function invalidViews(): iterable
+    {
+        $ok = [
+            'lang_select' => 'lang-select.html',
+            'error' => 'error/{lang}.html',
+        ];
+        yield 'lang_select mit ..' => [
+            ['lang_select' => '../lang-select.html'] + $ok,
+        ];
+        yield 'error mit ..' => [['error' => 'a/../{lang}.html'] + $ok];
+        yield 'lang_select absolut' => [
+            ['lang_select' => '/lang-select.html'] + $ok,
+        ];
+        yield 'error absolut mit Backslash' => [
+            ['error' => '\\error\\{lang}.html'] + $ok,
+        ];
+        yield 'error mit Laufwerk' => [
+            ['error' => 'C:error/{lang}.html'] + $ok,
+        ];
+        yield 'lang_select mit Schema' => [
+            ['lang_select' => 'https://beispiel.de/l.html'] + $ok,
+        ];
+        yield 'error ohne {lang}' => [
+            ['error' => 'error/500.html'] + $ok,
+        ];
+        yield 'error mit {slug}' => [
+            ['error' => 'error/{lang}/{slug}.html'] + $ok,
+        ];
+        yield 'lang_select mit {lang}' => [
+            ['lang_select' => 'lang-select.{lang}.html'] + $ok,
+        ];
+        yield 'lang_select mit {slug}' => [
+            ['lang_select' => 'lang/{slug}.html'] + $ok,
+        ];
+        yield 'lang_select ohne .html' => [
+            ['lang_select' => 'lang-select.htm'] + $ok,
+        ];
+        yield 'error ohne .html' => [
+            ['error' => 'error/{lang}.txt'] + $ok,
+        ];
+        yield 'lang_select fehlt' => [['error' => $ok['error']]];
+        yield 'error fehlt' => [['lang_select' => $ok['lang_select']]];
+        yield 'zusätzlicher Schlüssel' => [
+            $ok + ['not_found' => 'x.html'],
+        ];
+    }
+
     private function loadDefinition(array $definition): SiteDefinition
     {
         file_put_contents(

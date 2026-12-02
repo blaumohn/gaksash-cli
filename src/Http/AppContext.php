@@ -23,6 +23,9 @@ use App\Http\Security\TokenIssuanceService;
 use App\Http\Security\TokenService;
 use App\Http\Storage\FileStorage;
 use App\Http\Templating\TwigFactory;
+use App\Http\View\HtmlRuntimePageView;
+use App\Http\View\RuntimePageView;
+use App\Http\View\TwigRuntimePageView;
 use Psr\Log\LoggerInterface;
 use Twig\Environment;
 
@@ -30,7 +33,10 @@ final class AppContext
 {
     public ConfigCompiled $config;
     public LoggerInterface $logger;
-    public Environment $twig;
+    /** Nur, wenn die Vorlagenwurzel templates/ hat. */
+    public ?Environment $twig;
+    public SiteDefinition $site;
+    public RuntimePageView $pageView;
     public SiteHtmlCache $htmlCache;
     public LangResolver $langResolver;
     public ResponseFactoryInterface $responseFactory;
@@ -65,12 +71,18 @@ final class AppContext
         );
         $context->config = $config;
         $context->logger = AppLogger::create($logDir, $config->get('APP_LOG_CHANNEL'));
-        $context->twig = TwigFactory::create(
-            $context->templateRoot . '/templates'
+        $templateRoot = $context->templateRoot;
+        $context->twig = self::buildTwig(
+            $templateRoot,
+            $appRoot,
+            $basePath
         );
-        TwigFactory::configure($context->twig, $basePath);
-        TwigFactory::addGeneratedPath($context->twig, $appRoot . '/var/cache/templates');
-        $context->htmlCache = new SiteHtmlCache($storage, $appRoot . '/var/cache/html');
+        $context->htmlCache = new SiteHtmlCache(
+            $storage,
+            $appRoot . '/var/cache/html'
+        );
+        $context->site = SiteDefinition::load($templateRoot, $appRoot);
+        $context->pageView = self::buildPageView($context);
         $context->langResolver = new LangResolver();
         $context->responseFactory = new ResponseFactory();
         $context->tokenService = new TokenService($storage, $lockRunner, $writer, $appRoot . '/var/state/tokens');
@@ -91,6 +103,51 @@ final class AppContext
         );
 
         return $context;
+    }
+
+    /** Twig nur mit <Vorlagenwurzel>/templates; sonst null. */
+    private static function buildTwig(
+        string $templateRoot,
+        string $appRoot,
+        string $basePath
+    ): ?Environment {
+        if (!is_dir($templateRoot . '/templates')) {
+            return null;
+        }
+        $twig = TwigFactory::create($templateRoot . '/templates');
+        TwigFactory::configure($twig, $basePath);
+        TwigFactory::addGeneratedPath(
+            $twig,
+            $appRoot . '/var/cache/templates'
+        );
+        return $twig;
+    }
+
+    /**
+     * Sprachauswahl und Fehlerseite aus den Artefakten in views, sonst
+     * über Twig; ohne Twig und ohne views bricht der Start ab.
+     */
+    private static function buildPageView(self $context): RuntimePageView
+    {
+        $views = $context->site->views();
+        if ($views !== null) {
+            return new HtmlRuntimePageView(
+                $context->htmlCache,
+                $views['lang_select'],
+                $views['error']
+            );
+        }
+        if ($context->twig === null) {
+            throw new \RuntimeException(
+                "Vorlage {$context->templateRoot} ohne templates/: "
+                    . 'views (lang_select, error) in build/site.yaml '
+                    . 'fehlt'
+            );
+        }
+        return new TwigRuntimePageView(
+            $context->twig,
+            $context->htmlCache
+        );
     }
 
     private static function buildTaskRunner(

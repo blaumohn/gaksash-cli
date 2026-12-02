@@ -31,6 +31,29 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
     private const HTML_CONTACT_FIXTURES =
         'tests/php/Feature/fixtures/contact-html';
 
+    private const RUNTIME_FIXTURES =
+        'tests/php/Feature/fixtures/runtime-html';
+
+    /** Vorlagenwurzel der Test-Vorlage ohne templates/. */
+    private const OWN = 'vorlagen/ohne-twig';
+
+    /**
+     * Erklärte Artefakte der Test-Vorlage mit views: Sprachauswahl und
+     * Fehlerseiten aus views, dazu Startseite (pages) und Kontakt-HTML
+     * (modules) derselben Site-Definition.
+     */
+    private const RUNTIME_ARTIFACTS = [
+        'html/lang-select.html',
+        'html/error/de.html',
+        'html/error/es.html',
+        'html/home/de/index.html',
+        'html/home/es/index.html',
+        'html/contact/de/form.html',
+        'html/contact/de/sent.html',
+        'html/contact/es/form.html',
+        'html/contact/es/sent.html',
+    ];
+
     public function testSiteBuildWritesExactlyTheListedArtifacts(): void
     {
         $this->prepareDemoContent();
@@ -90,6 +113,111 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
         self::assertDirectoryDoesNotExist(
             $this->root . '/var/cache/templates/contact'
         );
+    }
+
+    /**
+     * Art „Laufzeitseite mit Markierungen“: Die Test-Vorlage ohne
+     * templates/ erklärt views und erzeugt über einen Befehl genau die
+     * erklärten Sprachauswahl- und Fehlerdateien (neben Startseite und
+     * Kontakt-HTML), ohne var/cache/templates zu füllen.
+     */
+    public function testRuntimeViewsBuildWritesOnlyDeclaredHtml(): void
+    {
+        $this->prepareRuntimeViewsTemplate();
+        $this->clearArtifactDirs();
+
+        $tester = new CommandTester(
+            new BuildCommand(new CliContext($this->root))
+        );
+        $exitCode = $tester->execute([
+            'pipeline' => 'dev',
+            'task'     => 'site',
+            '--overrides' => (string) json_encode([
+                'TEMPLATE_PATH' => self::OWN,
+                'CONTENT_PATH' => self::OWN . '/inhalt',
+            ]),
+        ]);
+
+        self::assertSame(0, $exitCode, $tester->getDisplay());
+        self::assertStringContainsString(
+            'Laufzeitseiten: OK',
+            $tester->getDisplay()
+        );
+        $expected = self::RUNTIME_ARTIFACTS;
+        sort($expected, SORT_STRING);
+        $actual = $this->listBuiltArtifacts();
+        self::assertSame(
+            $expected,
+            $actual,
+            $this->describeMismatch(
+                array_values(array_diff($expected, $actual)),
+                array_values(array_diff($actual, $expected))
+            )
+        );
+        self::assertDirectoryDoesNotExist(
+            $this->root . '/' . self::OWN . '/templates'
+        );
+    }
+
+    /**
+     * Test-Vorlage ohne templates/: Site-Definition mit views und
+     * Kontakt im HTML-Modus, Build-Plan nur mit dem Befehl,
+     * Formularschema und Meldungen aus Karriere.
+     */
+    private function prepareRuntimeViewsTemplate(): void
+    {
+        $dirs = [self::RUNTIME_FIXTURES, self::HTML_CONTACT_FIXTURES];
+        foreach ($dirs as $dir) {
+            $this->copyTree(
+                $this->projectRoot() . '/' . $dir,
+                $this->root . '/' . $dir
+            );
+        }
+        $own = $this->root . '/' . self::OWN;
+        $karriere = ['build/contact-form.yaml', 'contact/contact.yaml'];
+        foreach ($karriere as $rel) {
+            $this->copyFile(
+                $this->projectTemplateRoot() . '/' . $rel,
+                $own . '/' . $rel
+            );
+        }
+        mkdir($own . '/inhalt', 0775, true);
+        file_put_contents($own . '/build/site.yaml', Yaml::dump([
+            'pages' => [
+                ['path' => '/', 'artifact' => 'home/{lang}/index.html'],
+            ],
+            'modules' => [[
+                'module' => 'contact',
+                'path' => '/kontakt',
+                'view' => 'html',
+                'form' => 'contact/{lang}/form.html',
+                'sent' => 'contact/{lang}/sent.html',
+            ]],
+            'views' => [
+                'lang_select' => 'lang-select.html',
+                'error' => 'error/{lang}.html',
+            ],
+        ], 4));
+        file_put_contents($own . '/build/build-plan.yaml', Yaml::dump([
+            'builders' => [[
+                'command' => [
+                    'argv' => [
+                        PHP_BINARY,
+                        self::RUNTIME_FIXTURES
+                            . '/write-runtime-html.php',
+                        self::RUNTIME_FIXTURES,
+                        self::HTML_CONTACT_FIXTURES,
+                    ],
+                    'outputs' => [
+                        'lang-select.html',
+                        'error/{lang}.html',
+                        'home/{lang}/index.html',
+                        'contact/{lang}/form.html',
+                        'contact/{lang}/sent.html',
+                    ],
+                ],
+            ]],
+        ], 5));
     }
 
     /**

@@ -44,6 +44,24 @@ def fetch(url):
         return error.code, error.read()
 
 
+def copy_app(app):
+    """Gerüst ohne Vorlage in einen neuen App-Root, vendor verlinkt."""
+    app.mkdir()
+    for name in APP_COPY:
+        source = ROOT / name
+        target = app / name
+        if source.is_dir():
+            # css/js nur in public/ auslassen (Build-Ausgabe).
+            skipped = ("css", "js") if name == "public" else ()
+            shutil.copytree(
+                source, target, symlinks=True,
+                ignore=shutil.ignore_patterns("__pycache__", *skipped),
+            )
+        else:
+            shutil.copy2(source, target)
+    (app / "vendor").symlink_to(ROOT / "vendor")
+
+
 def run(cmd, cwd):
     result = subprocess.run(
         cmd, cwd=cwd, capture_output=True, text=True, check=False
@@ -86,20 +104,7 @@ class PackedSlotApacheTest(unittest.TestCase):
 
     @classmethod
     def _prepare_app(cls):
-        cls.app.mkdir()
-        for name in APP_COPY:
-            source = ROOT / name
-            target = cls.app / name
-            if source.is_dir():
-                # css/js nur in public/ auslassen (Build-Ausgabe).
-                skipped = ("css", "js") if name == "public" else ()
-                shutil.copytree(
-                    source, target, symlinks=True,
-                    ignore=shutil.ignore_patterns("__pycache__", *skipped),
-                )
-            else:
-                shutil.copy2(source, target)
-        (cls.app / "vendor").symlink_to(ROOT / "vendor")
+        copy_app(cls.app)
         shutil.copytree(ROOT / "vorlagen" / "karriere", cls.app / TEMPLATE)
         for sub in ["cache/html", "cache/templates", "config", "log"]:
             (cls.app / "var" / sub).mkdir(parents=True, exist_ok=True)
@@ -190,6 +195,8 @@ DirectoryIndex index.php
             (self.slot / TEMPLATE / "templates/base.html.twig").is_file()
         )
         self.assertFalse((self.slot / "vorlagen" / "karriere").exists())
+        self.assertTrue((self.slot / TEMPLATE / "templates").is_dir())
+        self.assertTrue((self.slot / "var/cache/templates").is_dir())
 
     def test_artifact_contains_contact_module_files(self):
         for rel in ["build/contact-form.yaml", "contact/contact.yaml"]:
@@ -232,6 +239,120 @@ DirectoryIndex index.php
         status, body = self._slot(f"/{parent}/{PROBE}")
         self.assertEqual(200, status, body[-2000:])
         self.assertEqual(PROBE_BYTES, body)
+
+
+class PackedSlotWithoutTwigTest(unittest.TestCase):
+    """Slot einer Vorlage ohne templates/, die views erklärt.
+
+    Die Vorlagenwurzel entsteht aus
+    tests/php/Feature/fixtures/runtime-html/:
+    Site-Definition mit views, Build-Plan mit dem Befehl
+    write-runtime-html.php, Formularschema und Meldungen aus Karriere.
+    """
+
+    TEMPLATE = "vorlagen/ohne-twig"
+    FIXTURES = "tests/php/Feature/fixtures"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="slot-84423-"))
+        cls.app = cls.tmp / "app"
+        cls.slot = cls.tmp / "deploy" / "app-a"
+        copy_app(cls.app)
+        cls._create_template()
+        for sub in ["cache/html", "config", "log"]:
+            (cls.app / "var" / sub).mkdir(parents=True, exist_ok=True)
+        overrides = json.dumps({
+            "TEMPLATE_PATH": cls.TEMPLATE,
+            "CONTENT_PATH": f"{cls.TEMPLATE}/inhalt",
+        })
+        run(["php", "bin/cli", "build", "dev", "site",
+             "--overrides", overrides], cls.app)
+        script = (
+            'set -e; . scripts/pipeline_lib.sh; '
+            'prepare_deploy_dir "$1"; verify_artifact "$1"'
+        )
+        run(["bash", "-c", script, "_", str(cls.slot)], cls.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    @classmethod
+    def _create_template(cls):
+        for name in ["runtime-html", "contact-html"]:
+            shutil.copytree(
+                ROOT / cls.FIXTURES / name,
+                cls.app / cls.FIXTURES / name,
+            )
+        root = cls.app / cls.TEMPLATE
+        karriere = ROOT / "vorlagen" / "karriere"
+        for rel in ["build/contact-form.yaml", "contact/contact.yaml"]:
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(karriere / rel, root / rel)
+        (root / "inhalt").mkdir()
+        runtime = f"{cls.FIXTURES}/runtime-html"
+        site = {
+            "pages": [
+                {"path": "/", "artifact": "home/{lang}/index.html"},
+            ],
+            "modules": [{
+                "module": "contact",
+                "path": "/kontakt",
+                "view": "html",
+                "form": "contact/{lang}/form.html",
+                "sent": "contact/{lang}/sent.html",
+            }],
+            "views": {
+                "lang_select": "lang-select.html",
+                "error": "error/{lang}.html",
+            },
+        }
+        plan = {"builders": [{"command": {
+            "argv": [
+                shutil.which("php") or "php",
+                f"{runtime}/write-runtime-html.php",
+                runtime,
+                f"{cls.FIXTURES}/contact-html",
+            ],
+            "outputs": [
+                "lang-select.html",
+                "error/{lang}.html",
+                "home/{lang}/index.html",
+                "contact/{lang}/form.html",
+                "contact/{lang}/sent.html",
+            ],
+        }}]}
+        # JSON ist gültiges YAML.
+        (root / "build/site.yaml").write_text(
+            json.dumps(site, indent=2), encoding="utf-8"
+        )
+        (root / "build/build-plan.yaml").write_text(
+            json.dumps(plan, indent=2), encoding="utf-8"
+        )
+
+    def test_template_has_no_twig_sources(self):
+        template = self.app / self.TEMPLATE
+        self.assertFalse((template / "templates").exists())
+
+    def test_slot_lacks_templates_and_twig_cache(self):
+        template = self.slot / self.TEMPLATE
+        self.assertFalse((template / "templates").exists())
+        self.assertFalse((self.slot / "var/cache/templates").exists())
+
+    def test_slot_contains_site_definition_and_runtime_pages(self):
+        packed = self.slot / self.TEMPLATE / "build/site.yaml"
+        self.assertTrue(packed.is_file())
+        self.assertEqual(
+            (self.app / self.TEMPLATE / "build/site.yaml").read_bytes(),
+            packed.read_bytes(),
+        )
+        pages = ["lang-select.html", "error/de.html", "error/es.html"]
+        for rel in pages:
+            with self.subTest(rel=rel):
+                self.assertTrue(
+                    (self.slot / "var/cache/html" / rel).is_file()
+                )
 
 
 class SlotUploaderTemplateLockTest(unittest.TestCase):

@@ -16,7 +16,8 @@ final class SiteBuildService
     public function __construct(
         private readonly array $renderers,
         private readonly ?StaticAssetCopier $staticAssets = null,
-        private readonly ?ContactHtmlCheck $contactHtml = null
+        private readonly ?ContactHtmlCheck $contactHtml = null,
+        private readonly ?RuntimeViewsCheck $runtimeViews = null
     ) {
     }
 
@@ -55,7 +56,8 @@ final class SiteBuildService
         return new self(
             $plan->renderers($config),
             $staticAssets,
-            self::contactHtmlCheck($config, $rootPath, $templateRoot)
+            self::contactHtmlCheck($config, $rootPath, $templateRoot),
+            self::runtimeViewsCheck($config, $rootPath, $templateRoot)
         );
     }
 
@@ -180,6 +182,31 @@ final class SiteBuildService
         );
     }
 
+    /**
+     * Prüfung der Laufzeitseiten, wenn die Site-Definition views
+     * erklärt; ohne site.yaml oder ohne views keine.
+     */
+    private static function runtimeViewsCheck(
+        ConfigValues $config,
+        string $rootPath,
+        string $templateRoot
+    ): ?RuntimeViewsCheck {
+        if (!is_file(Path::join($templateRoot, 'build', 'site.yaml'))) {
+            return null;
+        }
+        $site = SiteDefinition::load($templateRoot, $rootPath);
+        $views = $site->views();
+        if ($views === null) {
+            return null;
+        }
+        return new RuntimeViewsCheck(
+            $views['lang_select'],
+            $views['error'],
+            $config,
+            $rootPath
+        );
+    }
+
     public function build(OutputInterface $output): void
     {
         $this->staticAssets?->copy($output);
@@ -187,6 +214,7 @@ final class SiteBuildService
             $renderer->render($output);
         }
         $this->contactHtml?->check($output);
+        $this->runtimeViews?->check($output);
     }
 
     public function contentSections(): array

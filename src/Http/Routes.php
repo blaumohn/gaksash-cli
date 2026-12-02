@@ -25,10 +25,7 @@ final class Routes
     {
         $lang = new LangMiddleware($context);
 
-        $site = SiteDefinition::load(
-            $context->templateRoot,
-            $context->appRoot
-        );
+        $site = $context->site;
 
         $contact = $site->modulePath('contact');
         if ($contact !== null) {
@@ -92,7 +89,18 @@ final class Routes
     ): ContactView {
         $html = $site->moduleHtml('contact');
         if ($html === null) {
-            return new TwigContactView($context, $messages, $form);
+            if ($context->twig === null) {
+                throw new \RuntimeException(
+                    "Vorlage {$context->templateRoot} ohne templates/: "
+                        . 'Kontakt im Modus twig braucht templates/'
+                );
+            }
+            return new TwigContactView(
+                $context,
+                $context->twig,
+                $messages,
+                $form
+            );
         }
         return new HtmlContactView(
             $context->htmlCache,

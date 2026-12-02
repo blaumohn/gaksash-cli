@@ -4,7 +4,6 @@ namespace App\Http;
 
 use App\Http\Lang\RequestLangResolver;
 use App\Http\Storage\StorageException;
-use App\Http\View\PageViewBuilder;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Exception\HttpNotFoundException;
@@ -13,6 +12,12 @@ use Throwable;
 
 final class ErrorHandler
 {
+    /** Rückfall ohne Twig und Artefakt, wenn die Fehlerseite fehlt. */
+    private const MINIMAL_PAGE = "<!DOCTYPE html>\n"
+        . '<html><head><meta charset="utf-8">'
+        . '<title>Serverfehler</title></head>'
+        . "<body><h1>Serverfehler</h1></body></html>\n";
+
     private AppContext $context;
     private RequestLangResolver $langResolver;
 
@@ -57,14 +62,20 @@ final class ErrorHandler
             $message .= ' ' . $exception->getMessage();
         }
 
-        $base = PageViewBuilder::base(
-            $this->context->htmlCache->getHeaderFragmentForLang($lang),
-            $this->context->htmlCache->getFooterFragmentForLang($lang)
-        );
-        $html = $this->context->twig->render('error.html.twig', [
-            'title' => 'Serverfehler',
-            'message' => $message,
-        ] + $base);
+        try {
+            $html = $this->context->pageView->error(
+                $lang,
+                'Serverfehler',
+                $message
+            );
+        } catch (Throwable $viewError) {
+            $this->context->logger->error(
+                'Fehlerseite nicht darstellbar, feste Minimalseite: '
+                    . $viewError->getMessage(),
+                ['exception' => $viewError]
+            );
+            $html = self::MINIMAL_PAGE;
+        }
 
         return ResponseHelper::html(new Response(), $html, 500);
     }

@@ -94,7 +94,11 @@ prepare_deploy_dir() {
   mkdir -p "$deploy_dir/src"
   cp -a public vendor "$deploy_dir/"
   cp -a src/Http src/resources "$deploy_dir/src/"
-  cp -a var/cache/html var/cache/templates "$deploy_dir/var/cache/"
+  cp -a var/cache/html "$deploy_dir/var/cache/"
+  # Twig-Zwischenstufe nur, wenn die Vorlage Twig nutzt.
+  if [[ -d var/cache/templates ]]; then
+    cp -a var/cache/templates "$deploy_dir/var/cache/"
+  fi
   mkdir -p "$deploy_dir/var/config"
   cp -a var/config/config.json "$deploy_dir/var/config/config.json"
   copy_slot_htaccess "src" "$deploy_dir/src/.htaccess"
@@ -103,8 +107,8 @@ prepare_deploy_dir() {
 }
 
 # Vorlage aus der vom Build kompilierten Runtime-Konfiguration: Site-
-# Definition und Twig-Quellen unter demselben relativen Pfad, gesperrt
-# per .htaccess wie src/ und var/.
+# Definition und, falls vorhanden, Twig-Quellen unter demselben relativen
+# Pfad, gesperrt per .htaccess wie src/ und var/.
 copy_template_runtime() {
   local deploy_dir="${1:?deploy_dir fehlt}" template_path
   template_path="$(compiled_template_path)" || return 1
@@ -119,7 +123,10 @@ copy_template_runtime() {
     cp -a "$template_path/contact/contact.yaml" \
       "$deploy_dir/$template_path/contact/"
   fi
-  cp -a "$template_path/templates" "$deploy_dir/$template_path/"
+  # Twig-Quellen nur, wenn die Vorlage welche hat (Twig ist optional).
+  if [[ -d "$template_path/templates" ]]; then
+    cp -a "$template_path/templates" "$deploy_dir/$template_path/"
+  fi
   copy_slot_htaccess "src" "$deploy_dir/$template_path/.htaccess"
 }
 

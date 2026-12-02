@@ -4,6 +4,7 @@ namespace App\Http\Contact;
 
 use App\Http\AppContext;
 use App\Http\View\PageViewBuilder;
+use Twig\Environment;
 
 /**
  * Twig-Modus: Formular aus der halb-statischen Vorlage
@@ -14,6 +15,7 @@ final class TwigContactView implements ContactView
 {
     public function __construct(
         private readonly AppContext $context,
+        private readonly Environment $twig,
         private readonly ContactMessages $messages,
         private readonly ContactForm $contactForm
     ) {
@@ -27,7 +29,7 @@ final class TwigContactView implements ContactView
         ?string $error
     ): string {
         $template = "@generated/contact/{$lang}.twig";
-        return $this->context->twig->render($template, [
+        return $this->twig->render($template, [
             'title' => $this->messages->text('title', $lang),
             'form' => [
                 'show_error' => $error !== null,
@@ -45,7 +47,7 @@ final class TwigContactView implements ContactView
 
     public function sent(string $lang, array $values): string
     {
-        return $this->context->twig->render('contact_ok.html.twig', [
+        return $this->twig->render('contact_ok.html.twig', [
             'title' => $this->messages->text('title', $lang),
             'sent' => $values,
         ] + $this->base($lang));

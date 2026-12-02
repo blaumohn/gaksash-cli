@@ -69,6 +69,27 @@
           }
         }
       }
+    },
+    "views": {
+      "type": "object",
+      "required": ["lang_select", "error"],
+      "additionalProperties": false,
+      "properties": {
+        "lang_select": {
+          "type": "string",
+          "pattern": "^[^{}\\x00]*\\.html(?![\\s\\S])",
+          "not": {
+            "pattern": "^(?:[/\\\\]|[A-Za-z]:|[A-Za-z][A-Za-z0-9+.-]*://)|\\.\\."
+          }
+        },
+        "error": {
+          "type": "string",
+          "pattern": "^(?=[\\s\\S]*\\{lang\\})(?:[^{}\\x00]|\\{lang\\})*\\.html(?![\\s\\S])",
+          "not": {
+            "pattern": "^(?:[/\\\\]|[A-Za-z]:|[A-Za-z][A-Za-z0-9+.-]*://)|\\.\\."
+          }
+        }
+      }
     }
   }
 }

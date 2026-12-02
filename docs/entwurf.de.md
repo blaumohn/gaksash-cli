@@ -154,6 +154,21 @@ die CI-Geheimnisse und das Deploy-Ziel.
     [data-contact-error]. Die Bestätigung trägt beliebig viele Stellen
     [data-contact-sent="<feld>"]. Das action-Attribut setzt das Gerüst auf
     den Modulpfad mit APP_BASE_PATH.
+  - Laufzeitseite mit Markierungen: var/cache/html/<lang_select bzw. error
+    aus views der Site-Definition>, eine ganze Seite aus einem beliebigen
+    Generator, ohne Kopf- und Fußfragmente des Gerüsts. Die Sprachauswahl
+    (Status 300) ist eine Datei für alle Sprachen und trägt je Sprache aus
+    CONTENT_LANGS genau einen Link a[data-lang-select="<lang>"]; ein Wert
+    außerhalb von CONTENT_LANGS ist ein Fehler. Das Gerüst setzt dessen
+    href per setAttribute auf ?<übrige Query ohne lang>&lang=<lang> (über
+    App\Http\Url\QueryString), den Linktext schreibt der Generator. Die
+    Fehlerseite liegt je Sprache vor und dient für 500 und die 429-Seite
+    des Kontakt-Moduls; sie trägt genau ein [data-error-title] und genau
+    ein [data-error-message], deren textContent das Gerüst setzt (500:
+    Serverfehler und die Meldung des Gerüsts, 429: rate_limited_title und
+    rate_limited_text der Kontakt-Meldungen). Wie beim Formular-HTML gelten
+    die Grenzen von libxml (HTML 4, nicht byte-gleich, UTF-8 ausdrücklich
+    gesetzt).
   - Asset: CSS unter public/css; entsteht über bin/cli build <PIPELINE> css
     (Einstiege build:css in `package.json`, css:build in `composer.json`)
     aus `vorlagen/karriere/build/assets/css/entries.json` (allgemein
@@ -193,14 +208,20 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/cli/py/dev/watchers/css.py`.
   - Code (Leser): `src/Http/SiteHtmlCache.php`, eingebunden in
     `src/Http/AppContext.php`, ausgeliefert in `src/Http/Actions/`. Twig
-    rendert zur Laufzeit nur in `src/Http/ErrorHandler.php`,
-    `src/Http/Middleware/LangMiddleware.php`,
+    rendert zur Laufzeit nur, wenn die Vorlage templates/ hat: ohne views
+    Sprachauswahl, 500 und 429 in
+    `src/Http/View/TwigRuntimePageView.php` und im Twig-Modus Formular und
+    Bestätigung in `src/Http/Contact/TwigContactView.php`.
+    `src/Http/Middleware/LangMiddleware.php`, `src/Http/ErrorHandler.php`,
     `src/Http/Actions/ContactFormAction.php` und
-    `src/Http/Actions/ContactSubmitAction.php` (beide für die 429-Seite)
-    sowie für Formular und Bestätigung im Twig-Modus in
-    `src/Http/Contact/TwigContactView.php`. Das Formular-HTML mit
+    `src/Http/Actions/ContactSubmitAction.php` rufen nur die beim Start
+    gewählte Darstellung `src/Http/View/RuntimePageView.php`. Die
+    Laufzeitseiten mit Markierungen liest
+    `src/Http/View/HtmlRuntimePageView.php` und füllt
+    `src/Http/View/RuntimePageMarkers.php`. Das Formular-HTML mit
     Markierungen liest `src/Http/Contact/HtmlContactView.php` und füllt
-    `src/Http/Contact/ContactHtmlMarkers.php`.
+    `src/Http/Contact/ContactHtmlMarkers.php`. Laden und Speichern über
+    libxml teilen beide Marker-Klassen in `src/Http/View/HtmlDom.php`.
   - Außerhalb des Builds schreibt nur
     `src/Http/Task/Cv/CvPublishTaskHandler.php` nach var/cache/html.
     `src/cli/php/Token/LocalTokenCli.php` liest nur: Es reicht SiteHtmlCache
@@ -211,7 +232,13 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `tests/php/Feature/expected/build-artifacts.txt`. Der zweite Fall baut
     eine Test-Vorlage im HTML-Modus mit einem Befehl aus
     `tests/php/Feature/fixtures/contact-html/` und erwartet je Sprache genau
-    das erklärte Formular- und Bestätigungs-HTML, ohne Kontakt-Twig.
+    das erklärte Formular- und Bestätigungs-HTML, ohne Kontakt-Twig. Der
+    dritte Fall baut eine Test-Vorlage ohne templates/ mit views aus
+    `tests/php/Feature/fixtures/runtime-html/` und erwartet genau die
+    erklärten Sprachauswahl- und Fehlerdateien (neben Startseite und
+    Kontakt-HTML), ohne var/cache/templates. Die Markierungen prüft
+    `tests/php/RuntimePageMarkersTest.php`, die Laufzeit ohne Twig
+    `tests/php/Feature/RuntimeHtmlFeatureTest.php`.
     public-Ausgaben eines Befehls prüft
     `tests/php/Feature/CommandBuilderFeatureTest.php`, ihr Vorliegen im
     Artefakt `tests/py/test_verify_artifact.py`.
@@ -317,6 +344,29 @@ die CI-Geheimnisse und das Deploy-Ziel.
   stimmen; ein Verstoß bricht den Build ab, die Meldung nennt Datei und
   Feld bzw. Markierung. Fehlt ein Artefakt zur Laufzeit, antwortet die
   Kontaktseite mit 500.
+  Der optionale Block views erklärt die Laufzeitseiten mit Markierungen
+  (V2): lang_select (Sprachauswahl, ohne jeden Platzhalter) und error
+  (Fehlerseite für 500 und 429, Pflicht-Platzhalter {lang}, ohne {slug}).
+  Beide Schlüssel sind im Block Pflicht, weitere verboten; beide Pfade
+  sind relativ unter var/cache/html, enden auf .html und haben kein ..,
+  kein Laufwerk und kein Schema. Ist views erklärt, prüft build site nach
+  den Buildern, dass die Sprachauswahl und je Sprache aus CONTENT_LANGS
+  die Fehlerseite vorliegen und die Markierungen data-lang-select,
+  data-error-title und data-error-message stimmen; ein Verstoß bricht
+  den Build ab, die Meldung nennt Datei und Markierung bzw. „fehlt“.
+  Twig-Regel: Die Runtime baut Twig nur, wenn die Vorlagenwurzel
+  templates/ hat, und hängt nur dann var/cache/templates als @generated
+  an. Mit views kommen Sprachauswahl, 500 und 429 aus den Artefakten,
+  auch wenn templates/ existiert; ohne views gilt der Twig-Weg.
+  Startabbruch: Fehlt templates/ und braucht die Site Twig (views fehlt
+  oder das Kontakt-Modul hat den Modus twig, ausdrücklich oder als
+  Standard), bricht der Start der App (AppBuilder::build) mit einer
+  Meldung ab, die Vorlagenwurzel und Grund nennt. Fehlt zur Laufzeit die
+  Fehlerseite oder eine ihrer Markierungen, antwortet der ErrorHandler
+  mit 500 und einer festen Minimalseite des Gerüsts und protokolliert den
+  Grund; fehlt die Sprachauswahl oder die Fehlerseite für 429, antwortet
+  die Runtime über den ErrorHandler mit 500. Die Paketierung kopiert
+  templates/ der Vorlage und var/cache/templates nur, wenn vorhanden.
 - Stand: fehlt als vollständige Deklaration: Renderer-Liste und Seiten
   deklariert; Dev-Beobachter und Navigationspfade noch verstreut.
 - Beleg:
@@ -349,12 +399,20 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/Http/Contact/TwigContactView.php` oder
     `src/Http/Contact/HtmlContactView.php`; das Formular-HTML prüft im Build
     `src/cli/php/Site/ContactHtmlCheck.php`, aufgerufen in
+    `src/cli/php/Site/SiteBuildService.php`. Den Block views liefert
+    SiteDefinition::views; `src/Http/AppContext.php` baut Twig nur mit
+    templates/, wählt daraus `src/Http/View/HtmlRuntimePageView.php` oder
+    `src/Http/View/TwigRuntimePageView.php` und bricht den Start ohne
+    beides ab; `src/Http/Routes.php` nutzt die Site-Definition aus dem
+    AppContext und bricht ab, wenn der Kontakt im Modus twig ohne Twig
+    erklärt ist. Die Laufzeitseiten prüft im Build
+    `src/cli/php/Site/RuntimeViewsCheck.php`, aufgerufen in
     `src/cli/php/Site/SiteBuildService.php`.
     Die Auslieferung übernehmen `src/Http/Actions/PageAction.php` und
     `src/Http/Middleware/TokenViewMiddleware.php`.
     Beobachter in `src/cli/py/dev/dev.py` (setup_watchers) für die
-    gewählte Vorlagenwurzel; Paketierung der Site-Definition und der
-    Twig-Quellen in den App-Slot in `scripts/pipeline_lib.sh`.
+    gewählte Vorlagenwurzel; Paketierung der Site-Definition und, falls
+    vorhanden, der Twig-Quellen in den App-Slot in `scripts/pipeline_lib.sh`.
   - Test: `tests/php/Feature/BuildPlanFeatureTest.php`,
     `tests/php/Feature/CommandBuilderFeatureTest.php`,
     `tests/php/Feature/CommandContentFeatureTest.php`,
@@ -369,6 +427,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `tests/php/Contact/ContactHtmlMarkersTest.php`,
     `tests/php/Feature/ContactHtmlFeatureTest.php`,
     `tests/php/Feature/ContactHtmlBuildFeatureTest.php`,
+    `tests/php/RuntimePageMarkersTest.php`,
+    `tests/php/Feature/RuntimeHtmlFeatureTest.php`,
+    `tests/php/Feature/RuntimeHtmlBuildFeatureTest.php`,
     `tests/py/test_template_boundary.py`,
     `tests/py/test_template_slot_apache.py`, `tests/py/test_dev_template_root.py`,
     `tests/py/test_verify_artifact.py`

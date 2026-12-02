@@ -2,6 +2,7 @@
 
 namespace App\Http\Contact;
 
+use App\Http\View\HtmlDom;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
@@ -32,9 +33,6 @@ final class ContactHtmlMarkers
     public const SENT = 'data-contact-sent';
     public const FIELDS = 'data-contact-fields';
 
-    /** libxml braucht den Hinweis, sonst liest es Latin-1. */
-    private const ENCODING_HINT = '<?xml encoding="UTF-8">';
-
     public function __construct(private readonly ContactForm $form)
     {
     }
@@ -42,13 +40,13 @@ final class ContactHtmlMarkers
     /** @return list<string> fehlende oder doppelte Markierungen */
     public function formProblems(string $html): array
     {
-        return $this->formMarkers(self::load($html))['problems'];
+        return $this->formMarkers(HtmlDom::load($html))['problems'];
     }
 
     /** @return list<string> Stellen mit unbekanntem Feldnamen */
     public function sentProblems(string $html): array
     {
-        return $this->sentMarkers(self::load($html))['problems'];
+        return $this->sentMarkers(HtmlDom::load($html))['problems'];
     }
 
     /**
@@ -62,7 +60,7 @@ final class ContactHtmlMarkers
         string $captchaUrl,
         ?string $error
     ): string {
-        $doc = self::load($html);
+        $doc = HtmlDom::load($html);
         $markers = $this->formMarkers($doc);
         self::assertNoProblems($markers['problems']);
 
@@ -79,13 +77,13 @@ final class ContactHtmlMarkers
             self::fillError($markers['error'], $error);
         }
 
-        return self::save($doc);
+        return HtmlDom::save($doc, 'Kontakt-HTML');
     }
 
     /** @param array<string, string> $values Werte nach Feldnamen */
     public function fillSent(string $html, array $values): string
     {
-        $doc = self::load($html);
+        $doc = HtmlDom::load($html);
         $markers = $this->sentMarkers($doc);
         self::assertNoProblems($markers['problems']);
 
@@ -94,7 +92,7 @@ final class ContactHtmlMarkers
             $element->textContent = $values[$name] ?? '';
         }
 
-        return self::save($doc);
+        return HtmlDom::save($doc, 'Kontakt-HTML');
     }
 
     /**
@@ -298,37 +296,5 @@ final class ContactHtmlMarkers
                     . implode('; ', $problems)
             );
         }
-    }
-
-    private static function load(string $html): DOMDocument
-    {
-        $doc = new DOMDocument();
-        $previous = libxml_use_internal_errors(true);
-        try {
-            $doc->loadHTML(
-                self::ENCODING_HINT . $html,
-                LIBXML_HTML_NODEFDTD | LIBXML_NONET
-            );
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($previous);
-        }
-        foreach (iterator_to_array($doc->childNodes) as $node) {
-            if ($node->nodeType === XML_PI_NODE) {
-                $doc->removeChild($node);
-            }
-        }
-        return $doc;
-    }
-
-    private static function save(DOMDocument $doc): string
-    {
-        $html = $doc->saveHTML();
-        if ($html === false) {
-            throw new RuntimeException(
-                'Kontakt-HTML nicht serialisierbar'
-            );
-        }
-        return $html;
     }
 }
