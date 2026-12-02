@@ -29,12 +29,45 @@ konkrete Vorlage und keinen Kontakt-Pfad;
 
 ### Vorlage
 
-Die Website-Vorlage mit Lebenslauf, Blog, Startseite und Kontakt: Renderer,
-Twig-Vorlagen, Schemas, Beschriftungen, Assets und Demo-Inhalte. Alle Teile
-liegen unter einer Wurzel, die TEMPLATE_PATH wählt; mitgeliefert ist
-`vorlagen/karriere/`. Beispiele: `vorlagen/karriere/php/Site/CvContentRenderer.php`,
-`vorlagen/karriere/php/Site/BlogPostRenderer.php`, `vorlagen/karriere/templates/`,
-`vorlagen/karriere/build/schemas/`, `vorlagen/karriere/build/labels.json`, `vorlagen/karriere/fixtures/`.
+Eine Vorlage bringt mit, was eine Art von Website ausmacht: Builder,
+Seiten, Schemas, Beschriftungen, Assets und Demo-Inhalte. Alle Teile
+liegen unter einer Wurzel, die TEMPLATE_PATH wählt. Mitgeliefert sind
+zwei Vorlagen:
+
+- `vorlagen/karriere/` mit Lebenslauf, Blog, Startseite und Kontakt
+  baut mit PHP-Renderern und Twig, z. B.
+  `vorlagen/karriere/php/Site/CvContentRenderer.php`,
+  `vorlagen/karriere/php/Site/BlogPostRenderer.php` und
+  `vorlagen/karriere/templates/`.
+- `vorlagen/handwerk/` mit Startseite, Leistungen, Werkstücken und
+  Kontakt eines erfundenen Schuh-Studios baut alle Seiten mit einem
+  Befehls-Builder (command) ohne Twig: `vorlagen/handwerk/build.mjs`
+  ruft Astro auf.
+
+Gemeinsame Teile jeder Vorlage, relativ zur Vorlagenwurzel:
+
+- build/build-plan.yaml: Builder mit Ausgaben, public, schemas und
+  watch (V4)
+- build/site.yaml: Seiten, modules und views (V4)
+- build/assets/css/entries.json: CSS-Eingänge
+- build/assets/static.json: öffentliche statische Dateien
+- optional build/contact-form.yaml mit contact/contact.yaml: Felder,
+  Meldungen und Mail des Kontakt-Moduls (V4)
+- build/schemas/: Inhaltsschemas (V3)
+- fixtures/: Demo-Inhalt für CONTENT_PATH
+- optional package.json mit package-lock.json: Node-Abhängigkeiten der
+  Vorlage, die das Einrichten mit npm ci installiert
+
+Beispiele: `vorlagen/handwerk/build/build-plan.yaml`,
+`vorlagen/handwerk/build/site.yaml`,
+`vorlagen/handwerk/build/contact-form.yaml`,
+`vorlagen/handwerk/build/schemas/`, `vorlagen/handwerk/fixtures/`,
+`vorlagen/handwerk/package.json`, `vorlagen/handwerk/package-lock.json`.
+Die Karriere-Vorlage hat keine package.json; sie bringt zusätzlich
+Beschriftungen in `vorlagen/karriere/build/labels.json` mit, ihr
+Demo-Inhalt liegt in `vorlagen/karriere/fixtures/`. Die folgenden
+Einzelheiten der Karriere-Vorlage stehen als Beispiel.
+
 Der Einstieg `vorlagen/karriere/autoload.php` registriert den Namensraum
 Vorlage\Karriere für den PHP-Baum der Vorlage; der Build-Plan bindet ihn
 vor der Prüfung der Renderer-Klassen ein. CSS-Eingänge stehen als
@@ -483,6 +516,139 @@ die CI-Geheimnisse und das Deploy-Ziel.
   - Test: `tests/py/test_task_dispatch.py`,
     `tests/php/Task/CvPublishTaskHandlerTest.php`,
     `tests/php/Task/TokenTaskHandlerTest.php`
+
+## Ablauf je Vorlage
+
+Jede Vorlage durchläuft denselben Ablauf: Einrichten, Bauen, lokale
+Vorschau, Tests, CI und Deploy. Die Karriere-Site ist die Instanz des
+Repos; ihre Befehle laufen direkt über bin/cli mit den Werten der
+Pipeline (TEMPLATE_PATH ist dort vorlagen/karriere) und aus
+.local/<pipeline>.yaml. Eine Demo-Site im selben Repo wählt eine zweite
+Vorlage über versionierte Site-Werte (Stufe 2): Der Ordner
+`vorlagen/handwerk/demo-site/` enthält je Pipeline eine Datei
+<PIPELINE>.yaml mit TEMPLATE_PATH, SITE_NAME, CONTENT_PATH und
+CONTENT_LANGS (`vorlagen/handwerk/demo-site/dev.yaml`,
+`vorlagen/handwerk/demo-site/preview.yaml`). `scripts/site.py` reicht
+diese Werte als --overrides an bin/cli weiter; Exit-Code und Ausgaben
+stammen von bin/cli. Die Aufrufe von scripts/site.py unten laufen aus
+der Repo-Wurzel mit .venv/bin/python davor (PyYAML), also nach dem
+Einrichten der Karriere-Site. Getrennte Repos je Site (Stufe 3) sind nur
+ein Ausblick.
+
+### Einrichten
+
+- Karriere: php bin/cli setup dev
+- Demo-Site: scripts/site.py vorlagen/handwerk/demo-site setup dev
+- Das Einrichten legt .venv an, installiert die Abhängigkeiten des
+  Gerüsts und, wenn die Vorlage eine package.json hat, ihre
+  Node-Abhängigkeiten mit npm ci in der Vorlagenwurzel (bei der
+  Handwerk-Vorlage nach vorlagen/handwerk/node_modules). Fehlt dann
+  package-lock.json, bricht das Einrichten mit einer Meldung ab, die
+  die Datei nennt.
+- Beleg: `src/cli/php/Command/SetupCommand.php`,
+  `src/cli/php/Setup/TemplateNodeDependencies.php`; Test:
+  `tests/php/Setup/TemplateNodeDependenciesTest.php`,
+  `tests/php/Feature/SetupTemplateNodeFeatureTest.php`
+
+### Bauen
+
+- Karriere: php bin/cli build dev
+- Demo-Site: scripts/site.py vorlagen/handwerk/demo-site build dev
+- Der Build liest den Build-Plan der gewählten Vorlage, prüft die
+  Inhaltsbindungen, führt die Builder aus und kopiert die erklärten
+  Dateien nach public/ (V2, V4).
+- Beleg: `src/cli/php/Site/SiteBuildService.php`,
+  `src/cli/php/Site/BuildPlan.php`,
+  `src/cli/php/Site/CommandBuilder.php`; Test:
+  `tests/php/Feature/BuildPlanFeatureTest.php`,
+  `tests/py/test_site_wrapper.py`, `tests/py/test_handwerk_demo.py`
+
+### Lokale Vorschau
+
+- Karriere: php bin/cli start dev
+- Demo-Site: scripts/site.py vorlagen/handwerk/demo-site start dev,
+  weitere Argumente wie --port 8090 gehen unverändert mit
+- Der Dev-Server beobachtet den Ordner CONTENT_PATH rekursiv,
+  templates/ der Vorlage (*.twig), falls vorhanden (Karriere), die
+  CSS-Eingänge aus build/assets/css/entries.json und die Pfade aus
+  watch im Build-Plan (php bin/cli template dev watch; Handwerk: src/,
+  build/, build.mjs und astro.config.mjs). Jede Änderung baut neu; die
+  Site-Werte der Demo-Site gelten auch für die Neubauten. Einzelheiten
+  stehen in V4.
+- Beleg: `src/cli/php/Command/StartCommand.php`,
+  `src/cli/py/dev/dev.py`, `src/cli/py/dev/watchers/`,
+  `src/cli/php/Command/TemplateCommand.php`; Test:
+  `tests/py/test_dev_template_root.py`,
+  `tests/py/test_dev_file_watcher.py`,
+  `tests/php/Feature/BuildPlanWatchFeatureTest.php`
+
+### Tests
+
+- Karriere: composer test (PHPUnit und pytest)
+- Demo-Site: dieselbe Suite composer test; sie prüft Gerüst und beide
+  Vorlagen, ein eigener Testbefehl je Site entfällt.
+- Die Tests der Handwerk-Vorlage mit echtem Build
+  (`tests/php/Feature/HandwerkRuntimeFeatureTest.php`,
+  `tests/py/test_handwerk_demo.py`) brauchen
+  vorlagen/handwerk/node_modules aus dem Einrichten der Demo-Site.
+  Fehlt der Ordner, werden sie lokal mit Grund übersprungen; mit
+  CI_REQUIRE_TEMPLATE_DEPS=1, das der Dev-Lauf der CI setzt, schlagen
+  sie stattdessen fehl.
+- Beleg: `tests/php/Support/TemplateDeps.php`,
+  `tests/py/template_deps.py`; Test: `tests/php/TemplateDepsTest.php`,
+  `tests/py/test_template_deps.py`
+
+### CI
+
+- Karriere: php bin/cli ci dev bzw. php bin/cli ci preview; der Runner
+  `src/cli/py/ci/runner.py` startet `bin/ci` im Container.
+- Demo-Site: derselbe Lauf php bin/cli ci dev bzw. php bin/cli ci
+  preview; die Demo-Site läuft mit, weil die Liste
+  `tests/ci/demo-sites.txt` ihren Site-Ordner
+  vorlagen/handwerk/demo-site nennt. Eine neue Demo-Site wird nur dort
+  eingetragen.
+- Der Dev-Lauf richtet die Instanz und jede Demo-Site der Liste ein,
+  baut die Instanz, führt composer test aus und prüft die Instanz mit
+  HTTP-Smoke und Link-Prüfung; danach baut und prüft er jede Demo-Site
+  ebenso über scripts/site.py. Smoke- und Link-Prüfung nehmen ihre
+  Wege aus der Site-Definition der gebauten Site (build/site.yaml der
+  Vorlage aus TEMPLATE_PATH in var/config/config.json): Seiten ohne
+  Platzhalter und den Weg des Kontakt-Moduls.
+- Der Preview-Lauf führt zusätzlich zu den Testfällen der Instanz je
+  Listeneintrag einen Testfall test-site mit CI_SITE=<Eintrag> aus: Er
+  baut das Artefakt, prüft es mit Smoke- und Link-Prüfung, deployt auf
+  das Testziel der CI und prüft den Kontakt.
+- Beleg: `scripts/pipeline_lib.sh`, `scripts/web_checks.sh`,
+  `scripts/site-paths.py`, `tests/ci/smoke.spec.js`; Test:
+  `tests/py/test_ci_demo_sites.py`, `tests/py/test_ci_runner.py`,
+  `tests/py/test_web_checks.py`, `tests/py/test_contact_smoke.py`
+
+### Deploy
+
+- Karriere: `bin/cd` aus `.github/workflows/deploy.yml` beim Push auf
+  preview oder prod; es baut das Artefakt, prüft es und deployt atomar
+  per SFTP in Slots (V5).
+- Demo-Site: kein Befehl, im selben Repo hat sie kein eigenes
+  Deploy-Ziel; deployt wird sie nur im Testfall test-site des
+  Preview-Laufs (php bin/cli ci preview) auf das Testziel der CI.
+- Beleg: `bin/cd`, `.github/workflows/deploy.yml`,
+  `src/cli/py/deploy/`; Test: `tests/py/test_deploy_machine.py`,
+  `tests/py/test_sftp_deploy.py`
+
+### Neue Vorlage
+
+Damit der Ablauf für eine neue Vorlage greift, erklärt sie unter ihrer
+Wurzel die gemeinsamen Teile aus Schichten/Vorlage:
+build/build-plan.yaml (mit watch für die Quellen, die der Dev-Server
+beobachten soll), build/site.yaml, build/assets/css/entries.json,
+build/assets/static.json, bei Kontakt build/contact-form.yaml mit
+contact/contact.yaml, ihre Schemas und Demo-Inhalt sowie bei
+Node-Abhängigkeiten package.json mit package-lock.json. Für eine
+Demo-Site kommen ein Site-Ordner mit <PIPELINE>.yaml je Pipeline (dev,
+für die CI auch preview) und ein Eintrag in `tests/ci/demo-sites.txt`
+hinzu. Eine neue Vorlage ändert keine Datei des Gerüsts;
+`tests/py/test_template_boundary.py` prüft, dass das Gerüst keine
+konkrete Vorlage nennt.
 
 ## Offen
 
