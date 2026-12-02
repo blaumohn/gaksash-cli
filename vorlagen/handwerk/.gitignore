@@ -1,0 +1,6 @@
+# Abhängigkeiten (npm ci aus package-lock.json, bin/cli setup)
+node_modules/
+# Von Astro in der Vorlagenwurzel erzeugt (Typen, Datenspeicher)
+.astro/
+# Standard-Ausgabe von Astro; build.mjs baut nach os.tmpdir()
+dist/

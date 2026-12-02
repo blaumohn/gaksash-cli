@@ -1,0 +1,17 @@
+/** Beschriftungen der Oberfläche auf Deutsch (Form: `Copy` aus `./en`). */
+export const de = {
+  layout: {
+    skipToContent: 'Zum Inhalt springen',
+    toggleNavigation: 'Navigation umschalten',
+    darkTheme: 'Dunkles Farbschema',
+    lightTheme: 'Helles Farbschema',
+    toggleTheme: 'Farbschema wechseln',
+  },
+  nav: {
+    label: 'Hauptnavigation',
+    home: 'Start',
+  },
+  footer: {
+    rights: 'Alle Rechte vorbehalten.',
+  },
+};

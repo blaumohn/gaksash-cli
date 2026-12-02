@@ -1,0 +1,17 @@
+---
+import MainLayout from '@/layouts/MainLayout.astro';
+import HeroSection from '@components/sections/landing/HeroSection.astro';
+import site from 'virtual:handwerk/site';
+
+/** Startseite je Sprache aus BUILD_LANGS; Texte aus start.yaml. */
+export function getStaticPaths() {
+  return site.langs.map(lang => ({ params: { lang } }));
+}
+
+const { lang } = Astro.locals;
+const hero = site.start.hero;
+---
+
+<MainLayout description={hero.text[lang]}>
+  <HeroSection title={hero.titel[lang]} subTitle={hero.text[lang]} />
+</MainLayout>

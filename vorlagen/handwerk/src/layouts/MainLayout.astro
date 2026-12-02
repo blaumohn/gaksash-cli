@@ -1,0 +1,80 @@
+---
+import Meta from '@components/Meta.astro';
+import Navbar from '@components/sections/navbar&footer/Navbar.astro';
+import FooterSection from '@components/sections/navbar&footer/FooterSection.astro';
+import site from 'virtual:handwerk/site';
+import '@styles/global.css';
+
+/**
+ * Seitenrahmen: `<head>`, Navigation, Inhalt und Fußzeile. Sprache und
+ * Beschriftungen kommen aus `Astro.locals` (src/middleware.ts), der
+ * Anzeigename aus BUILD_SITE_NAME.
+ */
+interface Props {
+  /** Seitentitel ohne den Anzeigenamen; auf der Startseite weglassen. */
+  title?: string;
+  description?: string;
+}
+
+const { title, description } = Astro.props;
+const { lang, copy: t } = Astro.locals;
+const fullTitle = title ? `${title} | ${site.name}` : site.name;
+---
+
+<html lang={lang} class="scrollbar-hide lenis lenis-smooth scroll-pt-16">
+  <head>
+    <Meta title={fullTitle} description={description} />
+    <script is:inline>
+      // Script to handle dark mode. It will check if the theme is stored in localStorage or if dark theme is preferred by system settings
+      if (
+        localStorage.getItem('hs_theme') === 'dark' ||
+        (!('hs_theme' in localStorage) &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches)
+      ) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    </script>
+    <script>
+      import '@scripts/lenisSmoothScroll.js';
+    </script>
+  </head>
+  <body class="flex min-h-screen flex-col bg-neutral-200 selection:bg-yellow-400 selection:text-neutral-700 dark:bg-neutral-800">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-100 focus:rounded-lg focus:bg-yellow-400 focus:px-4 focus:py-2 focus:text-neutral-800"
+    >
+      {t.layout.skipToContent}
+    </a>
+    <div class="mx-auto w-full max-w-(--breakpoint-2xl) grow px-4 sm:px-6 lg:px-8">
+      <Navbar />
+      <main id="main-content">
+        <slot />
+      </main>
+    </div>
+    <FooterSection />
+    <script>
+      // https://preline.co
+      import 'preline';
+      const init = () =>
+        (
+          window as Window & { HSStaticMethods?: { autoInit?: () => void } }
+        ).HSStaticMethods?.autoInit?.();
+      if (document.readyState === 'loading')
+        document.addEventListener('DOMContentLoaded', init);
+      else init();
+    </script>
+    <style>
+      /* CSS rules for the page scrollbar */
+      .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+      }
+
+      .scrollbar-hide {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+      }
+    </style>
+  </body>
+</html>

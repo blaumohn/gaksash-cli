@@ -1,0 +1,10 @@
+# Build-Plan der Handwerk-Vorlage: ein Befehl baut alle Seiten mit Astro.
+# Schema: src/resources/schemas/build-plan.schema.json
+builders:
+  - command:
+      argv: [node, vorlagen/handwerk/build.mjs]
+      outputs: ["home/{lang}/index.html"]
+      public: ["_astro/"]
+      schemas:
+        - schema: start.schema.json
+          content: start.yaml

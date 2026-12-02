@@ -1,0 +1,6 @@
+# Site-Definition der Handwerk-Vorlage: Seiten, die die Runtime ausliefert.
+# Kein modules-Eintrag (Kontakt folgt in app-844.4.5).
+# Schema: src/resources/schemas/site.schema.json
+pages:
+  - path: /
+    artifact: home/{lang}/index.html
