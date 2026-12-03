@@ -25,6 +25,8 @@ if (is_file($featureTestCase)) {
     require_once $featureTestCase;
 }
 
+require_once __DIR__ . '/../consumer/ConsumerTestCase.php';
+
 require_once __DIR__ . '/Support/TemplateDeps.php';
 
 if (is_file(__DIR__ . '/Support/PageComparison.php')) {
