@@ -99,6 +99,10 @@
     ],
     "test:php": "phpunit",
     "test:python": ".venv/bin/python -m pytest tests/py",
+    "test:consumer": [
+      "Composer\\Config::disableProcessTimeout",
+      "phpunit tests/consumer"
+    ],
     "install:ci": "composer install --optimize-autoloader --no-interaction -q",
     "install:deploy": "@install:ci --no-dev",
     "css:build": "php bin/cli build dev css",

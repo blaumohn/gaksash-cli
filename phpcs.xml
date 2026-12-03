@@ -3,6 +3,7 @@
     <description>Projektstandard für PHP-Code.</description>
 
     <file>src</file>
+    <file>tests/consumer</file>
     <file>tests/php</file>
     <file>public</file>
 
