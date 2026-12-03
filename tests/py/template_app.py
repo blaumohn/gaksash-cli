@@ -22,6 +22,9 @@ APP_COPY = [
     "stylelint.config.cjs",
 ]
 LINKS = ["vendor", "node_modules", ".venv"]
+PROJECT_LINKS = ["node_modules", ".venv"]
+PROBE_NAME = "dev-probe.txt"
+PROBE_TEXT = "Probe aus der Projektwurzel\n"
 VAR_DIRS = [
     "cache/html",
     "cache/templates",
@@ -45,15 +48,7 @@ def make_app(base, template, local_yaml=None):
         source = ROOT / name
         target = app / name
         if source.is_dir():
-            # css/js nur in public/ auslassen (Build-Ausgabe); das
-            # Gerüst-Skript unter src/resources/assets/js bleibt.
-            skipped = ("css", "js") if name == "public" else ()
-            shutil.copytree(
-                source,
-                target,
-                symlinks=True,
-                ignore=shutil.ignore_patterns("__pycache__", *skipped),
-            )
+            _copy_dir(name, app)
         else:
             shutil.copy2(source, target)
     for name in LINKS:
@@ -67,13 +62,36 @@ def make_app(base, template, local_yaml=None):
 def make_project(base, template, local_yaml):
     """Projektwurzel ohne Code unter base/projekt.
 
-    Nur Daten: Vorlage unter template, var-Ordner, .local/dev.yaml.
+    Nur Daten und Werkzeug: Vorlage unter template, var-Ordner,
+    .local/dev.yaml, public/ mit Probedatei, postcss.config.cjs und
+    Symlinks auf .venv und node_modules des Repos.
     """
     project = Path(base) / "projekt"
     project.mkdir()
+    _copy_dir("public", project)
+    probe = project / "public" / PROBE_NAME
+    probe.write_text(PROBE_TEXT, encoding="utf-8")
+    shutil.copy2(ROOT / "postcss.config.cjs", project)
+    for name in PROJECT_LINKS:
+        (project / name).symlink_to(ROOT / name)
     _add_data(project, template)
     _add_local_yaml(project, local_yaml)
     return project
+
+
+def _copy_dir(name, root):
+    """Ordner name des Repos nach root kopieren.
+
+    css/js nur in public/ auslassen (Build-Ausgabe); das
+    Gerüst-Skript unter src/resources/assets/js bleibt.
+    """
+    skipped = ("css", "js") if name == "public" else ()
+    shutil.copytree(
+        ROOT / name,
+        root / name,
+        symlinks=True,
+        ignore=shutil.ignore_patterns("__pycache__", *skipped),
+    )
 
 
 def _add_data(root, template):

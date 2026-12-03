@@ -89,6 +89,25 @@ final class CliContextTest extends TestCase
         )));
     }
 
+    public function testCliTreatsEmptyProjectRootAsUnset(): void
+    {
+        $process = $this->runCli(
+            ['template', 'dev', 'root', '--', 'vorlagen/karriere'],
+            ''
+        );
+
+        self::assertSame(
+            0,
+            $process->getExitCode(),
+            $process->getErrorOutput()
+        );
+        self::assertSame(
+            dirname(__DIR__, 2) . "/vorlagen/karriere\n",
+            $process->getOutput()
+        );
+        self::assertSame('', $process->getErrorOutput());
+    }
+
     /** @param list<string> $args */
     private function runCli(array $args, string $projectRoot): Process
     {

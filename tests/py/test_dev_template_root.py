@@ -24,6 +24,8 @@ from cli.py.dev import dev  # noqa: E402
 from cli.py.dev.watchers import template_root, watch_paths  # noqa: E402
 from tests.py.ports import free_port  # noqa: E402
 from tests.py.template_app import (  # noqa: E402
+    PROBE_NAME,
+    PROBE_TEXT,
     error_cases,
     make_app,
     make_project,
@@ -395,16 +397,27 @@ def app_env(app):
     return env
 
 
-class Running:
-    """Startet einen Befehl in eigener Prozessgruppe und beendet sie."""
+def project_env(project, **extra):
+    """Umgebung mit getrennten Wurzeln; Code nur aus dem Paket."""
+    env = dict(os.environ)
+    for name in ["TEMPLATE_PATH", "PYTHONPATH"]:
+        env.pop(name, None)
+    return {**env, "APP_PROJECT_ROOT": str(project), **extra}
 
-    def __init__(self, cmd, cwd, log):
+
+class Running:
+    """Startet einen Befehl in eigener Prozessgruppe und beendet sie.
+
+    Ohne env gilt app_env(cwd).
+    """
+
+    def __init__(self, cmd, cwd, log, env=None):
         # Schließt stop(); die Datei lebt so lange wie der Prozess.
         self._log = open(log, "w", encoding="utf-8")  # noqa: SIM115
         self.proc = subprocess.Popen(
             cmd,
             cwd=cwd,
-            env=app_env(Path(cwd)),
+            env=app_env(Path(cwd)) if env is None else env,
             stdout=self._log,
             stderr=subprocess.STDOUT,
             start_new_session=True,
@@ -751,6 +764,200 @@ class CssWatchScriptTest(unittest.TestCase):
                         60,
                     ),
                     log.read_text(),
+                )
+            finally:
+                watcher.stop()
+
+
+def http_text(url):
+    """(Status, Inhalt) von GET url; (None, None) ohne Server."""
+    try:
+        with urllib.request.urlopen(url, timeout=2) as response:
+            return response.status, response.read().decode("utf-8")
+    except urllib.error.HTTPError as error:
+        return error.code, None
+    except OSError:
+        return None, None
+
+
+def file_times(folder):
+    """Dateien unter folder mit Zeitstempel; leer, wenn er fehlt."""
+    return {
+        str(path.relative_to(folder)): path.stat().st_mtime_ns
+        for path in folder.rglob("*")
+        if path.is_file()
+    }
+
+
+def group_ended(pgid):
+    """Kein Prozess der Gruppe lebt mehr."""
+    try:
+        os.killpg(pgid, 0)
+    except OSError:
+        return True
+    return False
+
+
+class SeparateRootsDevServerTest(unittest.TestCase):
+    """dev.py als Prozess: Code aus dem Repo, Daten im Projekt."""
+
+    def setUp(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        self.base = Path(os.path.realpath(base.name))
+        self.port = free_port()
+
+    def make_project(self, template=TEMPLATE):
+        local_yaml = LOCAL_YAML.format(content=f"{TEMPLATE}/fixtures")
+        return make_project(
+            self.base,
+            TEMPLATE,
+            local_yaml.replace(
+                f"TEMPLATE_PATH: {TEMPLATE}\n",
+                f"TEMPLATE_PATH: {template}\n",
+            ),
+        )
+
+    def command(self, *args):
+        return [
+            "php",
+            str(ROOT / "bin/cli"),
+            "python",
+            "dev",
+            "--phase",
+            "build",
+            "src/cli/py/dev/dev.py",
+            "--",
+            *args,
+            "--port",
+            str(self.port),
+        ]
+
+    def test_server_serves_and_builds_project(self):
+        project = self.make_project()
+        for name in ["bin", "src", "scripts"]:
+            self.assertFalse((project / name).exists(), name)
+        package_html = ROOT / "var/cache/html"
+        before = file_times(package_html)
+        log = self.base / "dev.log"
+        server = Running(
+            self.command("--build"),
+            project,
+            log,
+            project_env(project),
+        )
+        try:
+            self.check_running(project, log)
+        finally:
+            server.stop()
+        # Auch ein noch laufender Neubau muss zu Ende sein.
+        self.assertTrue(
+            wait_for(lambda: group_ended(server.proc.pid), 30),
+            read(log),
+        )
+        self.assertFalse((project / "bin").exists())
+        self.assertEqual(before, file_times(package_html))
+
+    def check_running(self, project, log):
+        url = f"http://127.0.0.1:{self.port}/{PROBE_NAME}"
+        self.assertTrue(
+            wait_for(lambda: http_text(url)[0] == 200, 120),
+            read(log),
+        )
+        self.assertEqual((200, PROBE_TEXT), http_text(url))
+        home = project / "var/cache/html/home/de/index.html"
+        self.assertTrue(wait_for(home.is_file, 60), read(log))
+        self.assertTrue(
+            wait_for(lambda: contains(log, "Twig-Watch aktiv"), 60),
+            read(log),
+        )
+        marker = "TWIG-MARKER-84511"
+        self.assertFalse(contains(home, marker))
+        twig = project / TEMPLATE / "templates/base.html.twig"
+        changed = read(twig) + f"<!-- {marker} -->\n"
+        # Die Log-Zeile erscheint vor dem Start des Beobachters; eine
+        # Änderung dazwischen geht verloren. Deshalb wiederholen.
+        self.assertTrue(
+            wait_for(
+                lambda: rewrite_until(
+                    twig, changed, lambda: contains(home, marker)
+                ),
+                120,
+            ),
+            read(log),
+        )
+
+    def test_missing_template_stops_before_server(self):
+        value = "vorlagen/fehlt"
+        project = self.make_project(value)
+        result = subprocess.run(
+            self.command(),
+            cwd=project,
+            env=project_env(project),
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        output = result.stdout + result.stderr
+        self.assertEqual(1, result.returncode, output)
+        message = template_root_error(project, value)
+        self.assertIn(str(project / value), message)
+        self.assertIn(message, output)
+        self.assertNotIn("Dev-Server:", output)
+        self.assertFalse(port_open(self.port))
+
+
+class SeparateRootsCssWatchTest(unittest.TestCase):
+    """css-watch.py als Prozess: Code aus dem Repo, CSS im Projekt."""
+
+    def test_css_watch_updates_outputs_of_project(self):
+        with tempfile.TemporaryDirectory() as base:
+            base = Path(os.path.realpath(base))
+            project = make_project(
+                base,
+                TEMPLATE,
+                LOCAL_YAML.format(content=f"{TEMPLATE}/fixtures"),
+            )
+            self.assertFalse((project / "bin/cli").exists())
+            log = base / "css.log"
+            watcher = Running(
+                [
+                    sys.executable,
+                    str(ROOT / "src/cli/py/dev/css-watch.py"),
+                ],
+                project,
+                log,
+                project_env(
+                    project,
+                    PYTHONPATH=str(ROOT / "src"),
+                    TEMPLATE_PATH=TEMPLATE,
+                ),
+            )
+            try:
+                css_out = project / "public/css/cv.css"
+                self.assertTrue(
+                    wait_for(css_out.is_file, 60), read(log)
+                )
+                marker = "cv-marker-84511"
+                css_in = (
+                    project / TEMPLATE / "build/assets/css/cv/base.css"
+                )
+                changed = (
+                    read(css_in) + f".{marker} {{ color: red; }}\n"
+                )
+                # postcss --watch setzt den Beobachter erst nach dem
+                # ersten Build.
+                self.assertTrue(
+                    wait_for(
+                        lambda: rewrite_until(
+                            css_in,
+                            changed,
+                            lambda: contains(css_out, marker),
+                        ),
+                        60,
+                    ),
+                    read(log),
                 )
             finally:
                 watcher.stop()
