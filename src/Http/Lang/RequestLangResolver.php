@@ -21,10 +21,19 @@ final class RequestLangResolver
         return $this->context->langResolver->fromHeader($request->getHeaderLine('Accept-Language'), $supported);
     }
 
-    /** @return list<string> */
+    /**
+     * @return non-empty-list<string>
+     * @throws \RuntimeException wenn CONTENT_LANGS keine Sprache nennt
+     */
     public function supportedLangs(): array
     {
         $raw = (string) $this->context->config->get('CONTENT_LANGS');
-        return array_values(array_filter(array_map('trim', explode(',', strtolower($raw)))));
+        $langs = array_values(array_filter(array_map('trim', explode(',', strtolower($raw)))));
+        if ($langs === []) {
+            throw new \RuntimeException(
+                'Konfiguration ungültig: CONTENT_LANGS'
+            );
+        }
+        return $langs;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http;
 
+use App\Http\Lang\RequestLangResolver;
 use Slim\App;
 use Slim\Factory\AppFactory as SlimAppFactory;
 
@@ -33,6 +34,9 @@ final class AppBuilder
         if ($basePath !== '') {
             $app->setBasePath($basePath);
         }
+
+        // Ohne Sprache startet die App nicht, auch ohne Kontakt-Modul.
+        (new RequestLangResolver($context))->supportedLangs();
 
         Routes::register($app, $context);
 

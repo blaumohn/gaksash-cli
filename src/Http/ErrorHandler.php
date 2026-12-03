@@ -101,6 +101,6 @@ final class ErrorHandler
             return $resolved;
         }
 
-        return $this->langResolver->supportedLangs()[0] ?? 'de';
+        return $this->langResolver->supportedLangs()[0];
     }
 }

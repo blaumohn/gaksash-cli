@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Symfony\Component\Yaml\Yaml;
 
 final class ErrorHandlerFeatureTest extends FeatureTestCase
 {
@@ -30,5 +32,99 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
 
         $this->assertSame(404, $response->getStatusCode());
         $this->assertStringContainsString('No encontrado', (string) $response->getBody());
+    }
+
+    #[DataProvider('langOrders')]
+    public function testUnknownRouteWithoutLangUsesFirstContentLang(
+        string $languages,
+        string $title,
+        string $otherTitle
+    ): void {
+        $this->setContentLangs($languages);
+
+        $response = $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', '/cd')
+        );
+
+        self::assertSame(404, $response->getStatusCode());
+        $body = (string) $response->getBody();
+        self::assertStringContainsString($title, $body);
+        self::assertStringNotContainsString($otherTitle, $body);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function langOrders(): iterable
+    {
+        $de = 'Nicht gefunden';
+        $es = 'No encontrado';
+        yield 'de zuerst' => ['de,es', $de, $es];
+        yield 'es zuerst' => ['es,de', $es, $de];
+    }
+
+    public function testLangAttributeSelectsErrorPageLanguage(): void
+    {
+        $response = $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', '/cd')
+                ->withAttribute('lang', 'es')
+        );
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertStringContainsString(
+            'No encontrado',
+            (string) $response->getBody()
+        );
+    }
+
+    #[DataProvider('emptyContentLangs')]
+    public function testAppDoesNotStartWithoutLanguage(
+        string $languages,
+        bool $withContact
+    ): void {
+        $this->setContentLangs($languages);
+        if (!$withContact) {
+            $this->removeContactModule();
+        }
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(
+            'Konfiguration ungültig: CONTENT_LANGS'
+        );
+
+        $this->app();
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function emptyContentLangs(): iterable
+    {
+        yield 'leer, mit Kontakt' => ['', true];
+        yield 'leer, ohne Kontakt' => ['', false];
+        yield 'nur Trenner, mit Kontakt' => [' , ,', true];
+        yield 'nur Trenner, ohne Kontakt' => [' , ,', false];
+    }
+
+    private function setContentLangs(string $languages): void
+    {
+        $path = $this->root . '/var/config/config.json';
+        $config = json_decode(
+            (string) file_get_contents($path),
+            true,
+            flags: JSON_THROW_ON_ERROR
+        );
+        $config['values']['CONTENT_LANGS'] = $languages;
+        file_put_contents(
+            $path,
+            json_encode($config, JSON_THROW_ON_ERROR)
+        );
+    }
+
+    private function removeContactModule(): void
+    {
+        $path = $this->templateRoot() . '/build/site.yaml';
+        $site = Yaml::parseFile($path);
+        self::assertArrayHasKey('modules', $site);
+        unset($site['modules']);
+        file_put_contents($path, Yaml::dump($site, 4));
     }
 }
