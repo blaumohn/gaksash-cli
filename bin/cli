@@ -2,36 +2,75 @@
 <?php
 
 /**
- * Projektwurzel aus APP_PROJECT_ROOT, ohne Wert die Paketwurzel.
- * Ein gesetzter Wert, der kein Ordner ist, ergibt null.
+ * Wert von APP_PROJECT_ROOT; fehlend oder leer ergibt null.
  */
-function project_root(string $packageRoot): ?string
+function project_root_value(): ?string
 {
     $value = getenv('APP_PROJECT_ROOT');
-    if ($value === false || $value === '') {
-        return $packageRoot;
-    }
-    if (!is_dir($value)) {
+    return $value === false || $value === '' ? null : $value;
+}
+
+/**
+ * Autoloader im vendor des Projekts, wenn dort genau dieses Paket
+ * installiert ist, sonst null.
+ */
+function project_autoload(
+    ?string $projectRoot,
+    string $packageRoot
+): ?string {
+    if ($projectRoot === null) {
         return null;
     }
-    return (string) realpath($value);
+    $installedFile = $projectRoot . '/vendor/composer/installed.php';
+    if (!is_file($installedFile)) {
+        return null;
+    }
+    $installed = require $installedFile;
+    $package = 'local/shared-hosting-site-toolkit';
+    $path = $installed['versions'][$package]['install_path'] ?? null;
+    if ($path === null || realpath($path) !== $packageRoot) {
+        return null;
+    }
+    return $projectRoot . '/vendor/autoload.php';
+}
+
+/**
+ * Projektwurzel ohne APP_PROJECT_ROOT: beim Aufruf über den Proxy von
+ * Composer (vendor/bin/cli) das Wurzelpaket, sonst die Paketwurzel.
+ */
+function default_project_root(
+    ?string $proxyAutoload,
+    string $packageRoot
+): string {
+    if ($proxyAutoload === null) {
+        return $packageRoot;
+    }
+    $root = Composer\InstalledVersions::getRootPackage();
+    return (string) realpath($root['install_path']);
 }
 
 function main(): int
 {
     $packageRoot = dirname(__DIR__);
-    $projectRoot = project_root($packageRoot);
-    if ($projectRoot === null) {
+    $projectRoot = project_root_value();
+    if ($projectRoot !== null && !is_dir($projectRoot)) {
         fwrite(
             STDERR,
-            'APP_PROJECT_ROOT ist kein Ordner: '
-                . getenv('APP_PROJECT_ROOT') . "\n"
+            'APP_PROJECT_ROOT ist kein Ordner: ' . $projectRoot . "\n"
         );
         return 1;
     }
 
-    require __DIR__ . '/../vendor/autoload.php';
+    if ($projectRoot !== null) {
+        $projectRoot = (string) realpath($projectRoot);
+    }
 
+    $proxyAutoload = $GLOBALS['_composer_autoload_path'] ?? null;
+    require $proxyAutoload
+        ?? project_autoload($projectRoot, $packageRoot)
+        ?? __DIR__ . '/../vendor/autoload.php';
+
+    $projectRoot ??= default_project_root($proxyAutoload, $packageRoot);
     $context = new App\Cli\CliContext($packageRoot, $projectRoot);
     $app = new App\Cli\Application($context);
     return $app->run();

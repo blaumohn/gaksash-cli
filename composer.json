@@ -1,7 +1,10 @@
 {
   "name": "local/shared-hosting-site-toolkit",
   "description": "Shared-hosting-friendly website toolkit.",
-  "type": "project",
+  "type": "library",
+  "bin": [
+    "bin/cli"
+  ],
   "repositories": [
     {
       "type": "vcs",
