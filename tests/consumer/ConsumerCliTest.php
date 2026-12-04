@@ -43,10 +43,45 @@ final class ConsumerCliTest extends ConsumerTestCase
         return ['verlinkt' => [true], 'kopiert' => [false]];
     }
 
+    public function testPackagesHaveVersionsOfRepoVendor(): void
+    {
+        $this->createConsumer($this->repoComposerData(), false);
+        $this->install();
+        $expected = $this->versions($this->repoRoot());
+
+        $actual = $this->versions($this->consumer);
+
+        unset($actual[self::PACKAGE]);
+        self::assertArrayHasKey(self::LIBRARY, $actual);
+        self::assertSame(
+            array_intersect_key($expected, $actual),
+            $actual
+        );
+    }
+
+    public function testMissingPackageFailsInstall(): void
+    {
+        $missing = 'opis/json-schema';
+        $this->createConsumer(
+            $this->repoComposerData(),
+            false,
+            $this->packagesWithout($missing)
+        );
+
+        $install = $this->composer(['install', '--no-progress']);
+
+        self::assertNotSame(0, $install->getExitCode());
+        self::assertStringContainsString(
+            $missing,
+            $this->outputOf($install)
+        );
+        self::assertDirectoryDoesNotExist($this->installedPackage());
+    }
+
     /**
-     * Die Bibliothek kommt aus dem vendor des Repos. Die Gerüst-Kopie
-     * verlangt dieselbe Quelle und Version, wie nach
-     * scripts/set-config-spec-repo.py.
+     * Die Bibliothek kommt aus dem vendor des Repos, und zwar nur über
+     * das path-Repository. Die Gerüst-Kopie verlangt dieselbe Quelle
+     * und Version, wie nach scripts/set-config-spec-repo.py.
      */
     public function testRelativePathRepositoryUsesRepoRoot(): void
     {
@@ -57,7 +92,11 @@ final class ConsumerCliTest extends ConsumerTestCase
         ];
         $data['require'][self::LIBRARY] = '@dev';
         $this->writeJson($this->package . '/composer.json', $data);
-        $this->createConsumer($data, true);
+        $this->createConsumer(
+            $data,
+            true,
+            $this->packagesWithout(self::LIBRARY)
+        );
 
         $this->install();
 
@@ -103,6 +142,30 @@ final class ConsumerCliTest extends ConsumerTestCase
             'vcs' => [['type' => 'vcs', 'url' => '../b']],
             'abgeschaltet' => [['packagist.org' => false]],
         ];
+    }
+
+    /** @return list<array<string, mixed>> Pakete im vendor des Repos */
+    private function packagesWithout(string $name): array
+    {
+        $all = $this->installedPackages($this->repoRoot());
+        $packages = array_values(array_filter(
+            $all,
+            fn (array $package): bool => $package['name'] !== $name
+        ));
+        self::assertCount(count($all) - 1, $packages);
+        return $packages;
+    }
+
+    /** @return array<string, string> Paketname => Version, sortiert */
+    private function versions(string $project): array
+    {
+        $versions = array_column(
+            $this->installedPackages($project),
+            'version',
+            'name'
+        );
+        ksort($versions);
+        return $versions;
     }
 
     private function assertBuildKeepsPackage(string $installed): void

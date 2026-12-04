@@ -639,7 +639,8 @@ ein Ausblick.
   vorlagen/handwerk/demo-site nennt. Eine neue Demo-Site wird nur dort
   eingetragen.
 - Der Dev-Lauf richtet die Instanz und jede Demo-Site der Liste ein,
-  baut die Instanz, führt composer test aus und prüft die Instanz mit
+  baut die Instanz, führt composer test und danach den Verbraucher-Test
+  (composer test:consumer, ohne Netz) aus und prüft die Instanz mit
   HTTP-Smoke und Link-Prüfung; danach baut und prüft er jede Demo-Site
   ebenso über scripts/site.py. Smoke- und Link-Prüfung nehmen ihre
   Wege aus der Site-Definition der gebauten Site (build/site.yaml der

@@ -8,14 +8,23 @@ use Symfony\Component\Process\Process;
 
 /**
  * Verbraucher-Projekt in einem Temp-Ordner. Composer installiert dort
- * eine Kopie dieses Repos über ein path-Repository. Braucht Netz oder
- * einen gefüllten Composer-Cache, deshalb nur über
- * composer test:consumer.
+ * eine Kopie dieses Repos über ein path-Repository, alle anderen
+ * Pakete aus dem vendor des Repos. Läuft ohne Netz und ohne
+ * Composer-Cache, braucht aber vendor und node_modules des Repos.
  */
 abstract class ConsumerTestCase extends TestCase
 {
     protected const PACKAGE = 'local/shared-hosting-site-toolkit';
     protected const LIBRARY = 'pipeline-config-spec/lib';
+    /** Angaben aus installed.json, nur für die alte Quelle. */
+    private const SOURCE_KEYS = [
+        'source',
+        'install-path',
+        'installation-source',
+        'notification-url',
+        'time',
+        'version_normalized',
+    ];
     /** Vorlagenpfad relativ zur Projektwurzel, kein Standardwert. */
     protected const TEMPLATE_PATH = 'vorlagen/eigene';
 
@@ -23,6 +32,7 @@ abstract class ConsumerTestCase extends TestCase
     protected string $package;
     protected string $consumer;
     protected string $foreign;
+    private string $cache;
 
     protected function setUp(): void
     {
@@ -34,6 +44,8 @@ abstract class ConsumerTestCase extends TestCase
         $this->consumer = $this->base . '/projekt';
         $this->foreign = $this->base . '/fremd';
         mkdir($this->foreign);
+        $this->cache = $this->base . '/cache';
+        mkdir($this->cache);
         mkdir($this->base . '/anderer/x', 0775, true);
 
         // Vor allem anderen, damit die Meldung eindeutig bleibt.
@@ -91,9 +103,14 @@ abstract class ConsumerTestCase extends TestCase
      * sonst findet Node die Module nicht.
      *
      * @param array<string, mixed> $data composer.json des Repos
+     * @param list<array<string, mixed>>|null $packages Pakete für den
+     *     Verbraucher, sonst alle aus dem vendor des Repos
      */
-    protected function createConsumer(array $data, bool $symlink): void
-    {
+    protected function createConsumer(
+        array $data,
+        bool $symlink,
+        ?array $packages = null
+    ): void {
         $repo = $this->repoRoot();
         $fs = new Filesystem();
         $fs->mkdir($this->consumer . '/x');
@@ -105,15 +122,16 @@ abstract class ConsumerTestCase extends TestCase
                     'url' => $this->package,
                     'options' => ['symlink' => $symlink],
                 ],
-                ...$this->consumerRepositories($data),
+                ...$this->pathRepositories($data),
+                $this->vendorRepository(
+                    $packages ?? $this->installedPackages($repo)
+                ),
+                ['packagist.org' => false],
             ],
             'require' => [
                 self::PACKAGE => '*@dev',
                 self::LIBRARY => $data['require'][self::LIBRARY],
             ],
-            // Über git statt API: Ohne Anmeldung erlaubt GitHub nur
-            // 60 API-Anfragen je Stunde.
-            'config' => ['use-github-api' => false],
         ]);
         $fs->mirror(
             $repo . '/vorlagen/karriere',
@@ -138,22 +156,71 @@ abstract class ConsumerTestCase extends TestCase
     }
 
     /**
-     * Repositories des Repos als Liste. Composer erlaubt auch die Form
-     * mit Namen als Schlüssel, darin false zum Abschalten.
+     * path-Repositories des Repos. Andere Arten brauchen Netz.
      *
      * @param array<string, mixed> $data composer.json des Repos
      *
-     * @return list<mixed>
+     * @return list<array<string, mixed>>
      */
-    protected function consumerRepositories(array $data): array
+    private function pathRepositories(array $data): array
     {
         $repositories = [];
-        foreach ($data['repositories'] ?? [] as $name => $repository) {
-            $repositories[] = $repository === false
-                ? [$name => false]
-                : $this->resolveRepository($repository);
+        foreach ($data['repositories'] ?? [] as $repository) {
+            if (($repository['type'] ?? null) === 'path') {
+                $repositories[] = $this->resolveRepository($repository);
+            }
         }
         return $repositories;
+    }
+
+    /**
+     * Repository aus den Paketen, die im vendor des Repos liegen.
+     *
+     * @param list<array<string, mixed>> $packages
+     *
+     * @return array<string, mixed>
+     */
+    private function vendorRepository(array $packages): array
+    {
+        return [
+            'type' => 'package',
+            'package' => array_map(
+                $this->vendorPackage(...),
+                $packages
+            ),
+        ];
+    }
+
+    /**
+     * Kopie aus dem vendor des Repos. Ein Metapaket hat keinen Ordner.
+     *
+     * @param array<string, mixed> $package
+     *
+     * @return array<string, mixed>
+     */
+    private function vendorPackage(array $package): array
+    {
+        $path = $package['install-path'] ?? null;
+        $package = array_diff_key(
+            $package,
+            array_flip(self::SOURCE_KEYS)
+        );
+        unset($package['dist']);
+        if ($path === null) {
+            return $package;
+        }
+        $dir = $this->repoRoot() . '/vendor/composer/' . $path;
+        self::assertDirectoryExists($dir, $package['name']);
+        $package['dist'] = ['type' => 'path', 'url' => realpath($dir)];
+        $package['transport-options'] = ['symlink' => false];
+        return $package;
+    }
+
+    /** @return list<array<string, mixed>> Pakete aus installed.json */
+    protected function installedPackages(string $project): array
+    {
+        $file = $project . '/vendor/composer/installed.json';
+        return $this->readJson($file)['packages'];
     }
 
     /** Relative url eines path-Repositorys gegen die Wurzel des Repos. */
@@ -185,12 +252,20 @@ abstract class ConsumerTestCase extends TestCase
         );
     }
 
-    /** @param list<string> $args */
+    /**
+     * Ohne Netz und mit leerem Cache, gleich was der Aufrufer setzt.
+     *
+     * @param list<string> $args
+     */
     protected function composer(array $args): Process
     {
         return $this->runProcess(
             ['composer', '--no-interaction', ...$args],
-            $this->consumer
+            $this->consumer,
+            [
+                'COMPOSER_DISABLE_NETWORK' => '1',
+                'COMPOSER_CACHE_DIR' => $this->cache,
+            ]
         );
     }
 
@@ -212,8 +287,8 @@ abstract class ConsumerTestCase extends TestCase
     }
 
     /**
-     * Umgebung des Aufrufers (auch COMPOSER_-Variablen), ohne
-     * APP_PROJECT_ROOT, wenn $env nichts anderes sagt.
+     * Umgebung des Aufrufers ohne APP_PROJECT_ROOT, wenn $env nichts
+     * anderes sagt.
      *
      * @param list<string> $command
      * @param array<string, string|false> $env
@@ -242,10 +317,14 @@ abstract class ConsumerTestCase extends TestCase
     /** @return array<string, mixed> */
     protected function repoComposerData(): array
     {
+        return $this->readJson($this->repoRoot() . '/composer.json');
+    }
+
+    /** @return array<string, mixed> */
+    protected function readJson(string $file): array
+    {
         return json_decode(
-            (string) file_get_contents(
-                $this->repoRoot() . '/composer.json'
-            ),
+            (string) file_get_contents($file),
             true,
             flags: JSON_THROW_ON_ERROR
         );

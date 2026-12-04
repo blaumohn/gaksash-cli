@@ -143,6 +143,7 @@ class DevPipelineTest(unittest.TestCase):
                 f"Setup {site} (dev)",
                 "Build (dev)",
                 "Tests",
+                "Verbraucher-Test",
                 "QA-Tooling-Selbsttest",
                 "HTTP-Smoke lokal",
                 "Link-Check lokal",
@@ -166,10 +167,52 @@ class DevPipelineTest(unittest.TestCase):
             commands["Tests"],
         )
         self.assertEqual(
+            "composer test:consumer", commands["Verbraucher-Test"]
+        )
+        self.assertEqual(
             "with_dev_server public run_smoke_checks "
             "var/config/config.json",
             commands[f"HTTP-Smoke {site}"],
         )
+
+    def test_roter_schritt_beendet_dev_lauf_rot(self):
+        result = bash(
+            "set -E\n"
+            + LIB
+            + r"""
+            PIPELINE=dev
+            write_pipeline_config_from_stdin() { :; }
+            load_demo_sites() { :; }
+            pipeline_setup() { :; }
+            pipeline_build() { :; }
+            env() { :; }
+            npm() { printf 'nach dem Schritt\n'; }
+            composer() { [[ "$*" != "test:consumer" ]] || return 7; }
+            run_pipeline
+            """
+        )
+
+        self.assertEqual(7, result.returncode, result.stderr)
+        self.assertIn("Fehler: Verbraucher-Test", result.stdout)
+        self.assertNotIn("nach dem Schritt", result.stdout)
+
+    def test_preview_und_prod_ohne_dev_schritt(self):
+        for pipeline in ("preview", "prod"):
+            with self.subTest(pipeline):
+                result = bash(
+                    LIB
+                    + f"PIPELINE={pipeline}\n"
+                    + r"""
+                    write_pipeline_config_from_stdin() { :; }
+                    run_step() { printf '%s|%s\n' "$1" "${*:2}"; }
+                    run_pipeline var/deploy
+                    """
+                )
+
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertIn("SFTP-Deploy|", result.stdout)
+                self.assertNotIn("Verbraucher-Test", result.stdout)
+                self.assertNotIn("test:consumer", result.stdout)
 
 
 class SiteCliTest(unittest.TestCase):
