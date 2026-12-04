@@ -12,7 +12,13 @@ use RuntimeException;
 final class ErrorTextsTest extends TestCase
 {
     private const LANGS = ['de', 'en', 'es', 'pt'];
-    private const KEYS = ['title', 'generic', 'storage'];
+    private const KEYS = [
+        'title',
+        'generic',
+        'storage',
+        'not_found_title',
+        'not_found',
+    ];
 
     public function testTableNamesSupportedLanguages(): void
     {

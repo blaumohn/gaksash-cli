@@ -227,7 +227,26 @@ die CI-Geheimnisse und das Deploy-Ziel.
     Anfrage, 429: rate_limited_title und rate_limited_text der
     Kontakt-Meldungen). Die Texttabelle App\Http\Lang\ErrorTexts hält je
     Sprache (de, en, es, pt) Titel, allgemeine Meldung und
-    Speicher-Meldung; Vorlagen ergänzen nichts. Nennt CONTENT_LANGS eine
+    Speicher-Meldung, dazu not_found_title und not_found für 404 ohne
+    erkannte Sprache; Vorlagen ergänzen nichts. Regel: keine erkannte
+    Sprache, dann alle aus CONTENT_LANGS. Erkennt der ErrorHandler weder
+    über das Anfrage-Attribut lang noch über lang=<lang> oder
+    Accept-Language eine unterstützte Sprache, zeigt die Fehlerseite (404
+    mit not_found_title und not_found, sonst 500 mit Titel und
+    allgemeiner bzw. Speicher-Meldung) Titel und Meldung in jeder Sprache
+    aus CONTENT_LANGS, in deren Reihenfolge; eine erste Sprache als Ersatz
+    gibt es nicht. Die Seitenansicht liefert sie über
+    RuntimePageView::allLangsError: html ohne lang, je Sprache ein
+    section mit lang, h1 (Titel) und p (Meldung), mit Fehlerdetails beim
+    500 danach genau ein p[data-error-detail] mit dem Text der Ausnahme.
+    Im Twig-Weg rendert die Vorlagendatei
+    templates/error-all-langs.html.twig (Karriere:
+    `vorlagen/karriere/templates/error-all-langs.html.twig`) im
+    Grundgerüst der Vorlage, ohne Kopf- und Fußfragment; der Titel der
+    Seite verbindet die Titel aller Sprachen mit „ / “. Der HTML-Modus
+    erklärt diese Seite noch nicht und nimmt die Minimalseite. Mit
+    erkannter Sprache bleibt die 404-Seite die der Vorlage in dieser
+    Sprache und die 500-Seite die Fehlerseite in dieser Sprache. Nennt CONTENT_LANGS eine
     Sprache ohne Eintrag, bricht der Start der App (AppBuilder::build) mit
     einer Meldung ab, die diese Sprache nennt; eine Ersatzsprache gibt es
     nicht, und der Build prüft das nicht. Wie beim Formular-HTML gelten
@@ -276,7 +295,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
   - Code (Leser): `src/Http/SiteHtmlCache.php`, eingebunden in
     `src/Http/AppContext.php`, ausgeliefert in `src/Http/Actions/`. Twig
     rendert zur Laufzeit nur, wenn die Vorlage templates/ hat: ohne views
-    Sprachauswahl, 500 und 429 in
+    Sprachauswahl, 500 und 429 sowie die Fehlerseite ohne Sprache
+    (`vorlagen/karriere/templates/error-all-langs.html.twig`) in
     `src/Http/View/TwigRuntimePageView.php` und im Twig-Modus Formular und
     Bestätigung in `src/Http/Contact/TwigContactView.php`.
     `src/Http/Middleware/LangMiddleware.php`, `src/Http/ErrorHandler.php`,
@@ -308,7 +328,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     Kontakt-HTML), ohne var/cache/templates. Die Markierungen prüft
     `tests/php/RuntimePageMarkersTest.php`, die Laufzeit ohne Twig
     `tests/php/Feature/RuntimeHtmlFeatureTest.php`. Die Fehlertexte prüft
-    `tests/php/Lang/ErrorTextsTest.php`, den Startabbruch
+    `tests/php/Lang/ErrorTextsTest.php`, den Startabbruch und die
+    Fehlerseite ohne Sprache
     `tests/php/Feature/ErrorHandlerFeatureTest.php`.
     public-Ausgaben eines Befehls prüft
     `tests/php/Feature/CommandBuilderFeatureTest.php`, ihr Vorliegen im
@@ -463,7 +484,13 @@ die CI-Geheimnisse und das Deploy-Ziel.
   Fehlerseite oder eine ihrer Markierungen, antwortet der ErrorHandler
   mit 500 und einer Minimalseite des Gerüsts (Titel aus der Texttabelle
   in der Sprache der Anfrage, diese Sprache im Attribut lang; V2) und
-  protokolliert den Grund; fehlt die Sprachauswahl oder die Fehlerseite
+  protokolliert den Grund. Ohne erkannte Sprache gilt die Regel „keine
+  erkannte Sprache, dann alle aus CONTENT_LANGS“: Kann die Seitenansicht
+  die Seite ohne Sprache nicht darstellen (Vorlage ohne
+  error-all-langs.html.twig, HTML-Modus), zeigt die Minimalseite ohne
+  Twig und Artefakt Titel und Meldung jeder Sprache (html ohne lang, je
+  Sprache ein section mit lang, Detail wie in V2), mit dem Status der
+  Seite (404 oder 500); fehlt die Sprachauswahl oder die Fehlerseite
   für 429, antwortet die Runtime über den ErrorHandler mit 500. Die
   Paketierung kopiert templates/ der Vorlage und var/cache/templates nur,
   wenn vorhanden.

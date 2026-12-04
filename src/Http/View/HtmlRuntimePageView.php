@@ -45,6 +45,14 @@ final class HtmlRuntimePageView implements RuntimePageView
         );
     }
 
+    /** @throws RuntimeException im HTML-Modus noch nicht erklärt */
+    public function allLangsError(array $blocks, string $detail): string
+    {
+        throw new RuntimeException(
+            'Fehlerseite ohne Sprache im HTML-Modus nicht erklärt'
+        );
+    }
+
     private function read(string $path): string
     {
         $html = $this->htmlCache->getPageHtml($path);

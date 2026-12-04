@@ -72,7 +72,20 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
         yield 'unbekannter Pfad' => ['/gibt-es-nicht?lang=de'];
         yield 'fehlendes Artefakt' => ['/blog/fehlt?lang=de'];
         yield 'Punkt im Slug' => ['/blog/a.b?lang=de'];
-        yield 'ungültiger Slug ohne Sprache' => ['/blog/a.b'];
+    }
+
+    public function testInvalidSlugWithoutLangShowsAllLangs(): void
+    {
+        $response = $this->get($this->app(), '/blog/a.b');
+
+        $this->assertAllLangsErrorPage(
+            $response,
+            404,
+            ['de', 'es'],
+            'not_found_title',
+            'not_found',
+            true
+        );
     }
 
     public function testRejectsSlugWithExclamationMark(): void

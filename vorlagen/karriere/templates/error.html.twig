@@ -5,6 +5,6 @@
 
   <article class="markdown-body">
     {{ ui.page_title(title) }}
-    {{ message_html }}
+    {% if message_html is defined %}{{ message_html }}{% else %}<p>{{ message }}</p>{% endif %}
   </article>
 {% endblock %}

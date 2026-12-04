@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Http\AppContext;
+use App\Http\ConfigCompiled;
+use App\Http\Contact\ContactForm;
+use App\Http\Contact\ContactMessages;
+use App\Http\ErrorHandler;
+use App\Http\Lang\ErrorTexts;
+use App\Http\Storage\StorageException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -35,11 +42,11 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         $this->assertStringContainsString('No encontrado', (string) $response->getBody());
     }
 
+    /** @param list<string> $langs */
     #[DataProvider('langOrders')]
-    public function testUnknownRouteWithoutLangUsesFirstContentLang(
+    public function testUnknownRouteWithoutLangShowsAllLangs(
         string $languages,
-        string $title,
-        string $otherTitle
+        array $langs
     ): void {
         $this->setContentLangs($languages);
 
@@ -48,19 +55,219 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
                 ->createServerRequest('GET', '/cd')
         );
 
-        self::assertSame(404, $response->getStatusCode());
-        $body = (string) $response->getBody();
-        self::assertStringContainsString($title, $body);
-        self::assertStringNotContainsString($otherTitle, $body);
+        $this->assertAllLangsErrorPage(
+            $response,
+            404,
+            $langs,
+            'not_found_title',
+            'not_found',
+            true
+        );
     }
 
-    /** @return iterable<string, array{string, string, string}> */
+    /** @return iterable<string, array{string, list<string>}> */
     public static function langOrders(): iterable
     {
-        $de = 'Nicht gefunden';
-        $es = 'No encontrado';
-        yield 'de zuerst' => ['de,es', $de, $es];
-        yield 'es zuerst' => ['es,de', $es, $de];
+        yield 'de zuerst' => ['de,es', ['de', 'es']];
+        yield 'es zuerst' => ['es,de', ['es', 'de']];
+    }
+
+    #[DataProvider('unsupportedLangRequests')]
+    public function testUnsupportedLangGetsPageWithoutLang(
+        string $uri,
+        string $acceptLanguage
+    ): void {
+        $request = (new ServerRequestFactory())
+            ->createServerRequest('GET', $uri);
+        if ($acceptLanguage !== '') {
+            $request = $request->withHeader(
+                'Accept-Language',
+                $acceptLanguage
+            );
+        }
+
+        $this->assertAllLangsErrorPage(
+            $this->app()->handle($request),
+            404,
+            ['de', 'es'],
+            'not_found_title',
+            'not_found',
+            true
+        );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function unsupportedLangRequests(): iterable
+    {
+        yield 'lang=fr' => ['/cd?lang=fr', ''];
+        yield 'Accept-Language fr' => ['/cd', 'fr-FR,fr;q=0.9'];
+    }
+
+    public function testNotFoundWithoutLangNeedsNoErrorFragments(): void
+    {
+        $files = glob(
+            $this->root . '/var/cache/html/error-not-found.*.html'
+        ) ?: [];
+        self::assertCount(2, $files);
+        foreach ($files as $file) {
+            unlink($file);
+        }
+
+        $response = $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', '/cd')
+        );
+
+        $this->assertAllLangsErrorPage(
+            $response,
+            404,
+            ['de', 'es'],
+            'not_found_title',
+            'not_found',
+            true
+        );
+    }
+
+    public function testMissingAllLangsTemplateUsesMinimalPage(): void
+    {
+        unlink(
+            $this->templateRoot()
+                . '/templates/error-all-langs.html.twig'
+        );
+
+        $response = $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', '/cd')
+        );
+
+        $this->assertAllLangsErrorPage(
+            $response,
+            404,
+            ['de', 'es'],
+            'not_found_title',
+            'not_found',
+            false
+        );
+    }
+
+    /** @param class-string<Throwable> $class */
+    #[DataProvider('serverErrors')]
+    public function testServerErrorWithoutLangShowsAllLangs(
+        string $class,
+        string $messageKey
+    ): void {
+        $response = $this->handleError(
+            new $class('Boom <b>84522</b>'),
+            false
+        );
+
+        $this->assertAllLangsErrorPage(
+            $response,
+            500,
+            ['de', 'es'],
+            'title',
+            $messageKey,
+            true
+        );
+        self::assertStringNotContainsString(
+            '84522',
+            (string) $response->getBody()
+        );
+    }
+
+    /** @return iterable<string, array{class-string<Throwable>, string}> */
+    public static function serverErrors(): iterable
+    {
+        yield 'allgemein' => [RuntimeException::class, 'generic'];
+        yield 'Speicher' => [StorageException::class, 'storage'];
+    }
+
+    public function testServerErrorWithoutLangShowsDetailOnce(): void
+    {
+        $response = $this->handleError(
+            new RuntimeException('Boom <b>84522</b>'),
+            true
+        );
+
+        $xpath = $this->assertAllLangsErrorPage(
+            $response,
+            500,
+            ['de', 'es'],
+            'title',
+            'generic',
+            true
+        );
+        $detail = $this->single($xpath, '//p[@data-error-detail]');
+        self::assertSame(
+            'Boom <b>84522</b>',
+            trim($detail->textContent)
+        );
+        $body = (string) $response->getBody();
+        self::assertSame(1, substr_count($body, '84522'));
+        self::assertStringNotContainsString('<b>', $body);
+    }
+
+    public function testMissingLangSelectAnswersPageWithoutLang(): void
+    {
+        unlink(
+            $this->root . '/var/cache/html/lang-select-message.html'
+        );
+
+        $response = $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', '/')
+        );
+
+        $this->assertAllLangsErrorPage(
+            $response,
+            500,
+            ['de', 'es'],
+            'title',
+            'generic',
+            true
+        );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function recognizedLangs(): iterable
+    {
+        yield 'lang=es' => ['es', 'query'];
+        yield 'Accept-Language es' => ['es', 'header'];
+        yield 'Attribut es' => ['es', 'attribute'];
+        yield 'lang=de' => ['de', 'query'];
+        yield 'Accept-Language de' => ['de', 'header'];
+        yield 'Attribut de' => ['de', 'attribute'];
+    }
+
+    #[DataProvider('recognizedLangs')]
+    public function testNotFoundWithLangShowsTemplatePage(
+        string $lang,
+        string $source
+    ): void {
+        $request = (new ServerRequestFactory())->createServerRequest(
+            'GET',
+            $source === 'query' ? "/cd?lang={$lang}" : '/cd'
+        );
+        if ($source === 'header') {
+            $request = $request->withHeader('Accept-Language', $lang);
+        }
+        if ($source === 'attribute') {
+            $request = $request->withAttribute('lang', $lang);
+        }
+
+        $response = $this->app()->handle($request);
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertStringEqualsFile(
+            $this->root
+                . "/var/cache/html/error-not-found.{$lang}.html",
+            (string) $response->getBody()
+        );
+        $other = $lang === 'de' ? 'es' : 'de';
+        self::assertStringNotContainsString(
+            ErrorTexts::text('not_found_title', $other),
+            (string) $response->getBody()
+        );
     }
 
     public function testLangAttributeSelectsErrorPageLanguage(): void
@@ -161,8 +368,56 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         );
 
         self::assertSame(500, $response->getStatusCode());
-        $html = $this->single($this->xpath($response), '/html');
+        $xpath = $this->xpath($response);
+        $html = $this->single($xpath, '/html');
         self::assertSame($lang, $html->getAttribute('lang'));
+        self::assertSame(
+            ErrorTexts::text('title', $lang),
+            trim($this->single($xpath, '//main//h1')->textContent)
+        );
+        self::assertStringStartsWith(
+            ErrorTexts::text('generic', $lang),
+            trim($this->single($xpath, '//main//p')->textContent)
+        );
+        $other = $lang === 'de' ? 'es' : 'de';
+        self::assertStringNotContainsString(
+            ErrorTexts::text('generic', $other),
+            (string) $response->getBody()
+        );
+    }
+
+    #[DataProvider('pageLangs')]
+    public function testRateLimitPageShowsMessage(string $lang): void
+    {
+        $app = $this->app();
+        $server = ['REMOTE_ADDR' => '203.0.113.70'];
+        for ($i = 1; $i <= 21; $i++) {
+            $response = $app->handle(
+                (new ServerRequestFactory())->createServerRequest(
+                    'GET',
+                    "/contact?lang={$lang}",
+                    $server
+                )
+            );
+        }
+
+        self::assertSame(429, $response->getStatusCode());
+        $form = ContactForm::load($this->templateRoot(), $this->root);
+        $messages = ContactMessages::load(
+            $this->templateRoot(),
+            $this->root,
+            $form,
+            ['de', 'es']
+        );
+        $xpath = $this->xpath($response);
+        self::assertSame(
+            $messages->text('rate_limited_title', $lang),
+            trim($this->single($xpath, '//main//h1')->textContent)
+        );
+        self::assertSame(
+            $messages->text('rate_limited_text', $lang),
+            trim($this->single($xpath, '//main//p')->textContent)
+        );
     }
 
     public function testLangSelectHasNoLangAndMarksEachParagraph(): void
@@ -207,6 +462,26 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
         return new DOMXPath($doc);
+    }
+
+    private function handleError(
+        Throwable $exception,
+        bool $details
+    ): ResponseInterface {
+        $context = AppContext::fromConfig(
+            new ConfigCompiled($this->root),
+            $this->root,
+            dirname($this->root),
+            ''
+        );
+        return (new ErrorHandler($context))(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', '/'),
+            $exception,
+            $details,
+            false,
+            false
+        );
     }
 
     private function setContentLangs(string $languages): void

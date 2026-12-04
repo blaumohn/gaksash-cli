@@ -5,7 +5,8 @@ namespace App\Http\Lang;
 use RuntimeException;
 
 /**
- * Texte der Serverfehlerseite (500) je Sprache. Eine Sprache ohne
+ * Texte der Serverfehlerseite (500) je Sprache, dazu Titel und
+ * Meldung der 404-Seite ohne erkannte Sprache. Eine Sprache ohne
  * Eintrag hat keinen Ersatz: AppBuilder::build bricht den Start ab.
  */
 final class ErrorTexts
@@ -17,24 +18,33 @@ final class ErrorTexts
             'generic' => 'Ein unerwarteter Fehler ist aufgetreten.',
             'storage' => 'Datei konnte nicht gespeichert werden. '
                 . 'Bitte Dateirechte prüfen.',
+            'not_found_title' => 'Nicht gefunden',
+            'not_found' => 'Die angeforderte Seite wurde '
+                . 'nicht gefunden.',
         ],
         'en' => [
             'title' => 'Server error',
             'generic' => 'An unexpected error has occurred.',
             'storage' => 'The file could not be saved. '
                 . 'Please check the file permissions.',
+            'not_found_title' => 'Not found',
+            'not_found' => 'The requested page was not found.',
         ],
         'es' => [
             'title' => 'Error del servidor',
             'generic' => 'Se ha producido un error inesperado.',
             'storage' => 'No se pudo guardar el archivo. '
                 . 'Compruebe los permisos del archivo.',
+            'not_found_title' => 'No encontrado',
+            'not_found' => 'No se ha encontrado la página solicitada.',
         ],
         'pt' => [
             'title' => 'Erro do servidor',
             'generic' => 'Ocorreu um erro inesperado.',
             'storage' => 'Não foi possível guardar o ficheiro. '
                 . 'Verifique as permissões do ficheiro.',
+            'not_found_title' => 'Não encontrado',
+            'not_found' => 'A página solicitada não foi encontrada.',
         ],
     ];
 

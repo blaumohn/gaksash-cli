@@ -306,16 +306,130 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
 
         $response = $this->get('/');
 
-        self::assertSame(500, $response->getStatusCode());
-        $xpath = $this->xpath($response);
-        self::assertSame('de', $this->attr($xpath, '//html', 'lang'));
-        self::assertSame(
-            ErrorTexts::text('title', 'de'),
-            $this->text($xpath, '//*[@data-error-title]')
+        $this->assertAllLangsErrorPage(
+            $response,
+            500,
+            ['de', 'es'],
+            'title',
+            'generic',
+            false
         );
         self::assertStringContainsString(
             'Laufzeitseite fehlt: lang-select.html',
             $this->errorLog()
+        );
+    }
+
+    /** @param class-string<Throwable> $class */
+    #[DataProvider('serverErrorsWithoutLang')]
+    public function testServerErrorWithoutLangUsesMinimalPage(
+        string $class,
+        string $messageKey,
+        bool $details
+    ): void {
+        $response = $this->handleError(
+            new $class('<b>' . self::BOOM . '</b>'),
+            $details,
+            null
+        );
+
+        $xpath = $this->assertAllLangsErrorPage(
+            $response,
+            500,
+            ['de', 'es'],
+            'title',
+            $messageKey,
+            false
+        );
+        $body = (string) $response->getBody();
+        $detail = $xpath->query('//p[@data-error-detail]');
+        if ($details) {
+            self::assertSame(1, $detail->length);
+            self::assertSame(
+                '<b>' . self::BOOM . '</b>',
+                $detail->item(0)?->textContent
+            );
+            self::assertSame(1, substr_count($body, self::BOOM));
+            self::assertStringNotContainsString('<b>', $body);
+        } else {
+            self::assertSame(0, $detail->length);
+            self::assertStringNotContainsString(self::BOOM, $body);
+        }
+        self::assertStringContainsString(
+            'Fehlerseite ohne Sprache im HTML-Modus',
+            $this->errorLog()
+        );
+    }
+
+    /** @return iterable<string, array{string, string, bool}> */
+    public static function serverErrorsWithoutLang(): iterable
+    {
+        $generic = RuntimeException::class;
+        $storage = StorageException::class;
+        yield 'allgemein, Details an' => [$generic, 'generic', true];
+        yield 'allgemein, Details aus' => [$generic, 'generic', false];
+        yield 'Speicher, Details an' => [$storage, 'storage', true];
+        yield 'Speicher, Details aus' => [$storage, 'storage', false];
+    }
+
+    public function testActionErrorWithoutLangUsesMinimalPage(): void
+    {
+        $this->assertAllLangsErrorPage(
+            $this->failingRequest(null),
+            500,
+            ['de', 'es'],
+            'title',
+            'generic',
+            false
+        );
+    }
+
+    public function testErrorWithoutLangNeedsNoErrorArtifacts(): void
+    {
+        $this->removeDir($this->root . '/var/cache/html/error');
+
+        $this->assertAllLangsErrorPage(
+            $this->failingRequest(null),
+            500,
+            ['de', 'es'],
+            'title',
+            'generic',
+            false
+        );
+    }
+
+    public function testNotFoundWithoutLangUsesMinimalPage(): void
+    {
+        $this->assertAllLangsErrorPage(
+            $this->get('/gibt-es-nicht'),
+            404,
+            ['de', 'es'],
+            'not_found_title',
+            'not_found',
+            false
+        );
+    }
+
+    public function testErrorWithAcceptLanguageUsesDeclaredPage(): void
+    {
+        $app = $this->app();
+        $this->addFailingRoute($app);
+        $response = $app->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', '/boom')
+                ->withHeader('Accept-Language', 'es-ES,es;q=0.9')
+        );
+
+        self::assertSame(500, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        self::assertSame('es', $this->attr($xpath, '//html', 'lang'));
+        self::assertSame(
+            'Fehlerseite aus dem Generator (es)',
+            $this->text($xpath, '//title')
+        );
+        self::assertSame(
+            'Error del servidor',
+            $this->text($xpath, '//*[@data-error-title]')
         );
     }
 
@@ -382,14 +496,14 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
     }
 
     /** Anfrage an einen Weg, dessen Action eine Ausnahme wirft. */
-    private function failingRequest(string $lang): ResponseInterface
+    private function failingRequest(?string $lang): ResponseInterface
     {
         $app = $this->app();
         $this->addFailingRoute($app);
         return $app->handle(
             (new ServerRequestFactory())->createServerRequest(
                 'GET',
-                "/boom?lang={$lang}"
+                $lang === null ? '/boom' : "/boom?lang={$lang}"
             )
         );
     }
@@ -410,13 +524,13 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
     private function handleError(
         Throwable $exception,
         bool $details,
-        string $lang
+        ?string $lang
     ): ResponseInterface {
         $handler = new ErrorHandler($this->context());
         return $handler(
             (new ServerRequestFactory())->createServerRequest(
                 'GET',
-                "/?lang={$lang}"
+                $lang === null ? '/' : "/?lang={$lang}"
             ),
             $exception,
             $details,

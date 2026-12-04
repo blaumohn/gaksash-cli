@@ -88,6 +88,96 @@ abstract class FeatureTestCase extends TestCase
             ->render($output);
     }
 
+    /**
+     * Prüft die Fehlerseite ohne erkannte Sprache: html ohne lang, je
+     * Sprache ein section mit lang, h1 und p in dieser Reihenfolge.
+     * Mit $template steht sie im Grundgerüst der Karriere-Vorlage,
+     * sonst ist es die Minimalseite des Gerüsts.
+     *
+     * @param list<string> $langs
+     */
+    protected function assertAllLangsErrorPage(
+        \Psr\Http\Message\ResponseInterface $response,
+        int $status,
+        array $langs,
+        string $titleKey,
+        string $messageKey,
+        bool $template
+    ): \DOMXPath {
+        self::assertSame($status, $response->getStatusCode());
+        $xpath = $this->htmlXpath((string) $response->getBody());
+        $html = $xpath->query('/html')->item(0);
+        self::assertInstanceOf(\DOMElement::class, $html);
+        self::assertFalse($html->hasAttribute('lang'));
+        $this->assertTemplateShell($xpath, $template, count($langs));
+
+        $titles = [];
+        $sections = $xpath->query('//section');
+        self::assertSame(count($langs), $sections->length);
+        foreach ($langs as $i => $lang) {
+            $section = $sections->item($i);
+            self::assertInstanceOf(\DOMElement::class, $section);
+            self::assertSame($lang, $section->getAttribute('lang'));
+            $title = \App\Http\Lang\ErrorTexts::text($titleKey, $lang);
+            $titles[] = $title;
+            self::assertSame(
+                $title,
+                $this->childText($xpath, 'h1', $section)
+            );
+            self::assertSame(
+                \App\Http\Lang\ErrorTexts::text($messageKey, $lang),
+                $this->childText($xpath, 'p', $section)
+            );
+        }
+        self::assertSame(
+            implode(' / ', $titles),
+            $this->childText($xpath, '//title', $html)
+        );
+        return $xpath;
+    }
+
+    private function htmlXpath(string $body): \DOMXPath
+    {
+        $doc = new \DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $doc->loadHTML('<?xml encoding="UTF-8">' . $body);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        return new \DOMXPath($doc);
+    }
+
+    /** Grundgerüst der Vorlage: site-shell mit main und Stylesheet. */
+    private function assertTemplateShell(
+        \DOMXPath $xpath,
+        bool $template,
+        int $blocks
+    ): void {
+        $shell = '//div[@class="site-shell"]/main[@class="site-main"]';
+        $css = '//head/link[@rel="stylesheet"]'
+            . '[substring(@href, string-length(@href) - 11)'
+            . ' = "css/site.css"]';
+        $expected = $template ? 1 : 0;
+        self::assertSame(
+            $expected,
+            $xpath->query($shell)->length,
+            'Grundgerüst der Vorlage'
+        );
+        self::assertSame($expected, $xpath->query($css)->length);
+        self::assertSame(
+            $expected * $blocks,
+            $xpath->query($shell . '//section[@lang]')->length
+        );
+    }
+
+    private function childText(
+        \DOMXPath $xpath,
+        string $query,
+        \DOMNode $context
+    ): string {
+        $node = $xpath->query($query, $context)->item(0);
+        return trim($node?->textContent ?? '');
+    }
+
     protected function tearDown(): void
     {
         $this->removeDir(dirname($this->root));
@@ -260,7 +350,7 @@ abstract class FeatureTestCase extends TestCase
         copy($source, $dest);
     }
 
-    private function removeDir(string $dir): void
+    protected function removeDir(string $dir): void
     {
         if (!is_dir($dir)) {
             return;

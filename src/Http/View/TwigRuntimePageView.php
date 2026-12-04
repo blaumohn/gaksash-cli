@@ -9,8 +9,10 @@ use Twig\Environment;
 /**
  * Twig-Weg: Sprachauswahl aus lang-select.html.twig mit Titel und
  * Meldung aus dem HTML-Cache, Fehlerseite aus error.html.twig mit Kopf
- * und Fuß der Site. Die Fehlerseite trägt ihre Sprache als lang; die
- * Sprachauswahl gilt allen Sprachen und übergibt kein lang.
+ * und Fuß der Site, Fehlerseite ohne erkannte Sprache aus
+ * error-all-langs.html.twig ohne Kopf und Fuß. Die Fehlerseite trägt
+ * ihre Sprache als lang; Sprachauswahl und Fehlerseite ohne Sprache
+ * gelten allen Sprachen und übergeben kein lang.
  */
 final class TwigRuntimePageView implements RuntimePageView
 {
@@ -60,5 +62,16 @@ final class TwigRuntimePageView implements RuntimePageView
             'title' => $title,
             'message' => $message,
         ] + $base);
+    }
+
+    public function allLangsError(array $blocks, string $detail): string
+    {
+        return $this->twig->render('error-all-langs.html.twig', [
+            'title' => implode(' / ', array_column($blocks, 'title')),
+            'blocks' => $blocks,
+            'detail' => $detail,
+            'site_header' => '',
+            'site_footer' => '',
+        ]);
     }
 }
