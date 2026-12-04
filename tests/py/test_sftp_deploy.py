@@ -507,6 +507,13 @@ class SmokeCheckTest(unittest.TestCase):
         self.assertEqual(mock_run.call_count, 1)
         self.assertNotEqual(mock_run.call_args.args[0][0], "npm")
 
+    def test_teilt_wege_funktion_mit_publish(self):
+        from cli.py.deploy import site_paths
+
+        self.assertIs(
+            self.module.site_paths_json, site_paths.site_paths_json
+        )
+
     def test_wirft_fehler_wenn_content_langs_fehlt(self):
         with patch.object(self.module.subprocess, "run") as mock_run:
             with self.assertRaises(KeyError):

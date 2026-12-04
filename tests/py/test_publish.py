@@ -1,5 +1,9 @@
 import importlib.util
+import json
+import os
+import subprocess
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
@@ -20,6 +24,18 @@ def load_module():
 
 
 publish = load_module()
+
+from cli.py.deploy import site_paths  # noqa: E402
+
+SITE_YAML = """\
+pages:
+  - path: /
+  - path: /blog
+  - path: /blog/{slug}
+modules:
+  - module: contact
+    path: /kontakt
+"""
 
 
 def _make_slot(app_dir="app-a"):
@@ -141,23 +157,115 @@ class QualityCheckTest(unittest.TestCase):
             publish._html_quality_check(lambda m: None)
         mock_run.assert_called_once_with(["npm", "run", "qa:html"], check=True)
 
+    def setUp(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        self.base = Path(base.name).resolve()
+        template = self.base / "vorlage"
+        (template / "build").mkdir(parents=True)
+        (template / "build/site.yaml").write_text(
+            SITE_YAML, encoding="utf-8"
+        )
+        self.config = self.base / "var/config/config.json"
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text(
+            json.dumps({"values": {"TEMPLATE_PATH": str(template)}}),
+            encoding="utf-8",
+        )
+
+    def run_a11y(self, cfg, smoke_cfg, config=None):
+        """_accessibility_check mit echtem site-paths.py.
+
+        npm ist gemockt.
+        """
+        real_run = subprocess.run
+        npm_calls = self.npm_calls = []
+
+        def fake_run(args, **kwargs):
+            if args[0] == "npm":
+                npm_calls.append((args, kwargs))
+                return MagicMock(returncode=0)
+            return real_run(args, **kwargs)
+
+        config = self.config if config is None else config
+        with patch.object(
+            publish.subprocess, "run", side_effect=fake_run
+        ), patch.object(publish, "_BUILD_CONFIG_PATH", config):
+            publish._accessibility_check(cfg, smoke_cfg, lambda _: None)
+        return npm_calls
+
     def test_a11y_ueberspringt_wenn_url_fehlt(self):
         with patch.object(publish.subprocess, "run") as mock_run:
             publish._accessibility_check({}, {}, lambda m: None)
         mock_run.assert_not_called()
 
     def test_a11y_prueft_veroeffentlichte_web_ansicht(self):
-        with patch.object(publish.subprocess, "run") as mock_run:
-            publish._accessibility_check(
-                {"APP_ROOT_URL": "http://example.com/"},
-                {"CONTENT_LANGS": "de,es"},
-                lambda m: None,
-            )
-        args, kwargs = mock_run.call_args
-        self.assertEqual(args[0], ["npm", "run", "qa:a11y"])
+        npm_calls = self.run_a11y(
+            {"APP_ROOT_URL": "http://example.com/"},
+            {"CONTENT_LANGS": "de,es"},
+        )
+        args, kwargs = npm_calls[-1]
+        self.assertEqual(args, ["npm", "run", "qa:a11y"])
         self.assertTrue(kwargs["check"])
-        self.assertEqual(kwargs["env"]["PLAYWRIGHT_BASE_URL"], "http://example.com")
+        self.assertEqual(
+            kwargs["env"]["PLAYWRIGHT_BASE_URL"], "http://example.com"
+        )
         self.assertEqual(kwargs["env"]["CONTENT_LANGS"], "de,es")
+
+    def test_a11y_setzt_smoke_site_aus_config(self):
+        npm_calls = self.run_a11y(
+            {"APP_ROOT_URL": "http://example.com/"},
+            {"CONTENT_LANGS": "de"},
+        )
+        args, kwargs = npm_calls[-1]
+        self.assertEqual(args, ["npm", "run", "qa:a11y"])
+        self.assertEqual(
+            json.loads(kwargs["env"]["SMOKE_SITE"]),
+            {"pages": ["/", "/blog"], "contact": "/kontakt"},
+        )
+
+    def test_a11y_nutzt_config_des_builds(self):
+        """Ohne Patch: config.json unter dem cwd (Projektwurzel)."""
+        self.assertEqual(
+            publish._BUILD_CONFIG_PATH, Path("var/config/config.json")
+        )
+        cwd = os.getcwd()
+        self.addCleanup(os.chdir, cwd)
+        os.chdir(self.base)
+        npm_calls = self.run_a11y(
+            {"APP_ROOT_URL": "http://example.com/"},
+            {"CONTENT_LANGS": "de"},
+            config=publish._BUILD_CONFIG_PATH,
+        )
+        self.assertEqual(
+            json.loads(npm_calls[-1][1]["env"]["SMOKE_SITE"]),
+            {"pages": ["/", "/blog"], "contact": "/kontakt"},
+        )
+
+    def test_a11y_wirft_ohne_wege_ohne_npm(self):
+        with self.assertRaisesRegex(
+            RuntimeError, "A11y-QA fehlgeschlagen"
+        ):
+            self.run_a11y(
+                {"APP_ROOT_URL": "http://example.com/"},
+                {"CONTENT_LANGS": "de"},
+                config=self.base / "fehlt/config.json",
+            )
+        self.assertEqual(self.npm_calls, [])
+
+    def test_a11y_wirft_bei_site_paths_fehler(self):
+        with patch.object(publish.subprocess, "run") as mock_run:
+            mock_run.return_value = MagicMock(
+                returncode=1, stdout="", stderr="kaputt"
+            )
+            with self.assertRaisesRegex(RuntimeError, "kaputt"):
+                publish._accessibility_check(
+                    {"APP_ROOT_URL": "http://example.com/"},
+                    {"CONTENT_LANGS": "de"},
+                    lambda m: None,
+                )
+        self.assertEqual(mock_run.call_count, 1)
+        self.assertNotEqual(mock_run.call_args.args[0][0], "npm")
 
     def test_a11y_wirft_fehler_wenn_content_langs_fehlt(self):
         with patch.object(publish.subprocess, "run") as mock_run:
@@ -168,6 +276,11 @@ class QualityCheckTest(unittest.TestCase):
                     lambda m: None,
                 )
         mock_run.assert_not_called()
+
+    def test_nutzt_gemeinsame_funktion_mit_deploy(self):
+        self.assertIs(
+            publish.site_paths_json, site_paths.site_paths_json
+        )
 
 
 class MainTest(unittest.TestCase):

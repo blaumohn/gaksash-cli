@@ -29,11 +29,29 @@ final class PublishCommand extends BasePipelineCommand
         if (!$this->runBuild($buildConfig, $output)) {
             return Command::FAILURE;
         }
+        if (!$this->compileRuntimeConfig($output)) {
+            return Command::FAILURE;
+        }
         $deployValues = $this->getValuesByPhase(['deploy', 'runtime'], $output);
         if ($deployValues === null) {
             return Command::FAILURE;
         }
         return $this->pythonRunner()->runScript(self::PUBLISH_SCRIPT, $deployValues);
+    }
+
+    /**
+     * var/config/config.json aus derselben Pipeline wie das gebaute
+     * HTML; publish.py liest daraus die Wege der Site (SMOKE_SITE).
+     */
+    private function compileRuntimeConfig(OutputInterface $output): bool
+    {
+        try {
+            $this->pipelineCompile('runtime');
+        } catch (\RuntimeException $e) {
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
+            return false;
+        }
+        return true;
     }
 
     private function runBuild(\App\Cli\ConfigValues $config, OutputInterface $output): bool

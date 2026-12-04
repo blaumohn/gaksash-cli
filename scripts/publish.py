@@ -6,6 +6,7 @@ import requests
 import requests.exceptions
 
 from cli.py.deploy.sftp_lib import SftpClient
+from cli.py.deploy.site_paths import site_paths_json
 from cli.py.deploy.slot_store import SlotStore
 from cli.py.deploy.tree_uploader import SftpTreeUploader
 from cli.py.pipeline_cfg import PipelineCfg
@@ -15,6 +16,10 @@ from cli.py.util.log import Logger
 
 _LOCAL_HTML_PATH = Path("var/cache/html")
 _STAGING_SUBPATH = "var/tmp/html-publish"
+# Kompilierte Konfiguration des Builds unter der Projektwurzel (cwd
+# des Python-Runners); aus ihr stammt TEMPLATE_PATH der
+# veröffentlichten Site.
+_BUILD_CONFIG_PATH = Path("var/config/config.json")
 
 
 def main() -> None:
@@ -67,6 +72,10 @@ def _accessibility_check(cfg, smoke_cfg, log) -> None:
     env = os.environ.copy()
     env["PLAYWRIGHT_BASE_URL"] = url.rstrip("/")
     env["CONTENT_LANGS"] = smoke_cfg["CONTENT_LANGS"]
+    try:
+        env["SMOKE_SITE"] = site_paths_json(_BUILD_CONFIG_PATH)
+    except RuntimeError as exc:
+        raise RuntimeError(f"A11y-QA fehlgeschlagen — {exc}") from exc
     log(f"Prüfe A11y: {env['PLAYWRIGHT_BASE_URL']}")
     subprocess.run(["npm", "run", "qa:a11y:ensure-browser"], check=True, env=env)
     subprocess.run(["npm", "run", "qa:a11y"], check=True, env=env)

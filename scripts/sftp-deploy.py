@@ -1,6 +1,5 @@
 import os
 import subprocess
-import sys
 from contextlib import suppress
 from pathlib import Path
 
@@ -8,6 +7,7 @@ from cli.py.deploy.history import DeployHistoryEntry, DeployHistoryWriter
 from cli.py.deploy.machine import DeployMachine
 from cli.py.deploy.sftp_deploy_ops import SftpDeployOps
 from cli.py.deploy.sftp_lib import SftpClient
+from cli.py.deploy.site_paths import site_paths_json
 from cli.py.deploy.slot_store import SlotStore
 from cli.py.deploy.slot_switch import (
     SlotPublisher,
@@ -35,25 +35,6 @@ def vendor_checksum() -> str:
     return ComposerInputChecksum.from_repo()
 
 
-SITE_PATHS_SCRIPT = Path(__file__).resolve().parent / "site-paths.py"
-
-
-def site_paths_json(config: Path) -> str:
-    """Wege der Site als JSON aus scripts/site-paths.py für config."""
-    result = subprocess.run(
-        [sys.executable, str(SITE_PATHS_SCRIPT), str(config)],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        detail = result.stderr.strip() or f"Exit {result.returncode}"
-        raise RuntimeError(
-            "Smoke fehlgeschlagen — Wege der Site nicht bestimmbar: "
-            f"{detail}"
-        )
-    return result.stdout.strip()
-
-
 def smoke_check(cfg, smoke_cfg, log, config: Path) -> None:
     url = cfg.get("APP_ROOT_URL", "")
     if not url:
@@ -66,7 +47,10 @@ def smoke_check(cfg, smoke_cfg, log, config: Path) -> None:
     proc_env = os.environ.copy()
     proc_env["PLAYWRIGHT_BASE_URL"] = url.rstrip("/")
     proc_env["CONTENT_LANGS"] = smoke_cfg["CONTENT_LANGS"]
-    proc_env["SMOKE_SITE"] = site_paths_json(config)
+    try:
+        proc_env["SMOKE_SITE"] = site_paths_json(config)
+    except RuntimeError as exc:
+        raise RuntimeError(f"Smoke fehlgeschlagen — {exc}") from exc
     silent = os.environ.get("LOG_FORMAT") == "json"
     result = subprocess.run(
         ["npm", "run", "qa:smoke"],
