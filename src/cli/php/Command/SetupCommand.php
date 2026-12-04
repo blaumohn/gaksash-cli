@@ -18,6 +18,7 @@ use Symfony\Component\Process\Process;
 #[AsCommand(name: 'setup', description: 'Richtet die Entwicklungsumgebung ein.')]
 final class SetupCommand extends BasePipelinePhaseCommand
 {
+    private const A11Y_BROWSER_SCRIPT = 'qa:a11y:ensure-browser';
     private const ACTION_SAMPLE_CONTENT = 'sample-content';
 
     protected function commandPhase(): string
@@ -63,6 +64,7 @@ final class SetupCommand extends BasePipelinePhaseCommand
             $templateCommand = $template->command(
                 $this->npmCacheDir($input)
             );
+            $hasA11yScript = $this->hasA11yBrowserScript();
         } catch (\RuntimeException $exception) {
             $output->writeln(
                 '<error>' . $exception->getMessage() . '</error>'
@@ -89,6 +91,14 @@ final class SetupCommand extends BasePipelinePhaseCommand
             if (!$installed) {
                 return false;
             }
+        }
+        if (!$hasA11yScript) {
+            $output->writeln(
+                'Hinweis: Skript ' . self::A11Y_BROWSER_SCRIPT
+                    . ' fehlt in der package.json der Projektwurzel; '
+                    . 'Schritt übersprungen.'
+            );
+            return true;
         }
         return $this->ensureA11yBrowser($input, $output);
     }
@@ -191,10 +201,40 @@ final class SetupCommand extends BasePipelinePhaseCommand
     private function ensureA11yBrowser(InputInterface $input, OutputInterface $output): bool
     {
         return $this->runCommand(
-            ['npm', 'run', 'qa:a11y:ensure-browser'],
+            ['npm', 'run', self::A11Y_BROWSER_SCRIPT],
             $output,
             $input->isInteractive()
         );
+    }
+
+    /**
+     * Nennt die package.json der Projektwurzel das QA-Skript?
+     *
+     * @throws \RuntimeException wenn sie kein gültiges JSON ist
+     */
+    private function hasA11yBrowserScript(): bool
+    {
+        $manifest = Path::join($this->projectRoot(), 'package.json');
+        if (!is_file($manifest)) {
+            return false;
+        }
+        try {
+            $data = json_decode(
+                (string) file_get_contents($manifest),
+                true,
+                flags: JSON_THROW_ON_ERROR
+            );
+        } catch (\JsonException $exception) {
+            throw new \RuntimeException(
+                'Kein gültiges JSON: ' . $manifest . ' ('
+                    . $exception->getMessage() . ')',
+                0,
+                $exception
+            );
+        }
+        $scripts = is_array($data) ? ($data['scripts'] ?? null) : null;
+        return is_array($scripts)
+            && isset($scripts[self::A11Y_BROWSER_SCRIPT]);
     }
 
     private function pythonCacheDir(InputInterface $input): ?string

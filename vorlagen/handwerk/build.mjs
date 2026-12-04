@@ -1,6 +1,7 @@
 // Build der Handwerk-Vorlage für den command-Eintrag im Build-Plan.
 //
-// Aufruf durch das Gerüst (cwd = App-Root): node vorlagen/handwerk/build.mjs
+// Aufruf durch das Gerüst (cwd = App-Root): node {template}/build.mjs;
+// {template} ist die aufgelöste Vorlagenwurzel, der Ordnername ist frei.
 // Liest nur BUILD_CONTENT_PATH, BUILD_LANGS, BUILD_BASE_PATH, BUILD_OUT_DIR,
 // BUILD_PUBLIC_DIR und BUILD_SITE_NAME. Liest start.yaml, leistungen.yaml,
 // oeffnungszeiten.yaml und werkstuecke/*.yaml (nicht rekursiv) unter

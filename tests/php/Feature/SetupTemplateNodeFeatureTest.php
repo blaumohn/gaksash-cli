@@ -42,6 +42,10 @@ final class SetupTemplateNodeFeatureTest extends TestCase
         $this->root = (string) realpath($this->root);
         $this->log = $this->base . '/npm.log';
         $this->failMarker = $this->base . '/npm-ci-fails';
+        file_put_contents(
+            $this->root . '/package.json',
+            '{"scripts": {"qa:a11y:ensure-browser": "node x.mjs"}}'
+        );
         $this->installNpmStub();
     }
 

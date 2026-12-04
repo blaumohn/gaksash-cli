@@ -104,6 +104,12 @@ die CI-Geheimnisse und das Deploy-Ziel.
   den Node-Abhängigkeiten des App-Roots deren Abhängigkeiten mit npm ci aus
   der package-lock.json in der Vorlagenwurzel; fehlt die Lockdatei, bricht
   setup vor dem ersten Installationsschritt ab.
+  Zuletzt führt setup das npm-Skript qa:a11y:ensure-browser aus, wenn die
+  package.json der Projektwurzel es nennt. Nennt sie es nicht oder fehlt
+  sie, schreibt setup eine Hinweiszeile mit dem Namen des Skripts und
+  endet mit 0. Ist sie kein gültiges JSON, bricht setup vor dem ersten
+  Installationsschritt mit Exit 1 und einer Meldung ab, die die Datei
+  nennt.
   SITE_NAME (Gruppe site) ist der Anzeigename der Site, den Vorlagen zeigen;
   die Karriere-Vorlage setzt ihn in die Kopfzeile, name_kurz bleibt Inhalt
   der Vorlage für Lebenslauf, Fußzeile und Markdown. SITE_NAME gilt nur in
@@ -343,7 +349,11 @@ die CI-Geheimnisse und das Deploy-Ziel.
   Gerüst-Wegen /captcha.png und /tasks/dispatch brechen das Laden ab.
   Der Build-Plan kennt zwei Builder-Arten: renderer
   (PHP-Renderer-Klasse) und command (externes Programm mit argv und
-  outputs). Ein command-Eintrag startet ohne Shell im App-Root; die einzige
+  outputs). In argv steht {template} für die aufgelöste Vorlagenwurzel
+  (absoluter Pfad); ersetzt wird jedes Vorkommen in jedem Element, z. B.
+  argv: [node, "{template}/build.mjs"]. Elemente ohne {template} bleiben
+  unverändert. So baut eine Vorlage in jedem Ordner, unabhängig vom Namen.
+  Ein command-Eintrag startet ohne Shell im App-Root; die einzige
   Übergabe an das Programm sind die Umgebungsvariablen BUILD_CONTENT_PATH,
   BUILD_LANGS, BUILD_BASE_PATH, BUILD_OUT_DIR, BUILD_PUBLIC_DIR und
   BUILD_SITE_NAME (Wert von SITE_NAME aus V1). Die erklärten Ausgaben

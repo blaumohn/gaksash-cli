@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Cli\CliContext;
 use App\Cli\Command\SetupCommand;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
@@ -40,6 +41,9 @@ final class SetupRootsTest extends TestCase
         $this->package = $this->base . '/paket';
         $this->project = $this->base . '/projekt';
         $this->log = $this->base . '/aufrufe.log';
+        $this->writeManifest(
+            '{"scripts": {"qa:a11y:ensure-browser": "node x.mjs"}}'
+        );
         $this->installNpmStub();
     }
 
@@ -88,6 +92,70 @@ final class SetupRootsTest extends TestCase
         );
         self::assertFileExists($this->project . '/.venv/bin/python');
         self::assertDirectoryDoesNotExist($this->package . '/.venv');
+    }
+
+    /** @return iterable<string, array{string|null}> */
+    public static function manifestsWithoutScript(): iterable
+    {
+        yield 'package.json fehlt' => [null];
+        yield 'ohne scripts' => ['{"name": "verbraucher"}'];
+        yield 'anderes Skript' => ['{"scripts": {"qa:a11y": "x"}}'];
+        yield 'kein Objekt' => ['"qa:a11y:ensure-browser"'];
+    }
+
+    #[DataProvider('manifestsWithoutScript')]
+    public function testMissingScriptGivesHintAndSucceeds(
+        ?string $manifest
+    ): void {
+        $this->writeManifest($manifest);
+
+        $tester = $this->runSetup();
+
+        $display = $tester->getDisplay();
+        self::assertSame(0, $tester->getStatusCode(), $display);
+        self::assertMatchesRegularExpression(
+            '/^Hinweis: .*qa:a11y:ensure-browser/m',
+            $display
+        );
+        self::assertSame(
+            [$this->project . '|npm install --loglevel=error'],
+            $this->logLines()
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function invalidManifests(): iterable
+    {
+        yield 'abgeschnitten' => ['{"scripts": {'];
+        yield 'leer' => [''];
+    }
+
+    #[DataProvider('invalidManifests')]
+    public function testInvalidManifestFailsBeforeFirstStep(
+        string $manifest
+    ): void {
+        $this->writeManifest($manifest);
+
+        $tester = $this->runSetup();
+
+        self::assertSame(1, $tester->getStatusCode());
+        self::assertStringContainsString(
+            'Kein gültiges JSON: ' . $this->project . '/package.json',
+            $tester->getDisplay()
+        );
+        self::assertSame([], $this->logLines());
+        self::assertDirectoryDoesNotExist($this->project . '/.venv');
+    }
+
+    /** Schreibt package.json der Projektwurzel; null entfernt sie. */
+    private function writeManifest(?string $json): void
+    {
+        $path = $this->project . '/package.json';
+        if ($json === null) {
+            unlink($path);
+            return;
+        }
+        file_put_contents($path, $json);
     }
 
     private function runSetup(): CommandTester

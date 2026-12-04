@@ -16,11 +16,15 @@ use Symfony\Component\Yaml\Yaml;
  * der Renderer-Klassen eingebunden. public-Ausgaben der Befehle werden
  * beim Laden auf Form, Reservierung und Überschneidung geprüft, ihre
  * Inhaltsbindungen (schemas) auf Schemaname, Schemadatei und Pfad, ihre
- * Beobachtungspfade für den Dev-Server (watch) auf die Form.
+ * Beobachtungspfade für den Dev-Server (watch) auf die Form. In argv
+ * eines Befehls steht {template} für die aufgelöste Vorlagenwurzel.
  */
 final class BuildPlan
 {
     public const AUTOLOAD_FILE = 'autoload.php';
+
+    /** Platzhalter in argv für die aufgelöste Vorlagenwurzel. */
+    private const TEMPLATE_PLACEHOLDER = '{template}';
 
     /** Einstieg der App unter public/; kein public-Ziel trifft ihn. */
     private const APP_ENTRY_FILES = ['index.php', '.htaccess'];
@@ -271,7 +275,10 @@ final class BuildPlan
         }
         return [
             'number' => $number,
-            'argv' => array_values($entry['command']['argv']),
+            'argv' => self::resolveArgv(
+                array_values($entry['command']['argv']),
+                $templateRoot
+            ),
             'outputs' => $outputs,
             'public' => $public,
             'bindings' => $bindings,
@@ -281,6 +288,21 @@ final class BuildPlan
                 $planPath
             ),
         ];
+    }
+
+    /**
+     * @param list<string> $argv
+     * @return list<string>
+     */
+    private static function resolveArgv(
+        array $argv,
+        string $templateRoot
+    ): array {
+        return str_replace(
+            self::TEMPLATE_PLACEHOLDER,
+            $templateRoot,
+            $argv
+        );
     }
 
     /**

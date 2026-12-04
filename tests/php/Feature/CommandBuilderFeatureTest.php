@@ -17,6 +17,7 @@ use Vorlage\Karriere\Site\LangSelectRenderer;
 use Vorlage\Karriere\Site\SiteFooterRenderer;
 use Vorlage\Karriere\Site\SiteHeaderRenderer;
 use App\Cli\Site\SiteValidateService;
+use App\Http\TemplateRoot;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -33,6 +34,11 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         . 'command-builder/write-outputs.php';
     private const PUBLIC_FIXTURE = 'tests/php/Feature/fixtures/'
         . 'command-builder/write-public.php';
+    private const ARGV_FIXTURE = 'tests/php/Feature/fixtures/'
+        . 'command-builder/write-argv.php';
+    private const ARGV_OUTPUT = 'argv-fixture/argv.json';
+    /** Vorlagenordner mit anderem Namen als im Monorepo. */
+    private const OTHER_TEMPLATE = 'eigene/werkstatt';
     private const PUBLIC_ENTRIES = ['assets/', 'favicon.svg'];
     private const OUTPUTS = [
         'command-fixture/{lang}.txt',
@@ -343,6 +349,99 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         }
         self::assertDirectoryDoesNotExist(
             $this->outFile('command-fixture')
+        );
+    }
+
+    public function testTemplatePlaceholderIsTemplateRootInArgv(): void
+    {
+        $template = $this->moveTemplate();
+        copy(
+            $this->projectRoot() . '/' . self::ARGV_FIXTURE,
+            $template . '/write-argv.php'
+        );
+
+        $result = $this->renderArgvPlan([
+            PHP_BINARY,
+            '{template}/write-argv.php',
+            'fest',
+            '--pfade={template}/a:{template}/b',
+        ]);
+
+        self::assertSame(
+            [
+                'cwd' => realpath($this->root),
+                'argv' => [
+                    $template . '/write-argv.php',
+                    'fest',
+                    "--pfade={$template}/a:{$template}/b",
+                ],
+            ],
+            $result
+        );
+    }
+
+    public function testArgvWithoutPlaceholderIsUnchanged(): void
+    {
+        $template = $this->moveTemplate();
+        copy(
+            $this->projectRoot() . '/' . self::ARGV_FIXTURE,
+            $template . '/write-argv.php'
+        );
+        $script = self::OTHER_TEMPLATE . '/write-argv.php';
+        $arguments = ['template', '{lang}', '{ template }', '$HOME'];
+
+        $result = $this->renderArgvPlan(
+            [PHP_BINARY, $script, ...$arguments]
+        );
+
+        self::assertSame(
+            [
+                'cwd' => realpath($this->root),
+                'argv' => [$script, ...$arguments],
+            ],
+            $result
+        );
+    }
+
+    /** Verschiebt die Vorlage im Test-Root; gibt ihre Wurzel zurück. */
+    private function moveTemplate(): string
+    {
+        $target = $this->root . '/' . self::OTHER_TEMPLATE;
+        mkdir(dirname($target), 0775, true);
+        rename($this->templateRoot(), $target);
+        return TemplateRoot::resolve($this->root, self::OTHER_TEMPLATE);
+    }
+
+    /**
+     * Führt einen Plan mit einem Befehl in OTHER_TEMPLATE aus.
+     *
+     * @param list<string> $argv
+     * @return array{cwd: string, argv: list<string>}
+     */
+    private function renderArgvPlan(array $argv): array
+    {
+        $template = TemplateRoot::resolve(
+            $this->root,
+            self::OTHER_TEMPLATE
+        );
+        $command = ['argv' => $argv, 'outputs' => [self::ARGV_OUTPUT]];
+        file_put_contents(
+            $template . '/build/build-plan.yaml',
+            Yaml::dump(['builders' => [['command' => $command]]], 4)
+        );
+        $plan = BuildPlan::load($this->root, $this->root, $template);
+        $config = $this->config([
+            'TEMPLATE_PATH' => self::OTHER_TEMPLATE,
+        ]);
+        foreach ($plan->renderers($config) as $renderer) {
+            $renderer->render(new BufferedOutput());
+        }
+        return json_decode(
+            (string) file_get_contents(
+                $this->outFile(self::ARGV_OUTPUT)
+            ),
+            true,
+            flags: JSON_THROW_ON_ERROR
         );
     }
 

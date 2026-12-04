@@ -6,7 +6,7 @@
 # Schema: src/resources/schemas/build-plan.schema.json
 builders:
   - command:
-      argv: [node, vorlagen/handwerk/build.mjs]
+      argv: [node, "{template}/build.mjs"]
       outputs:
         - "home/{lang}/index.html"
         - "leistungen/{lang}/index.html"
