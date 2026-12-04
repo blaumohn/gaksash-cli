@@ -22,7 +22,7 @@ interface RuntimePageView
 
     /**
      * Fehlerseite ohne erkannte Sprache: je Block Titel und Meldung
-     * einer Sprache, das html-Element ohne lang.
+     * einer Sprache, das html-Element mit lang="mul".
      *
      * @param non-empty-list<array{
      *     lang: string,

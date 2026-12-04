@@ -12,7 +12,8 @@ use Twig\Environment;
  * und Fuß der Site, Fehlerseite ohne erkannte Sprache aus
  * error-all-langs.html.twig ohne Kopf und Fuß. Die Fehlerseite trägt
  * ihre Sprache als lang; Sprachauswahl und Fehlerseite ohne Sprache
- * gelten allen Sprachen und übergeben kein lang.
+ * gelten allen Sprachen und übergeben kein lang; base.html.twig setzt
+ * dann lang="mul".
  */
 final class TwigRuntimePageView implements RuntimePageView
 {

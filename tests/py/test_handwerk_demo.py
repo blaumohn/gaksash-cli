@@ -582,7 +582,7 @@ class HandwerkDemoTest(unittest.TestCase):
         page = PageHead()
         page.feed(self.artifact(LANG_SELECT))
         self.assertEqual(1, len(page.html_attrs))
-        self.assertNotIn("lang", page.html_attrs[0])
+        self.assertEqual("mul", page.html_attrs[0].get("lang"))
         for lang in LANGS:
             with self.subTest(lang=lang):
                 self.assertIn(LANG_SELECT_TITLES[lang], page.title)

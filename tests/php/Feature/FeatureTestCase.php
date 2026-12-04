@@ -89,7 +89,7 @@ abstract class FeatureTestCase extends TestCase
     }
 
     /**
-     * Prüft die Fehlerseite ohne erkannte Sprache: html ohne lang, je
+     * Prüft die Fehlerseite ohne erkannte Sprache: html mit lang="mul", je
      * Sprache ein section mit lang, h1 und p in dieser Reihenfolge.
      * Mit $template steht sie im Grundgerüst der Karriere-Vorlage,
      * sonst ist es die Minimalseite des Gerüsts.
@@ -108,7 +108,7 @@ abstract class FeatureTestCase extends TestCase
         $xpath = $this->htmlXpath((string) $response->getBody());
         $html = $xpath->query('/html')->item(0);
         self::assertInstanceOf(\DOMElement::class, $html);
-        self::assertFalse($html->hasAttribute('lang'));
+        self::assertSame('mul', $html->getAttribute('lang'));
         $this->assertTemplateShell($xpath, $template, count($langs));
 
         $titles = [];

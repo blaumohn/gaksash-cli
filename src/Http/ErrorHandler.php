@@ -142,8 +142,8 @@ final class ErrorHandler
     }
 
     /**
-     * Rückfall ohne Twig und Artefakt für alle Sprachen: html ohne
-     * lang, je Sprache ein Block mit eigenem lang.
+     * Rückfall ohne Twig und Artefakt für alle Sprachen: html mit
+     * lang="mul", je Sprache ein Block mit eigenem lang.
      *
      * @param list<array{lang: string, title: string, message: string}> $blocks
      */
@@ -167,7 +167,7 @@ final class ErrorHandler
         }
         $title = htmlspecialchars(implode(' / ', $titles));
         return "<!DOCTYPE html>\n"
-            . '<html><head><meta charset="utf-8">'
+            . '<html lang="mul"><head><meta charset="utf-8">'
             . '<meta name="viewport" '
             . 'content="width=device-width, initial-scale=1">'
             . "<title>{$title}</title></head>"

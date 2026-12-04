@@ -83,11 +83,19 @@ final class RuntimePageAllLangsMarkersTest extends TestCase
         ];
         yield 'html mit lang' => [
             str_replace(
-                '<html>',
+                '<html lang="mul">',
                 '<html lang="de">',
                 self::page(['de', 'es'])
             ),
-            ['html trägt lang'],
+            ['html trägt nicht lang="mul"'],
+        ];
+        yield 'html ohne lang' => [
+            str_replace(
+                '<html lang="mul">',
+                '<html>',
+                self::page(['de', 'es'])
+            ),
+            ['html trägt nicht lang="mul"'],
         ];
     }
 
@@ -103,8 +111,9 @@ final class RuntimePageAllLangsMarkersTest extends TestCase
         );
         $xpath = $this->xpath($html);
 
-        self::assertFalse(
-            $this->element($xpath, '//html')->hasAttribute('lang')
+        self::assertSame(
+            'mul',
+            $this->element($xpath, '//html')->getAttribute('lang')
         );
         $blocks = $xpath->query('//*[@data-error-lang]');
         $langs = [];
@@ -175,7 +184,7 @@ final class RuntimePageAllLangsMarkersTest extends TestCase
                 . "<h1 data-error-title>{$lang}-t</h1>"
                 . "<p data-error-message>{$lang}-m</p></section>";
         }
-        return "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">"
+        return "<!DOCTYPE html>\n<html lang=\"mul\"><head><meta charset=\"utf-8\">"
             . "<title>F</title></head><body><main>{$body}{$detail}"
             . '</main></body></html>';
     }

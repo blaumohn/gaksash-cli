@@ -12,13 +12,13 @@ import '@styles/global.css';
  * sind Platzhalter aus den Beschriftungen. Genau ein
  * [data-error-detail] für den Text der Ausnahme; ohne Detail entfernt
  * ihn die Runtime. Die Seite gilt allen Sprachen, <html> trägt daher
- * kein lang. Ohne Navigation.
+ * lang="mul" und keine einzelne Sprache. Ohne Navigation.
  */
 const langs = site.langs.map(lang => ({ lang, copy: getCopy(lang) }));
 const title = langs.map(({ copy }) => copy.error.title).join(' · ');
 ---
 
-<html>
+<html lang="mul">
   <head>
     <Meta title={`${title} | ${site.name}`} />
   </head>

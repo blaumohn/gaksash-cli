@@ -16,8 +16,8 @@ use RuntimeException;
  * das Gerüst setzt dessen href, den Linktext schreibt der Generator.
  * Fehlerseite: genau ein [data-error-title] und genau ein
  * [data-error-message]; das Gerüst setzt deren Text.
- * Fehlerseite ohne erkannte Sprache: html ohne lang, je Sprache genau
- * ein [data-error-lang="<lang>"], darin genau ein [data-error-title]
+ * Fehlerseite ohne erkannte Sprache: html mit lang="mul", je Sprache
+ * genau ein [data-error-lang="<lang>"], darin genau ein [data-error-title]
  * und genau ein [data-error-message]; auf der Seite genau ein
  * [data-error-detail]. Das Gerüst setzt Text (nie HTML) und lang der
  * Blöcke, entfernt Blöcke fremder Sprachen und ein leeres Detail.
@@ -29,6 +29,8 @@ final class RuntimePageMarkers
     public const ERROR_MESSAGE = 'data-error-message';
     public const ERROR_LANG = 'data-error-lang';
     public const ERROR_DETAIL = 'data-error-detail';
+    /** BCP 47 für mehrere Sprachen: lang sprachneutraler Seiten. */
+    public const ALL_LANGS = 'mul';
 
     private const LABEL = 'Laufzeitseite';
 
@@ -53,7 +55,8 @@ final class RuntimePageMarkers
     /**
      * @param list<string> $langs Sprachen, die je einen Block brauchen
      * @return list<string> fehlende, doppelte oder unbekannte Blöcke,
-     *     fehlende oder doppelte Stellen, lang am html-Element
+     *     fehlende oder doppelte Stellen, lang am html-Element nicht
+     *     "mul"
      */
     public static function allLangsErrorProblems(
         string $html,
@@ -233,8 +236,9 @@ final class RuntimePageMarkers
     ): array {
         $problems = [];
         $root = $doc->documentElement;
-        if ($root !== null && $root->hasAttribute('lang')) {
-            $problems[] = 'html trägt lang';
+        $mul = self::ALL_LANGS;
+        if ($root !== null && $root->getAttribute('lang') !== $mul) {
+            $problems[] = "html trägt nicht lang=\"{$mul}\"";
         }
         $sorted = self::blocksByLang($doc, $langs);
 

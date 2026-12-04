@@ -420,6 +420,35 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         );
     }
 
+    /**
+     * Ohne erkannte Sprache (en-US bei de,es) trägt html lang="mul",
+     * nie die erste Sprache aus CONTENT_LANGS.
+     */
+    #[DataProvider('neutralPages')]
+    public function testWithoutRecognizedLangHtmlIsMul(
+        string $uri,
+        int $status
+    ): void {
+        $this->setContentLangs('de,es');
+
+        $response = $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', $uri)
+                ->withHeader('Accept-Language', 'en-US,en;q=0.9')
+        );
+
+        self::assertSame($status, $response->getStatusCode());
+        $html = $this->single($this->xpath($response), '/html');
+        self::assertSame('mul', $html->getAttribute('lang'));
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function neutralPages(): iterable
+    {
+        yield 'Sprachauswahl' => ['/', 300];
+        yield 'unbekannter Weg' => ['/cd', 404];
+    }
+
     public function testLangSelectHasNoLangAndMarksEachParagraph(): void
     {
         $response = $this->app()->handle(
@@ -430,7 +459,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         self::assertSame(300, $response->getStatusCode());
         $xpath = $this->xpath($response);
         $html = $this->single($xpath, '/html');
-        self::assertFalse($html->hasAttribute('lang'));
+        self::assertSame('mul', $html->getAttribute('lang'));
         $h1 = $this->single($xpath, '//main//h1');
         self::assertFalse($h1->hasAttribute('lang'));
         $langs = [];

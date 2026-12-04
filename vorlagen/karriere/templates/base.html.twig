@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html{% if lang is defined and lang %} lang="{{ lang }}"{% endif %}>
+<html lang="{{ lang is defined and lang ? lang : 'mul' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

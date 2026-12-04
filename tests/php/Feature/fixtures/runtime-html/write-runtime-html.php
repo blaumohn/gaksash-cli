@@ -80,7 +80,8 @@ if ($allLangs !== null) {
             . "<p data-error-message>Meldung</p></section>";
     }
     $files['error-all-langs.html'] = "<!DOCTYPE html>\n"
-        . '<html><head><meta charset="utf-8"><title>Fehler</title>'
+        . '<html lang="mul"><head><meta charset="utf-8">'
+        . '<title>Fehler</title>'
         . "</head><body><main>{$blocks}<p data-error-detail></p>"
         . "</main></body></html>\n";
 }

@@ -9,14 +9,14 @@ import '@styles/global.css';
  * Sprache aus BUILD_LANGS genau ein a[data-lang-select]; dessen href
  * setzt die Runtime. Überschrift, title und Linktext kommen aus den
  * Beschriftungen aller Sprachen; jeder Link trägt lang seiner Sprache.
- * Die Seite gilt allen Sprachen, <html> trägt daher kein lang. Ohne
- * Navigation.
+ * Die Seite gilt allen Sprachen, <html> trägt daher lang="mul" und
+ * keine einzelne Sprache. Ohne Navigation.
  */
 const langs = site.langs.map(lang => ({ lang, copy: getCopy(lang) }));
 const title = langs.map(({ copy }) => copy.langSelect.title).join(' · ');
 ---
 
-<html>
+<html lang="mul">
   <head>
     <Meta title={`${title} | ${site.name}`} />
   </head>

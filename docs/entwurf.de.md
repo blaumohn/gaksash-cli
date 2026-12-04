@@ -236,13 +236,13 @@ die CI-Geheimnisse und das Deploy-Ziel.
     allgemeiner bzw. Speicher-Meldung) Titel und Meldung in jeder Sprache
     aus CONTENT_LANGS, in deren Reihenfolge; eine erste Sprache als Ersatz
     gibt es nicht. Die Seitenansicht liefert sie über
-    RuntimePageView::allLangsError: html ohne lang, je Sprache ein
+    RuntimePageView::allLangsError: html mit lang="mul", je Sprache ein
     section mit lang, h1 (Titel) und p (Meldung), mit Fehlerdetails beim
     500 danach genau ein p[data-error-detail] mit dem Text der Ausnahme.
     Im HTML-Modus mit views.error_all_langs liest sie die Datei
     var/cache/html/<error_all_langs> (Handwerk:
     `vorlagen/handwerk/src/pages/fehler.astro`, gebaut zu fehler.html):
-    html ohne lang, je Sprache aus CONTENT_LANGS genau ein
+    html mit lang="mul", je Sprache aus CONTENT_LANGS genau ein
     [data-error-lang="<lang>"], darin genau ein [data-error-title] und
     genau ein [data-error-message]; auf der Seite genau ein
     [data-error-detail]. Das Gerüst setzt lang und Text (nie HTML) je
@@ -263,8 +263,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
     die Grenzen von libxml (HTML 4, nicht byte-gleich, UTF-8 ausdrücklich
     gesetzt). Für lang am html-Element gilt (auch im Twig-Weg): Eine
     Seite in einer Sprache trägt genau diese Sprache, eine Seite für
-    alle Sprachen wie die Sprachauswahl trägt dort kein lang; einen
-    Standardwert wie de gibt es nicht.
+    alle Sprachen wie die Sprachauswahl trägt dort lang="mul"
+    (BCP 47: mehrere Sprachen; die Abschnitte je Sprache tragen ihr
+    eigenes lang); einen Standardwert wie de gibt es nicht.
   - Asset: CSS unter public/css; entsteht über bin/cli build <PIPELINE> css
     (Einstiege build:css in `package.json`, css:build in `composer.json`)
     aus `vorlagen/karriere/build/assets/css/entries.json` (allgemein
@@ -485,7 +486,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
   data-error-title und data-error-message stimmen, mit error_all_langs
   auch dessen Datei mit data-error-lang je Sprache aus CONTENT_LANGS
   (fehlend, doppelt, unbekannt), je Block data-error-title und
-  data-error-message, genau einem data-error-detail und html ohne lang;
+  data-error-message, genau einem data-error-detail und html mit lang="mul";
   ein Verstoß bricht
   den Build ab, die Meldung nennt Datei und Markierung bzw. „fehlt“.
   Twig-Regel: Die Runtime baut Twig nur, wenn die Vorlagenwurzel
@@ -504,7 +505,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
   die Seite ohne Sprache nicht darstellen (Vorlage ohne
   error-all-langs.html.twig, HTML-Modus ohne error_all_langs
   oder mit fehlerhafter Datei), zeigt die Minimalseite ohne
-  Twig und Artefakt Titel und Meldung jeder Sprache (html ohne lang, je
+  Twig und Artefakt Titel und Meldung jeder Sprache (html mit lang="mul", je
   Sprache ein section mit lang, Detail wie in V2), mit dem Status der
   Seite (404 oder 500); fehlt die Sprachauswahl oder die Fehlerseite
   für 429, antwortet die Runtime über den ErrorHandler mit 500. Die

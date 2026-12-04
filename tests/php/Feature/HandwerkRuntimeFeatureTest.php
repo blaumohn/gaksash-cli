@@ -248,7 +248,7 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
         $xpath = $this->xpath($response);
         $html = $xpath->query('//html')->item(0);
         self::assertInstanceOf(DOMElement::class, $html);
-        self::assertFalse($html->hasAttribute('lang'));
+        self::assertSame('mul', $html->getAttribute('lang'));
         self::assertSame(
             'Sprache wählen · Choose a language | Alex B.',
             $this->text($xpath, '//title')
@@ -394,7 +394,7 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
     }
 
     /**
-     * Fehlerseite ohne Sprache aus fehler.html: html ohne lang, je
+     * Fehlerseite ohne Sprache aus fehler.html: html mit lang="mul", je
      * Sprache aus CONTENT_LANGS ein Block mit lang, Titel und Meldung
      * aus ErrorTexts in deren Reihenfolge, Design der Vorlage (Name der
      * Site, Hintergrund am body), Detail nur mit Text.
@@ -405,8 +405,9 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
         string $messageKey,
         ?string $detail
     ): void {
-        self::assertFalse(
-            $this->element($xpath, '//html')->hasAttribute('lang')
+        self::assertSame(
+            'mul',
+            $this->element($xpath, '//html')->getAttribute('lang')
         );
         self::assertSame(0, $xpath->query('//nav')->length);
         self::assertSame(
