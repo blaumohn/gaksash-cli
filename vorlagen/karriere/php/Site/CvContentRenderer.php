@@ -338,7 +338,12 @@ final class CvContentRenderer extends BaseContentRenderer
     private function normalizeLang(string $lang): string
     {
         $lang = strtolower(trim($lang));
-        return $lang === '' ? 'de' : $lang;
+        if ($lang === '') {
+            throw new \RuntimeException(
+                'Lebenslauf: Sprache fehlt, kein Standardwert für lang.'
+            );
+        }
+        return $lang;
     }
 
     private function dataPath(): string

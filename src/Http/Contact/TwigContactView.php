@@ -56,7 +56,7 @@ final class TwigContactView implements ContactView
     /** @return array<string, ?string> */
     private function base(string $lang): array
     {
-        return PageViewBuilder::base(
+        return ['lang' => $lang] + PageViewBuilder::base(
             $this->context->htmlCache->getHeaderFragmentForLang($lang),
             $this->context->htmlCache->getFooterFragmentForLang($lang)
         );

@@ -242,9 +242,11 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
 
         self::assertSame(300, $response->getStatusCode());
         $xpath = $this->xpath($response);
-        self::assertSame('de', $this->attr($xpath, '//html', 'lang'));
+        $html = $xpath->query('//html')->item(0);
+        self::assertInstanceOf(DOMElement::class, $html);
+        self::assertFalse($html->hasAttribute('lang'));
         self::assertSame(
-            'Sprache wählen | Alex B.',
+            'Sprache wählen · Choose a language | Alex B.',
             $this->text($xpath, '//title')
         );
         self::assertSame(0, $xpath->query('//nav')->length);

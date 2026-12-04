@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
 
 import yaml
@@ -62,6 +63,8 @@ NAV_ARTIFACTS = (
 )
 TAG = re.compile(r"<[^>]+>")
 CLOSED = {"de": "geschlossen", "en": "closed"}
+# Titel der Sprachauswahl aus src/copy/<lang>.ts.
+LANG_SELECT_TITLES = {"de": "Sprache wählen", "en": "Choose a language"}
 DAY_NAMES = {
     "de": {
         "mo": "Montag",
@@ -82,6 +85,29 @@ DAY_NAMES = {
         "so": "Sunday",
     },
 }
+
+
+class PageHead(HTMLParser):
+    """Attribute jedes html-Elements und Text des title per Parser."""
+
+    def __init__(self):
+        super().__init__()
+        self.html_attrs = []
+        self.title = ""
+        self._in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "html":
+            self.html_attrs.append(dict(attrs))
+        self._in_title = tag == "title"
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self._in_title = False
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
 
 
 def run_build(app, **values):
@@ -549,7 +575,18 @@ class HandwerkDemoTest(unittest.TestCase):
         self.assertNotIn("<nav", html)
         links = re.findall(r'data-lang-select="([^"]*)"', html)
         self.assertEqual(sorted(LANGS), sorted(links))
-        self.assertRegex(html, rf'<html[^>]*\slang="{LANGS[0]}"')
+
+    def test_lang_select_no_lang_all_titles(self):
+        code, output = self.build()
+        self.assertEqual(0, code, output)
+        page = PageHead()
+        page.feed(self.artifact(LANG_SELECT))
+        self.assertEqual(1, len(page.html_attrs))
+        self.assertNotIn("lang", page.html_attrs[0])
+        for lang in LANGS:
+            with self.subTest(lang=lang):
+                self.assertIn(LANG_SELECT_TITLES[lang], page.title)
+        self.assertIn(self.site["SITE_NAME"], page.title)
 
     def test_contact_keep_script_is_published(self):
         code, output = self.build()

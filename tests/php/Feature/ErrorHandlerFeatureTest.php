@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\ResponseInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Symfony\Component\Yaml\Yaml;
 
@@ -136,6 +137,76 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         );
 
         self::assertSame(404, $response->getStatusCode());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function pageLangs(): iterable
+    {
+        yield 'de' => ['de'];
+        yield 'es' => ['es'];
+    }
+
+    #[DataProvider('pageLangs')]
+    public function testServerErrorPageCarriesRequestLanguage(
+        string $lang
+    ): void {
+        $app = $this->app();
+        $app->get('/boom', static function (): never {
+            throw new RuntimeException('Boom 84523');
+        });
+
+        $response = $app->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', "/boom?lang={$lang}")
+        );
+
+        self::assertSame(500, $response->getStatusCode());
+        $html = $this->single($this->xpath($response), '/html');
+        self::assertSame($lang, $html->getAttribute('lang'));
+    }
+
+    public function testLangSelectHasNoLangAndMarksEachParagraph(): void
+    {
+        $response = $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', '/')
+        );
+
+        self::assertSame(300, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        $html = $this->single($xpath, '/html');
+        self::assertFalse($html->hasAttribute('lang'));
+        $h1 = $this->single($xpath, '//main//h1');
+        self::assertFalse($h1->hasAttribute('lang'));
+        $langs = [];
+        foreach ($xpath->query('//main//p') ?: [] as $p) {
+            self::assertInstanceOf(DOMElement::class, $p);
+            self::assertTrue($p->hasAttribute('lang'), $p->textContent);
+            $langs[] = $p->getAttribute('lang');
+        }
+        self::assertSame(['de', 'es'], $langs);
+    }
+
+    private function single(DOMXPath $xpath, string $query): DOMElement
+    {
+        $nodes = $xpath->query($query);
+        self::assertNotFalse($nodes);
+        self::assertSame(1, $nodes->length, $query);
+        $node = $nodes->item(0);
+        self::assertInstanceOf(DOMElement::class, $node);
+        return $node;
+    }
+
+    private function xpath(ResponseInterface $response): DOMXPath
+    {
+        $doc = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $doc->loadHTML(
+            '<?xml encoding="UTF-8">' . (string) $response->getBody()
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        return new DOMXPath($doc);
     }
 
     private function setContentLangs(string $languages): void

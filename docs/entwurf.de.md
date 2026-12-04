@@ -232,7 +232,10 @@ die CI-Geheimnisse und das Deploy-Ziel.
     einer Meldung ab, die diese Sprache nennt; eine Ersatzsprache gibt es
     nicht, und der Build prüft das nicht. Wie beim Formular-HTML gelten
     die Grenzen von libxml (HTML 4, nicht byte-gleich, UTF-8 ausdrücklich
-    gesetzt).
+    gesetzt). Für lang am html-Element gilt (auch im Twig-Weg): Eine
+    Seite in einer Sprache trägt genau diese Sprache, eine Seite für
+    alle Sprachen wie die Sprachauswahl trägt dort kein lang; einen
+    Standardwert wie de gibt es nicht.
   - Asset: CSS unter public/css; entsteht über bin/cli build <PIPELINE> css
     (Einstiege build:css in `package.json`, css:build in `composer.json`)
     aus `vorlagen/karriere/build/assets/css/entries.json` (allgemein

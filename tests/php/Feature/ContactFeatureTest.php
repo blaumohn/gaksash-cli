@@ -359,6 +359,69 @@ final class ContactFeatureTest extends FeatureTestCase
         );
     }
 
+    /** @return iterable<string, array{string, string}> */
+    public static function pageLangs(): iterable
+    {
+        yield 'de' => ['de', '203.0.113.30'];
+        yield 'es' => ['es', '203.0.113.31'];
+    }
+
+    #[DataProvider('pageLangs')]
+    public function testContactFormCarriesRequestLanguage(
+        string $lang
+    ): void {
+        $response = $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', "/contact?lang={$lang}")
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertHtmlLang($lang, $response);
+    }
+
+    #[DataProvider('pageLangs')]
+    public function testConfirmationCarriesRequestLanguage(
+        string $lang,
+        string $ip
+    ): void {
+        $response = $this->app()->handle(
+            $this->validPost($ip, "/contact?lang={$lang}")
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        $this->single($xpath, '//*[@data-contact-done]');
+        $this->assertHtmlLang($lang, $response);
+    }
+
+    #[DataProvider('pageLangs')]
+    public function testRateLimitPageCarriesRequestLanguage(
+        string $lang,
+        string $ip
+    ): void {
+        $app = $this->app();
+        for ($i = 1; $i <= 21; $i++) {
+            $response = $app->handle(
+                (new ServerRequestFactory())->createServerRequest(
+                    'GET',
+                    "/contact?lang={$lang}",
+                    ['REMOTE_ADDR' => $ip]
+                )
+            );
+        }
+
+        $this->assertSame(429, $response->getStatusCode());
+        $this->assertHtmlLang($lang, $response);
+    }
+
+    private function assertHtmlLang(
+        string $lang,
+        ResponseInterface $response
+    ): void {
+        $html = $this->single($this->xpath($response), '/html');
+        $this->assertSame($lang, $html->getAttribute('lang'));
+    }
+
     /** @param array<string, string> $body */
     private function post(
         string $ip,

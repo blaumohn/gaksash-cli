@@ -9,7 +9,8 @@ use Twig\Environment;
 /**
  * Twig-Weg: Sprachauswahl aus lang-select.html.twig mit Titel und
  * Meldung aus dem HTML-Cache, Fehlerseite aus error.html.twig mit Kopf
- * und Fuß der Site.
+ * und Fuß der Site. Die Fehlerseite trägt ihre Sprache als lang; die
+ * Sprachauswahl gilt allen Sprachen und übergibt kein lang.
  */
 final class TwigRuntimePageView implements RuntimePageView
 {
@@ -55,6 +56,7 @@ final class TwigRuntimePageView implements RuntimePageView
             $this->htmlCache->getFooterFragmentForLang($lang)
         );
         return $this->twig->render('error.html.twig', [
+            'lang' => $lang,
             'title' => $title,
             'message' => $message,
         ] + $base);
