@@ -1,5 +1,7 @@
 import importlib.util
+import json
 import stat
+import subprocess
 import sys
 import tempfile
 import types
@@ -381,36 +383,138 @@ class SftpDeployScenarioTest(unittest.TestCase):
         self.assertIn(STATE_FILE, client.texts)
 
 
+SMOKE_SITE_YAML = """\
+pages:
+  - path: /
+  - path: /leistungen
+  - path: /eintrag/{slug}
+modules:
+  - module: contact
+    path: /kontakt
+"""
+
+
 class SmokeCheckTest(unittest.TestCase):
+    def setUp(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        self.base = Path(base.name).resolve()
+        template = self.base / "vorlage"
+        (template / "build").mkdir(parents=True)
+        (template / "build/site.yaml").write_text(
+            SMOKE_SITE_YAML, encoding="utf-8"
+        )
+        self.config = self.base / "deploy/var/config/config.json"
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text(
+            json.dumps({"values": {"TEMPLATE_PATH": str(template)}}),
+            encoding="utf-8",
+        )
+        self.module = load_sftp_deploy_module()
+
+    def run_smoke(self, cfg, smoke_cfg, npm_returncode=0, config=None):
+        """smoke_check mit echtem site-paths.py und gemocktem npm."""
+        real_run = subprocess.run
+        npm_calls = self.npm_calls = []
+
+        def fake_run(args, **kwargs):
+            if args[0] == "npm":
+                npm_calls.append((args, kwargs))
+                return MagicMock(returncode=npm_returncode)
+            return real_run(args, **kwargs)
+
+        with patch.object(
+            self.module.subprocess, "run", side_effect=fake_run
+        ):
+            self.module.smoke_check(
+                cfg,
+                smoke_cfg,
+                FakeLogger(),
+                self.config if config is None else config,
+            )
+        return npm_calls
+
     def test_ueberspringt_wenn_url_fehlt(self):
-        module = load_sftp_deploy_module()
-        with patch.object(module.subprocess, "run") as mock_run:
-            module.smoke_check({}, {}, lambda m: None)
+        messages = []
+        with patch.object(self.module.subprocess, "run") as mock_run:
+            self.module.smoke_check(
+                {}, {}, messages.append, self.config
+            )
         mock_run.assert_not_called()
+        self.assertTrue(
+            any("Smoke übersprungen" in m for m in messages), messages
+        )
 
     def test_setzt_content_langs_explizit(self):
-        module = load_sftp_deploy_module()
-        result = MagicMock()
-        result.returncode = 0
-        with patch.object(module.subprocess, "run", return_value=result) as mock_run:
-            module.smoke_check(
-                {"APP_ROOT_URL": "http://example.com/"},
-                {"CONTENT_LANGS": "de,es"},
-                lambda m: None,
-            )
+        npm_calls = self.run_smoke(
+            {"APP_ROOT_URL": "http://example.com/"},
+            {"CONTENT_LANGS": "de,es"},
+        )
 
-        _, kwargs = mock_run.call_args
-        self.assertEqual(kwargs["env"]["PLAYWRIGHT_BASE_URL"], "http://example.com")
-        self.assertEqual(kwargs["env"]["CONTENT_LANGS"], "de,es")
+        self.assertEqual(len(npm_calls), 1)
+        args, kwargs = npm_calls[0]
+        self.assertEqual(args, ["npm", "run", "qa:smoke"])
+        env = kwargs["env"]
+        self.assertEqual(
+            env["PLAYWRIGHT_BASE_URL"], "http://example.com"
+        )
+        self.assertEqual(env["CONTENT_LANGS"], "de,es")
+        self.assertEqual(
+            json.loads(env["SMOKE_SITE"]),
+            {"pages": ["/", "/leistungen"], "contact": "/kontakt"},
+        )
+
+    def test_nutzt_config_des_artefakts(self):
+        deploy = self.module.SftpDeploy(
+            {"APP_ROOT_URL": "http://example.com"},
+            {"CONTENT_LANGS": "de"},
+            "run-1",
+            logger=FakeLogger(),
+        )
+        deploy.client = FakeClient()
+        deploy._history = MagicMock()
+        with patch.object(self.module, "smoke_check") as mock_smoke, \
+                patch.object(self.module, "SftpDeployOps") as mock_ops:
+            deploy._build_ops()
+            mock_ops.call_args.kwargs["smoke_check"]({"x": 1}, print)
+
+        args = mock_smoke.call_args.args
+        self.assertEqual(
+            args[3], Path("var/deploy/var/config/config.json")
+        )
+
+    def test_wirft_ohne_wege_ohne_npm(self):
+        with self.assertRaisesRegex(
+            RuntimeError, "Konfiguration fehlt"
+        ):
+            self.run_smoke(
+                {"APP_ROOT_URL": "http://example.com/"},
+                {"CONTENT_LANGS": "de"},
+                config=self.base / "fehlt/config.json",
+            )
+        self.assertEqual(self.npm_calls, [])
+        with patch.object(self.module.subprocess, "run") as mock_run:
+            mock_run.return_value = MagicMock(
+                returncode=1, stdout="", stderr="kaputt"
+            )
+            with self.assertRaisesRegex(RuntimeError, "kaputt"):
+                self.module.smoke_check(
+                    {"APP_ROOT_URL": "http://example.com/"},
+                    {"CONTENT_LANGS": "de"},
+                    FakeLogger(),
+                    self.config,
+                )
+        self.assertEqual(mock_run.call_count, 1)
+        self.assertNotEqual(mock_run.call_args.args[0][0], "npm")
 
     def test_wirft_fehler_wenn_content_langs_fehlt(self):
-        module = load_sftp_deploy_module()
-        with patch.object(module.subprocess, "run") as mock_run:
+        with patch.object(self.module.subprocess, "run") as mock_run:
             with self.assertRaises(KeyError):
-                module.smoke_check(
+                self.module.smoke_check(
                     {"APP_ROOT_URL": "http://example.com/"},
                     {},
-                    lambda m: None,
+                    FakeLogger(),
+                    self.config,
                 )
         mock_run.assert_not_called()
 

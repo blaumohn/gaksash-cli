@@ -1,5 +1,6 @@
 import os
 import subprocess
+import sys
 from contextlib import suppress
 from pathlib import Path
 
@@ -34,7 +35,26 @@ def vendor_checksum() -> str:
     return ComposerInputChecksum.from_repo()
 
 
-def smoke_check(cfg, smoke_cfg, log) -> None:
+SITE_PATHS_SCRIPT = Path(__file__).resolve().parent / "site-paths.py"
+
+
+def site_paths_json(config: Path) -> str:
+    """Wege der Site als JSON aus scripts/site-paths.py für config."""
+    result = subprocess.run(
+        [sys.executable, str(SITE_PATHS_SCRIPT), str(config)],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        detail = result.stderr.strip() or f"Exit {result.returncode}"
+        raise RuntimeError(
+            "Smoke fehlgeschlagen — Wege der Site nicht bestimmbar: "
+            f"{detail}"
+        )
+    return result.stdout.strip()
+
+
+def smoke_check(cfg, smoke_cfg, log, config: Path) -> None:
     url = cfg.get("APP_ROOT_URL", "")
     if not url:
         log(
@@ -46,6 +66,7 @@ def smoke_check(cfg, smoke_cfg, log) -> None:
     proc_env = os.environ.copy()
     proc_env["PLAYWRIGHT_BASE_URL"] = url.rstrip("/")
     proc_env["CONTENT_LANGS"] = smoke_cfg["CONTENT_LANGS"]
+    proc_env["SMOKE_SITE"] = site_paths_json(config)
     silent = os.environ.get("LOG_FORMAT") == "json"
     result = subprocess.run(
         ["npm", "run", "qa:smoke"],
@@ -67,6 +88,7 @@ def main():
 
 class SftpDeploy:
     STAGING_DIR = Path("var/deploy")
+    CONFIG = Path("var/config/config.json")
 
     def __init__(self, cfg, smoke_cfg, run_id, logger: Logger):
         self.cfg = cfg
@@ -107,7 +129,9 @@ class SftpDeploy:
             switch_dispatcher=self._switch_dispatcher(publisher),
             logger=self.log,
             vendor_checksum=vendor_checksum,
-            smoke_check=lambda cfg, log: smoke_check(cfg, self.smoke_cfg, log),
+            smoke_check=lambda cfg, log: smoke_check(
+                cfg, self.smoke_cfg, log, self.STAGING_DIR / self.CONFIG
+            ),
         )
 
     def _tree_uploader(self):
