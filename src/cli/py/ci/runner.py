@@ -60,6 +60,7 @@ def resolve_pipeline(args) -> str | None:
 
 
 CI_SERVICE_DEV = "dev-smoke"
+CI_SERVICE_APACHE = "apache-test"
 CI_README_DEV_UX_CMD = (
     "bash",
     "/repo/tests/ci/readme-dev-user-flow.sh",
@@ -67,6 +68,10 @@ CI_README_DEV_UX_CMD = (
 
 
 def run_dev() -> int:
+    """dev-smoke, dann apache-test, dann README-Ablauf.
+
+    Der erste Schritt mit Fehler beendet den Lauf mit seinem Exit-Code.
+    """
     rc = compose(
         "up",
         "--remove-orphans",
@@ -74,6 +79,16 @@ def run_dev() -> int:
         "--exit-code-from",
         CI_SERVICE_DEV,
         CI_SERVICE_DEV,
+        check=False,
+    ).returncode
+    if rc != 0:
+        return rc
+    rc = compose(
+        "up",
+        "--build",
+        "--exit-code-from",
+        CI_SERVICE_APACHE,
+        CI_SERVICE_APACHE,
         check=False,
     ).returncode
     if rc != 0:

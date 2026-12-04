@@ -209,3 +209,56 @@ class CiRunnerDemoSitesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CiRunnerDevTest(unittest.TestCase):
+    """ci dev: dev-smoke, dann apache-test, dann README-Ablauf."""
+
+    def run_dev_with(self, codes):
+        calls = []
+
+        def fake_compose(*args, **kwargs):
+            service = next(
+                (
+                    name
+                    for name in (
+                        runner.CI_SERVICE_DEV,
+                        runner.CI_SERVICE_APACHE,
+                    )
+                    if name in args
+                ),
+                None,
+            )
+            step = service
+            if args[0] == "run":
+                step = "readme"
+            calls.append(step)
+            return subprocess.CompletedProcess(args, codes.get(step, 0))
+
+        with patch.object(runner, "compose", side_effect=fake_compose):
+            rc = runner.run_dev()
+        return rc, calls
+
+    def test_reihenfolge_dev_apache_readme(self):
+        rc, calls = self.run_dev_with({})
+
+        self.assertEqual(0, rc)
+        self.assertEqual(["dev-smoke", "apache-test", "readme"], calls)
+
+    def test_apache_fehler_ohne_readme(self):
+        rc, calls = self.run_dev_with({"apache-test": 3})
+
+        self.assertEqual(3, rc)
+        self.assertEqual(["dev-smoke", "apache-test"], calls)
+
+    def test_dev_fehler_ohne_apache_test(self):
+        rc, calls = self.run_dev_with({"dev-smoke": 2})
+
+        self.assertEqual(2, rc)
+        self.assertEqual(["dev-smoke"], calls)
+
+    def test_readme_fehler_bestimmt_exit_code(self):
+        rc, calls = self.run_dev_with({"readme": 4})
+
+        self.assertEqual(4, rc)
+        self.assertEqual(["dev-smoke", "apache-test", "readme"], calls)

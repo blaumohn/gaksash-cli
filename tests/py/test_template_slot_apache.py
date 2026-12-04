@@ -20,6 +20,8 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -27,6 +29,9 @@ from cli.py.deploy.sftp_deploy_uploader import (  # noqa: E402
     SftpDeployUploader,
 )
 from tests.py.ports import free_port  # noqa: E402
+
+# Alle Tests des Moduls laufen in der CI im Dienst apache-test.
+pytestmark = pytest.mark.apache
 
 APACHE = Path("/usr/sbin/apache2")
 MODULES = Path("/usr/lib/apache2/modules")

@@ -1,0 +1,28 @@
+# Apache-Tests der CI (pytest -m apache): Debian 12 für PHP 8.2 mit
+# mod_php, Node 22 für den Build der Karriere-Vorlage.
+FROM node:22-bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        apache2 \
+        ca-certificates \
+        git \
+        libapache2-mod-php8.2 \
+        php-cli \
+        php-curl \
+        php-gd \
+        php-mbstring \
+        php-xml \
+        php-zip \
+        python3 \
+        python3-venv \
+        python3-yaml \
+        unzip \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+# node:22-bookworm-slim belegt uid 1000 mit dem Nutzer node.
+RUN userdel -r node \
+    && useradd -m -u 1000 ci \
+    && mkdir -p /home/ci/.composer /home/ci/.npm \
+    && chown -R ci:ci /home/ci/.composer /home/ci/.npm
+USER ci
+WORKDIR /home/ci
