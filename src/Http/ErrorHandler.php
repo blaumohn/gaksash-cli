@@ -2,6 +2,7 @@
 
 namespace App\Http;
 
+use App\Http\Lang\ErrorTexts;
 use App\Http\Lang\RequestLangResolver;
 use App\Http\Storage\StorageException;
 use Psr\Http\Message\ResponseInterface;
@@ -12,12 +13,6 @@ use Throwable;
 
 final class ErrorHandler
 {
-    /** Rückfall ohne Twig und Artefakt, wenn die Fehlerseite fehlt. */
-    private const MINIMAL_PAGE = "<!DOCTYPE html>\n"
-        . '<html><head><meta charset="utf-8">'
-        . '<title>Serverfehler</title></head>'
-        . "<body><h1>Serverfehler</h1></body></html>\n";
-
     private AppContext $context;
     private RequestLangResolver $langResolver;
 
@@ -52,11 +47,10 @@ final class ErrorHandler
 
     private function renderServerError(Throwable $exception, bool $displayErrorDetails, string $lang): ResponseInterface
     {
-        $message = 'Ein unerwarteter Fehler ist aufgetreten.';
-
-        if ($exception instanceof StorageException) {
-            $message = 'Datei konnte nicht gespeichert werden. Bitte Dateirechte prüfen.';
-        }
+        $key = $exception instanceof StorageException
+            ? 'storage'
+            : 'generic';
+        $message = ErrorTexts::text($key, $lang);
 
         if ($displayErrorDetails) {
             $message .= ' ' . $exception->getMessage();
@@ -65,7 +59,7 @@ final class ErrorHandler
         try {
             $html = $this->context->pageView->error(
                 $lang,
-                'Serverfehler',
+                ErrorTexts::text('title', $lang),
                 $message
             );
         } catch (Throwable $viewError) {
@@ -74,10 +68,21 @@ final class ErrorHandler
                     . $viewError->getMessage(),
                 ['exception' => $viewError]
             );
-            $html = self::MINIMAL_PAGE;
+            $html = $this->minimalPage($lang);
         }
 
         return ResponseHelper::html(new Response(), $html, 500);
+    }
+
+    /** Rückfall ohne Twig und Artefakt, wenn die Fehlerseite fehlt. */
+    private function minimalPage(string $lang): string
+    {
+        $title = htmlspecialchars(ErrorTexts::text('title', $lang));
+        $lang = htmlspecialchars($lang);
+        return "<!DOCTYPE html>\n"
+            . "<html lang=\"{$lang}\"><head><meta charset=\"utf-8\">"
+            . "<title>{$title}</title></head>"
+            . "<body><h1>{$title}</h1></body></html>\n";
     }
 
     private function renderCachedError(string $key, string $lang, int $status): ResponseInterface

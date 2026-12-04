@@ -9,6 +9,8 @@ use App\Http\ConfigCompiled;
 use App\Http\Contact\ContactForm;
 use App\Http\Contact\ContactMessages;
 use App\Http\ErrorHandler;
+use App\Http\Lang\ErrorTexts;
+use App\Http\Storage\StorageException;
 use App\Http\Url\QueryString;
 use App\Http\View\HtmlRuntimePageView;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,7 +36,6 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
     private const CONTACT_FIXTURES =
         'tests/php/Feature/fixtures/contact-html';
     private const BOOM = 'Boom-Detail 84423';
-    private const GENERIC = 'Ein unerwarteter Fehler ist aufgetreten.';
     private const VIEWS = [
         'lang_select' => 'lang-select.html',
         'error' => 'error/{lang}.html',
@@ -161,28 +162,38 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
             $this->text($xpath, '//title')
         );
         self::assertSame(
-            'Serverfehler',
+            'Error del servidor',
             $this->text($xpath, '//*[@data-error-title]')
         );
-    }
-
-    public function testServerErrorShowsDetailsWhenEnabled(): void
-    {
-        $xpath = $this->xpath($this->handleError(true));
-
         self::assertSame(
-            self::GENERIC . ' ' . self::BOOM,
+            'Se ha producido un error inesperado. ' . self::BOOM,
             $this->text($xpath, '//*[@data-error-message]')
         );
     }
 
-    public function testServerErrorHidesDetailsWhenDisabled(): void
-    {
-        $response = $this->handleError(false);
+    #[DataProvider('langs')]
+    public function testServerErrorShowsDetailsWhenEnabled(
+        string $lang
+    ): void {
+        $response = $this->handleError($this->boom(), true, $lang);
+        $xpath = $this->xpath($response);
+
+        self::assertSame($lang, $this->attr($xpath, '//html', 'lang'));
+        self::assertSame(
+            ErrorTexts::text('generic', $lang) . ' ' . self::BOOM,
+            $this->text($xpath, '//*[@data-error-message]')
+        );
+    }
+
+    #[DataProvider('langs')]
+    public function testServerErrorHidesDetailsWhenDisabled(
+        string $lang
+    ): void {
+        $response = $this->handleError($this->boom(), false, $lang);
 
         self::assertSame(500, $response->getStatusCode());
         self::assertSame(
-            self::GENERIC,
+            ErrorTexts::text('generic', $lang),
             $this->text(
                 $this->xpath($response),
                 '//*[@data-error-message]'
@@ -192,6 +203,34 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
             self::BOOM,
             (string) $response->getBody()
         );
+    }
+
+    public function testStorageErrorUsesRequestLanguage(): void
+    {
+        $response = $this->handleError(
+            new StorageException(self::BOOM),
+            false,
+            'es'
+        );
+
+        self::assertSame(500, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        self::assertSame(
+            'Error del servidor',
+            $this->text($xpath, '//*[@data-error-title]')
+        );
+        self::assertSame(
+            'No se pudo guardar el archivo. '
+                . 'Compruebe los permisos del archivo.',
+            $this->text($xpath, '//*[@data-error-message]')
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function langs(): iterable
+    {
+        yield 'de' => ['de'];
+        yield 'es' => ['es'];
     }
 
     public function testRateLimitedGetUsesDeclaredErrorPage(): void
@@ -232,24 +271,31 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
         $this->assertRateLimitTexts($response, 'de');
     }
 
-    public function testMissingErrorArtifactFallsBack(): void
-    {
-        unlink($this->root . '/var/cache/html/error/de.html');
+    #[DataProvider('langs')]
+    public function testMissingErrorArtifactFallsBack(
+        string $lang
+    ): void {
+        unlink($this->root . "/var/cache/html/error/{$lang}.html");
 
-        $response = $this->failingRequest('de');
+        $response = $this->failingRequest($lang);
 
         self::assertSame(500, $response->getStatusCode());
         $xpath = $this->xpath($response);
+        self::assertSame($lang, $this->attr($xpath, '//html', 'lang'));
         self::assertSame(
-            'Serverfehler',
+            ErrorTexts::text('title', $lang),
             $this->text($xpath, '//title')
+        );
+        self::assertSame(
+            ErrorTexts::text('title', $lang),
+            $this->text($xpath, '//h1')
         );
         self::assertSame(
             0,
             $xpath->query('//*[@data-error-title]')->length
         );
         self::assertStringContainsString(
-            'Laufzeitseite fehlt: error/de.html',
+            "Laufzeitseite fehlt: error/{$lang}.html",
             $this->errorLog()
         );
     }
@@ -261,12 +307,11 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
         $response = $this->get('/');
 
         self::assertSame(500, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        self::assertSame('de', $this->attr($xpath, '//html', 'lang'));
         self::assertSame(
-            'Serverfehler',
-            $this->text(
-                $this->xpath($response),
-                '//*[@data-error-title]'
-            )
+            ErrorTexts::text('title', 'de'),
+            $this->text($xpath, '//*[@data-error-title]')
         );
         self::assertStringContainsString(
             'Laufzeitseite fehlt: lang-select.html',
@@ -357,15 +402,23 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
         });
     }
 
-    private function handleError(bool $details): ResponseInterface
+    private function boom(): RuntimeException
     {
+        return new RuntimeException(self::BOOM);
+    }
+
+    private function handleError(
+        Throwable $exception,
+        bool $details,
+        string $lang
+    ): ResponseInterface {
         $handler = new ErrorHandler($this->context());
         return $handler(
             (new ServerRequestFactory())->createServerRequest(
                 'GET',
-                '/?lang=de'
+                "/?lang={$lang}"
             ),
-            new RuntimeException(self::BOOM),
+            $exception,
             $details,
             false,
             false

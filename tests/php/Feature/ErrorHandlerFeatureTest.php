@@ -104,6 +104,40 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         yield 'nur Trenner, ohne Kontakt' => [' , ,', false];
     }
 
+    #[DataProvider('langsWithoutTexts')]
+    public function testAppDoesNotStartWithLanguageWithoutTexts(
+        string $languages
+    ): void {
+        $this->setContentLangs($languages);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(
+            'Fehlertexte: Sprache fr fehlt in '
+                . 'App\Http\Lang\ErrorTexts.'
+        );
+
+        $this->app();
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function langsWithoutTexts(): iterable
+    {
+        yield 'nur fr' => ['fr'];
+        yield 'fr nach de' => ['de,fr'];
+    }
+
+    public function testAppStartsWithAllLanguagesOfTheTable(): void
+    {
+        $this->setContentLangs('de,en,es,pt');
+
+        $response = $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest('GET', '/cd?lang=es')
+        );
+
+        self::assertSame(404, $response->getStatusCode());
+    }
+
     private function setContentLangs(string $languages): void
     {
         $path = $this->root . '/var/config/config.json';

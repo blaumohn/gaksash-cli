@@ -217,8 +217,14 @@ die CI-Geheimnisse und das Deploy-Ziel.
     Fehlerseite liegt je Sprache vor und dient für 500 und die 429-Seite
     des Kontakt-Moduls; sie trägt genau ein [data-error-title] und genau
     ein [data-error-message], deren textContent das Gerüst setzt (500:
-    Serverfehler und die Meldung des Gerüsts, 429: rate_limited_title und
-    rate_limited_text der Kontakt-Meldungen). Wie beim Formular-HTML gelten
+    Titel und Meldung aus der Texttabelle des Gerüsts in der Sprache der
+    Anfrage, 429: rate_limited_title und rate_limited_text der
+    Kontakt-Meldungen). Die Texttabelle App\Http\Lang\ErrorTexts hält je
+    Sprache (de, en, es, pt) Titel, allgemeine Meldung und
+    Speicher-Meldung; Vorlagen ergänzen nichts. Nennt CONTENT_LANGS eine
+    Sprache ohne Eintrag, bricht der Start der App (AppBuilder::build) mit
+    einer Meldung ab, die diese Sprache nennt; eine Ersatzsprache gibt es
+    nicht, und der Build prüft das nicht. Wie beim Formular-HTML gelten
     die Grenzen von libxml (HTML 4, nicht byte-gleich, UTF-8 ausdrücklich
     gesetzt).
   - Asset: CSS unter public/css; entsteht über bin/cli build <PIPELINE> css
@@ -270,7 +276,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
     gewählte Darstellung `src/Http/View/RuntimePageView.php`. Die
     Laufzeitseiten mit Markierungen liest
     `src/Http/View/HtmlRuntimePageView.php` und füllt
-    `src/Http/View/RuntimePageMarkers.php`. Das Formular-HTML mit
+    `src/Http/View/RuntimePageMarkers.php`. Die Fehlertexte je Sprache
+    stehen in `src/Http/Lang/ErrorTexts.php`, den Start prüft
+    `src/Http/AppBuilder.php`. Das Formular-HTML mit
     Markierungen liest `src/Http/Contact/HtmlContactView.php` und füllt
     `src/Http/Contact/ContactHtmlMarkers.php`. Laden und Speichern über
     libxml teilen beide Marker-Klassen in `src/Http/View/HtmlDom.php`.
@@ -290,7 +298,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
     erklärten Sprachauswahl- und Fehlerdateien (neben Startseite und
     Kontakt-HTML), ohne var/cache/templates. Die Markierungen prüft
     `tests/php/RuntimePageMarkersTest.php`, die Laufzeit ohne Twig
-    `tests/php/Feature/RuntimeHtmlFeatureTest.php`.
+    `tests/php/Feature/RuntimeHtmlFeatureTest.php`. Die Fehlertexte prüft
+    `tests/php/Lang/ErrorTextsTest.php`, den Startabbruch
+    `tests/php/Feature/ErrorHandlerFeatureTest.php`.
     public-Ausgaben eines Befehls prüft
     `tests/php/Feature/CommandBuilderFeatureTest.php`, ihr Vorliegen im
     Artefakt `tests/py/test_verify_artifact.py`.
@@ -438,10 +448,12 @@ die CI-Geheimnisse und das Deploy-Ziel.
   Standard), bricht der Start der App (AppBuilder::build) mit einer
   Meldung ab, die Vorlagenwurzel und Grund nennt. Fehlt zur Laufzeit die
   Fehlerseite oder eine ihrer Markierungen, antwortet der ErrorHandler
-  mit 500 und einer festen Minimalseite des Gerüsts und protokolliert den
-  Grund; fehlt die Sprachauswahl oder die Fehlerseite für 429, antwortet
-  die Runtime über den ErrorHandler mit 500. Die Paketierung kopiert
-  templates/ der Vorlage und var/cache/templates nur, wenn vorhanden.
+  mit 500 und einer Minimalseite des Gerüsts (Titel aus der Texttabelle
+  in der Sprache der Anfrage, diese Sprache im Attribut lang; V2) und
+  protokolliert den Grund; fehlt die Sprachauswahl oder die Fehlerseite
+  für 429, antwortet die Runtime über den ErrorHandler mit 500. Die
+  Paketierung kopiert templates/ der Vorlage und var/cache/templates nur,
+  wenn vorhanden.
 - Stand: fehlt als vollständige Deklaration: Renderer-Liste, Seiten und
   Beobachtungspfade (watch) deklariert; Navigationspfade noch verstreut.
 - Beleg:
