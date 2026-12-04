@@ -14,7 +14,8 @@
 // Kontaktformular kontakt/<lang>/index.html mit Bestätigung
 // kontakt/<lang>/gesendet.html, die Fehlerseite fehler/<lang>.html und
 // die 404-Seite error-not-found.<lang>.html, dazu einmal die
-// Sprachauswahl sprachauswahl.html. Die Markierungen für Kontakt-Modul
+// Sprachauswahl sprachauswahl.html und die Fehlerseite ohne Sprache
+// fehler.html. Die Markierungen für Kontakt-Modul
 // und Laufzeitseiten prüft das Gerüst nach dem Build, nicht dieses
 // Skript. Legt die Assets unter BUILD_PUBLIC_DIR/_astro/ ab und kopiert
 // die Bilder der Werkstücke byte-gleich nach
@@ -62,7 +63,10 @@ const PAGES = [
   ['{lang}/nicht-gefunden/index.html', 'error-not-found.{lang}.html'],
 ];
 /** Einmalige Ausgaben ohne Sprache: Datei unter dist/ → BUILD_OUT_DIR. */
-const SINGLE_PAGES = [['sprachauswahl/index.html', 'sprachauswahl.html']];
+const SINGLE_PAGES = [
+  ['sprachauswahl/index.html', 'sprachauswahl.html'],
+  ['fehler/index.html', 'fehler.html'],
+];
 
 class BuildError extends Error {}
 

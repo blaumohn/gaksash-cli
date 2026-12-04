@@ -8,10 +8,13 @@ use App\Http\AppContext;
 use App\Http\ConfigCompiled;
 use App\Http\Contact\ContactForm;
 use App\Http\Contact\ContactMessages;
+use App\Http\ErrorHandler;
+use App\Http\Lang\ErrorTexts;
 use App\Http\View\HtmlRuntimePageView;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PipelineConfigSpec\PipelineConfig;
 use Psr\Http\Message\ResponseInterface;
+use Slim\Exception\HttpNotFoundException;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -20,8 +23,9 @@ use Symfony\Component\Console\Tester\CommandTester;
  * im Test-Root (node_modules als Symlink auf die Installation im Repo),
  * echter Astro-Build über BuildCommand mit der Pipeline dev, einmal je
  * Klasse. Die Runtime startet ohne templates/ und ohne Twig und bedient
- * Kontakt (HTML-Modus), Sprachauswahl, 429 und 404 aus den
- * Astro-Artefakten. MAIL_STDOUT der Pipeline dev ersetzt den Versand.
+ * Kontakt (HTML-Modus), Sprachauswahl, 429, 404 und die Fehlerseite
+ * ohne erkannte Sprache (404, 500) aus den Astro-Artefakten.
+ * MAIL_STDOUT der Pipeline dev ersetzt den Versand.
  */
 final class HandwerkRuntimeFeatureTest extends FeatureTestCase
 {
@@ -278,6 +282,89 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
         );
     }
 
+    public function testNotFoundWithoutLangShowsAllLangsPage(): void
+    {
+        $response = $this->get('/gibt-es-nicht');
+
+        self::assertSame(404, $response->getStatusCode());
+        $this->assertAllLangsAstroPage(
+            $this->xpath($response),
+            'not_found_title',
+            'not_found',
+            null
+        );
+    }
+
+    #[DataProvider('details')]
+    public function testServerErrorWithoutLangShowsAllLangsPage(
+        bool $details
+    ): void {
+        $response = $this->handleError(
+            new RuntimeException('kaputt <b>x</b>'),
+            $details,
+            null
+        );
+
+        self::assertSame(500, $response->getStatusCode());
+        $this->assertAllLangsAstroPage(
+            $this->xpath($response),
+            'title',
+            'generic',
+            $details ? 'kaputt <b>x</b>' : null
+        );
+        self::assertSame(
+            $details ? 1 : 0,
+            substr_count(
+                (string) $response->getBody(),
+                'kaputt &lt;b&gt;x&lt;/b&gt;'
+            )
+        );
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function details(): iterable
+    {
+        yield 'mit Details' => [true];
+        yield 'ohne Details' => [false];
+    }
+
+    public function testServerErrorWithLangKeepsAstroErrorPage(): void
+    {
+        $response = $this->handleError(
+            new RuntimeException('kaputt'),
+            false,
+            'en'
+        );
+
+        self::assertSame(500, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        $this->assertAstroPage($xpath, 'Error', 'en');
+        self::assertSame(
+            ErrorTexts::text('generic', 'en'),
+            $this->text($xpath, '//*[@data-error-message]')
+        );
+        $blocks = $xpath->query('//*[@data-error-lang]');
+        self::assertSame(0, $blocks->length);
+    }
+
+    public function testNotFoundWithLangKeepsAstroNotFoundPage(): void
+    {
+        $response = $this->handleError(
+            new HttpNotFoundException(
+                (new ServerRequestFactory())
+                    ->createServerRequest('GET', '/x?lang=de')
+            ),
+            false,
+            'de'
+        );
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertStringEqualsFile(
+            $this->html('error-not-found.de.html'),
+            (string) $response->getBody()
+        );
+    }
+
     /** @return iterable<string, array{string}> */
     public static function langs(): iterable
     {
@@ -303,6 +390,83 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
         self::assertSame(
             1,
             $xpath->query('//header//nav//a[@href="/kontakt"]')->length
+        );
+    }
+
+    /**
+     * Fehlerseite ohne Sprache aus fehler.html: html ohne lang, je
+     * Sprache aus CONTENT_LANGS ein Block mit lang, Titel und Meldung
+     * aus ErrorTexts in deren Reihenfolge, Design der Vorlage (Name der
+     * Site, Hintergrund am body), Detail nur mit Text.
+     */
+    private function assertAllLangsAstroPage(
+        DOMXPath $xpath,
+        string $titleKey,
+        string $messageKey,
+        ?string $detail
+    ): void {
+        self::assertFalse(
+            $this->element($xpath, '//html')->hasAttribute('lang')
+        );
+        self::assertSame(0, $xpath->query('//nav')->length);
+        self::assertSame(
+            'Alex B.',
+            $this->text($xpath, '//*[@data-site-name]')
+        );
+        $body = '//body[contains(@class, "bg-neutral-200")]';
+        $this->element($xpath, $body);
+        $langs = [];
+        $blocks = $xpath->query('//*[@data-error-lang]') ?: [];
+        foreach ($blocks as $block) {
+            self::assertInstanceOf(DOMElement::class, $block);
+            $lang = $block->getAttribute('data-error-lang');
+            $langs[] = $lang;
+            self::assertSame($lang, $block->getAttribute('lang'));
+            $base = "//*[@data-error-lang=\"{$lang}\"]";
+            self::assertSame(
+                ErrorTexts::text($titleKey, $lang),
+                $this->text($xpath, "{$base}//*[@data-error-title]")
+            );
+            self::assertSame(
+                ErrorTexts::text($messageKey, $lang),
+                $this->text($xpath, "{$base}//*[@data-error-message]")
+            );
+        }
+        self::assertSame(self::LANGS, $langs);
+        if ($detail === null) {
+            self::assertSame(
+                0,
+                $xpath->query('//*[@data-error-detail]')->length
+            );
+            return;
+        }
+        self::assertSame(
+            $detail,
+            $this->text($xpath, '//*[@data-error-detail]')
+        );
+        self::assertSame(0, $xpath->query('//main//b')->length);
+    }
+
+    private function handleError(
+        Throwable $exception,
+        bool $details,
+        ?string $lang
+    ): ResponseInterface {
+        $context = AppContext::fromConfig(
+            new ConfigCompiled($this->root),
+            $this->root,
+            dirname($this->root),
+            ''
+        );
+        return (new ErrorHandler($context))(
+            (new ServerRequestFactory())->createServerRequest(
+                'GET',
+                $lang === null ? '/' : "/?lang={$lang}"
+            ),
+            $exception,
+            $details,
+            false,
+            false
         );
     }
 

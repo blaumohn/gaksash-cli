@@ -23,7 +23,11 @@ final class SiteDefinition
      * @param array<
      *     string, array{form: string, sent: string}
      * > $moduleHtml Modulname => Artefaktpfade bei view html
-     * @param array{lang_select: string, error: string}|null $views
+     * @param array{
+     *     lang_select: string,
+     *     error: string,
+     *     error_all_langs: ?string
+     * }|null $views
      *     Artefaktpfade der Laufzeitseiten; null ohne Block views
      */
     private function __construct(
@@ -175,7 +179,11 @@ final class SiteDefinition
      * schon geprüft.
      *
      * @param object $data geprüfte Site-Definition
-     * @return array{lang_select: string, error: string}|null
+     * @return array{
+     *     lang_select: string,
+     *     error: string,
+     *     error_all_langs: ?string
+     * }|null
      */
     private static function loadViews(object $data): ?array
     {
@@ -185,6 +193,7 @@ final class SiteDefinition
         return [
             'lang_select' => $data->views->lang_select,
             'error' => $data->views->error,
+            'error_all_langs' => $data->views->error_all_langs ?? null,
         ];
     }
 
@@ -256,9 +265,15 @@ final class SiteDefinition
     /**
      * Artefaktpfade der Laufzeitseiten unter var/cache/html, wenn die
      * Vorlage den Block views erklärt: Sprachauswahl ohne Platzhalter,
-     * Fehlerseite mit {lang}. Ohne Block null (Darstellung per Twig).
+     * Fehlerseite mit {lang}, Fehlerseite ohne Sprache
+     * (error_all_langs, optional, ohne Platzhalter; sonst null). Ohne
+     * Block null (Darstellung per Twig).
      *
-     * @return array{lang_select: string, error: string}|null
+     * @return array{
+     *     lang_select: string,
+     *     error: string,
+     *     error_all_langs: ?string
+     * }|null
      */
     public function views(): ?array
     {

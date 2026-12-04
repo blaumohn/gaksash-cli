@@ -225,7 +225,8 @@ final class SiteBuildService
             $views['lang_select'],
             $views['error'],
             $config,
-            $projectRoot
+            $projectRoot,
+            $views['error_all_langs']
         );
     }
 

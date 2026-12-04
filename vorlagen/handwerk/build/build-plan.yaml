@@ -16,6 +16,7 @@ builders:
         - "fehler/{lang}.html"
         - "error-not-found.{lang}.html"
         - "sprachauswahl.html"
+        - "fehler.html"
       public: ["_astro/", "media/"]
       watch: ["src/", "build/", "build.mjs", "astro.config.mjs"]
       schemas:

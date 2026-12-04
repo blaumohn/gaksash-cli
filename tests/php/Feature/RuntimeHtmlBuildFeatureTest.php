@@ -195,6 +195,66 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
         ];
     }
 
+    public function testCompleteAllLangsErrorPagePassesCheck(): void
+    {
+        $this->declareAllLangsError('de,es');
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        self::assertSame(Command::SUCCESS, $exitCode, $display);
+        self::assertStringContainsString(
+            'Laufzeitseiten: OK',
+            $display
+        );
+    }
+
+    #[DataProvider('brokenAllLangsErrorPages')]
+    public function testBrokenAllLangsErrorPageFailsBuild(
+        string $langs,
+        string $problem
+    ): void {
+        $this->declareAllLangsError($langs);
+
+        [$exitCode, $display] = $this->runBuildSite();
+
+        $this->assertFailedWith(
+            $exitCode,
+            $display,
+            "Laufzeitseite error-all-langs.html: {$problem}"
+        );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function brokenAllLangsErrorPages(): iterable
+    {
+        yield 'Sprache fehlt' => [
+            'de',
+            '[data-error-lang="es"] fehlt',
+        ];
+        yield 'Markierung doppelt' => [
+            'de,es,es',
+            '[data-error-lang="es"] doppelt',
+        ];
+    }
+
+    /**
+     * views.error_all_langs erklärt, der Befehl schreibt die Datei mit
+     * je einem Block der Sprachen aus $langs.
+     */
+    private function declareAllLangsError(string $langs): void
+    {
+        $site = $this->ownRoot() . '/build/site.yaml';
+        $data = Yaml::parseFile($site);
+        $data['views']['error_all_langs'] = 'error-all-langs.html';
+        file_put_contents($site, Yaml::dump($data, 4));
+        $this->writePlan(['--all-langs=' . $langs]);
+        $plan = $this->ownRoot() . '/build/build-plan.yaml';
+        $data = Yaml::parseFile($plan);
+        $data['builders'][0]['command']['outputs'][] =
+            'error-all-langs.html';
+        file_put_contents($plan, Yaml::dump($data, 5));
+    }
+
     private function assertFailedWith(
         int $exitCode,
         string $display,

@@ -1,6 +1,6 @@
 # Site-Definition der Handwerk-Vorlage: Seiten, die die Runtime ausliefert,
 # das Kontakt-Modul des Gerüsts im HTML-Modus und die Laufzeitseiten
-# (Sprachauswahl, Fehlerseite) ohne Twig. Alle Artefakte baut build.mjs.
+# (Sprachauswahl, Fehlerseiten) ohne Twig. Alle Artefakte baut build.mjs.
 # Schema: src/resources/schemas/site.schema.json
 modules:
   - module: contact
@@ -11,6 +11,7 @@ modules:
 views:
   lang_select: sprachauswahl.html
   error: fehler/{lang}.html
+  error_all_langs: fehler.html
 pages:
   - path: /
     artifact: home/{lang}/index.html

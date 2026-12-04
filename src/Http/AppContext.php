@@ -148,7 +148,8 @@ final class AppContext
             return new HtmlRuntimePageView(
                 $context->htmlCache,
                 $views['lang_select'],
-                $views['error']
+                $views['error'],
+                $views['error_all_langs']
             );
         }
         if ($context->twig === null) {

@@ -88,6 +88,13 @@
           "not": {
             "pattern": "^(?:[/\\\\]|[A-Za-z]:|[A-Za-z][A-Za-z0-9+.-]*://)|\\.\\."
           }
+        },
+        "error_all_langs": {
+          "type": "string",
+          "pattern": "^[^{}\\x00]*\\.html(?![\\s\\S])",
+          "not": {
+            "pattern": "^(?:[/\\\\]|[A-Za-z]:|[A-Za-z][A-Za-z0-9+.-]*://)|\\.\\."
+          }
         }
       }
     }

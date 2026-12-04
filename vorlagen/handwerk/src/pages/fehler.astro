@@ -1,0 +1,48 @@
+---
+import Meta from '@components/Meta.astro';
+import { getCopy } from '@/copy';
+import site from 'virtual:handwerk/site';
+import '@styles/global.css';
+
+/**
+ * Fehlerseite ohne erkannte Sprache (views.error_all_langs), einmal
+ * außerhalb von [lang] für 404 und 500: je Sprache aus BUILD_LANGS ein
+ * Block [data-error-lang] mit lang, darin [data-error-title] und
+ * [data-error-message]; deren Text setzt die Runtime, die Texte hier
+ * sind Platzhalter aus den Beschriftungen. Genau ein
+ * [data-error-detail] für den Text der Ausnahme; ohne Detail entfernt
+ * ihn die Runtime. Die Seite gilt allen Sprachen, <html> trägt daher
+ * kein lang. Ohne Navigation.
+ */
+const langs = site.langs.map(lang => ({ lang, copy: getCopy(lang) }));
+const title = langs.map(({ copy }) => copy.error.title).join(' · ');
+---
+
+<html>
+  <head>
+    <Meta title={`${title} | ${site.name}`} />
+  </head>
+  <body class="flex min-h-screen items-center justify-center bg-neutral-200 dark:bg-neutral-800">
+    <main class="px-4 py-10 text-center">
+      <p class="text-xl font-bold text-neutral-700 dark:text-neutral-300" data-site-name>
+        {site.name}
+      </p>
+      {
+        langs.map(({ lang, copy }) => (
+          <section class="mt-8" lang={lang} data-error-lang={lang}>
+            <h1
+              class="text-2xl font-bold text-neutral-800 md:text-4xl dark:text-neutral-200"
+              data-error-title
+            >
+              {copy.error.title}
+            </h1>
+            <p class="mt-3 text-neutral-600 dark:text-neutral-400" data-error-message>
+              {copy.error.message}
+            </p>
+          </section>
+        ))
+      }
+      <p class="mt-8 font-mono text-sm text-neutral-600 dark:text-neutral-400" data-error-detail></p>
+    </main>
+  </body>
+</html>

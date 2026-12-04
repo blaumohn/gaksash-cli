@@ -239,6 +239,16 @@ die CI-Geheimnisse und das Deploy-Ziel.
     RuntimePageView::allLangsError: html ohne lang, je Sprache ein
     section mit lang, h1 (Titel) und p (Meldung), mit Fehlerdetails beim
     500 danach genau ein p[data-error-detail] mit dem Text der Ausnahme.
+    Im HTML-Modus mit views.error_all_langs liest sie die Datei
+    var/cache/html/<error_all_langs> (Handwerk:
+    `vorlagen/handwerk/src/pages/fehler.astro`, gebaut zu fehler.html):
+    html ohne lang, je Sprache aus CONTENT_LANGS genau ein
+    [data-error-lang="<lang>"], darin genau ein [data-error-title] und
+    genau ein [data-error-message]; auf der Seite genau ein
+    [data-error-detail]. Das Gerüst setzt lang und Text (nie HTML) je
+    Block in der Reihenfolge von CONTENT_LANGS, entfernt Blöcke anderer
+    Sprachen und ohne Detail das Detail-Element
+    (`src/Http/View/RuntimePageMarkers.php`).
     Im Twig-Weg rendert die Vorlagendatei
     templates/error-all-langs.html.twig (Karriere:
     `vorlagen/karriere/templates/error-all-langs.html.twig`) im
@@ -465,13 +475,18 @@ die CI-Geheimnisse und das Deploy-Ziel.
   Kontaktseite mit 500.
   Der optionale Block views erklärt die Laufzeitseiten mit Markierungen
   (V2): lang_select (Sprachauswahl, ohne jeden Platzhalter) und error
-  (Fehlerseite für 500 und 429, Pflicht-Platzhalter {lang}, ohne {slug}).
-  Beide Schlüssel sind im Block Pflicht, weitere verboten; beide Pfade
-  sind relativ unter var/cache/html, enden auf .html und haben kein ..,
+  (Fehlerseite für 500 und 429, Pflicht-Platzhalter {lang}, ohne {slug}),
+  optional error_all_langs (Fehlerseite ohne erkannte Sprache für 404
+  und 500, ohne jeden Platzhalter). lang_select und error sind im Block
+  Pflicht, weitere Schlüssel verboten; alle Pfade sind relativ unter var/cache/html, enden auf .html und haben kein ..,
   kein Laufwerk und kein Schema. Ist views erklärt, prüft build site nach
   den Buildern, dass die Sprachauswahl und je Sprache aus CONTENT_LANGS
   die Fehlerseite vorliegen und die Markierungen data-lang-select,
-  data-error-title und data-error-message stimmen; ein Verstoß bricht
+  data-error-title und data-error-message stimmen, mit error_all_langs
+  auch dessen Datei mit data-error-lang je Sprache aus CONTENT_LANGS
+  (fehlend, doppelt, unbekannt), je Block data-error-title und
+  data-error-message, genau einem data-error-detail und html ohne lang;
+  ein Verstoß bricht
   den Build ab, die Meldung nennt Datei und Markierung bzw. „fehlt“.
   Twig-Regel: Die Runtime baut Twig nur, wenn die Vorlagenwurzel
   templates/ hat, und hängt nur dann var/cache/templates als @generated
@@ -487,7 +502,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
   protokolliert den Grund. Ohne erkannte Sprache gilt die Regel „keine
   erkannte Sprache, dann alle aus CONTENT_LANGS“: Kann die Seitenansicht
   die Seite ohne Sprache nicht darstellen (Vorlage ohne
-  error-all-langs.html.twig, HTML-Modus), zeigt die Minimalseite ohne
+  error-all-langs.html.twig, HTML-Modus ohne error_all_langs
+  oder mit fehlerhafter Datei), zeigt die Minimalseite ohne
   Twig und Artefakt Titel und Meldung jeder Sprache (html ohne lang, je
   Sprache ein section mit lang, Detail wie in V2), mit dem Status der
   Seite (404 oder 500); fehlt die Sprachauswahl oder die Fehlerseite

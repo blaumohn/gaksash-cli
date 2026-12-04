@@ -6,7 +6,7 @@ use App\Http\SiteHtmlCache;
 use RuntimeException;
 
 /**
- * HTML-Modus: Sprachauswahl und Fehlerseite aus den in views der
+ * HTML-Modus: Sprachauswahl und Fehlerseiten aus den in views der
  * Site-Definition erklärten Artefakten unter var/cache/html, zur
  * Laufzeit über die Markierungen gefüllt. Das Artefakt wird erst beim
  * Aufruf gelesen; Kopf- und Fußfragmente gibt es hier nicht.
@@ -16,11 +16,14 @@ final class HtmlRuntimePageView implements RuntimePageView
     /**
      * @param string $langSelectArtifact Artefaktpfad ohne Platzhalter
      * @param string $errorArtifact Artefaktpfad mit {lang}
+     * @param ?string $allLangsErrorArtifact Artefaktpfad ohne
+     *     Platzhalter der Fehlerseite ohne Sprache; null ohne
      */
     public function __construct(
         private readonly SiteHtmlCache $htmlCache,
         private readonly string $langSelectArtifact,
-        private readonly string $errorArtifact
+        private readonly string $errorArtifact,
+        private readonly ?string $allLangsErrorArtifact = null
     ) {
     }
 
@@ -45,11 +48,18 @@ final class HtmlRuntimePageView implements RuntimePageView
         );
     }
 
-    /** @throws RuntimeException im HTML-Modus noch nicht erklärt */
+    /** @throws RuntimeException ohne error_all_langs in views */
     public function allLangsError(array $blocks, string $detail): string
     {
-        throw new RuntimeException(
-            'Fehlerseite ohne Sprache im HTML-Modus nicht erklärt'
+        if ($this->allLangsErrorArtifact === null) {
+            throw new RuntimeException(
+                'Fehlerseite ohne Sprache im HTML-Modus nicht erklärt'
+            );
+        }
+        return RuntimePageMarkers::fillAllLangsError(
+            $this->read($this->allLangsErrorArtifact),
+            $blocks,
+            $detail
         );
     }
 

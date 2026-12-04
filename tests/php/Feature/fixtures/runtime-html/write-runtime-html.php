@@ -12,7 +12,10 @@
  * --drop=<Pfad>          schreibt die Datei (relativ zu BUILD_OUT_DIR)
  *                        nicht,
  * --replace=<alt>=><neu> ersetzt Text in Sprachauswahl und Fehlerseite,
- *                        z. B. um eine Markierung wegzulassen.
+ *                        z. B. um eine Markierung wegzulassen,
+ * --all-langs=<de,es>    schreibt error-all-langs.html (Fehlerseite
+ *                        ohne Sprache) mit je einem Block der genannten
+ *                        Sprachen, Wiederholung ergibt doppelte Blöcke.
  * Kein Twig beteiligt.
  */
 
@@ -27,10 +30,15 @@ if (!is_dir($sourceDir) || !is_dir($contactDir)) {
 
 $drop = [];
 $replace = [];
+$allLangs = null;
 foreach (array_slice($argv, 3) as $option) {
     [$name, $value] = explode('=', $option, 2) + [1 => ''];
     if ($name === '--drop') {
         $drop[] = $value;
+        continue;
+    }
+    if ($name === '--all-langs') {
+        $allLangs = array_filter(explode(',', $value));
         continue;
     }
     if ($name === '--replace' && str_contains($value, '=>')) {
@@ -61,6 +69,20 @@ foreach ($langs as $lang) {
         . "<body><h1>Start {$lang}</h1></body></html>\n";
     $files["contact/{$lang}/form.html"] = $form;
     $files["contact/{$lang}/sent.html"] = $sent;
+}
+
+if ($allLangs !== null) {
+    $blocks = '';
+    foreach ($allLangs as $lang) {
+        $blocks .= "<section lang=\"{$lang}\" "
+            . "data-error-lang=\"{$lang}\">"
+            . "<h1 data-error-title>Titel</h1>"
+            . "<p data-error-message>Meldung</p></section>";
+    }
+    $files['error-all-langs.html'] = "<!DOCTYPE html>\n"
+        . '<html><head><meta charset="utf-8"><title>Fehler</title>'
+        . "</head><body><main>{$blocks}<p data-error-detail></p>"
+        . "</main></body></html>\n";
 }
 
 foreach ($files as $relative => $html) {

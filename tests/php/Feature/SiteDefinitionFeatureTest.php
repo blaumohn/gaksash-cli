@@ -387,6 +387,26 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
             'views' => $views,
         ]);
 
+        self::assertSame(
+            $views + ['error_all_langs' => null],
+            $site->views()
+        );
+    }
+
+    public function testViewsDeliverOptionalAllLangsErrorPath(): void
+    {
+        $views = [
+            'lang_select' => 'sprachwahl/index.html',
+            'error' => 'fehler/{lang}/500.html',
+            'error_all_langs' => 'fehler/alle.html',
+        ];
+        $site = $this->loadDefinition([
+            'pages' => [
+                ['path' => '/', 'artifact' => 'home/{lang}.html'],
+            ],
+            'views' => $views,
+        ]);
+
         self::assertSame($views, $site->views());
     }
 
@@ -437,6 +457,15 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
         ];
         yield 'error ohne {lang}' => [
             ['error' => 'error/500.html'] + $ok,
+        ];
+        yield 'error_all_langs mit {lang}' => [
+            ['error_all_langs' => 'fehler/{lang}.html'] + $ok,
+        ];
+        yield 'error_all_langs mit ..' => [
+            ['error_all_langs' => '../fehler.html'] + $ok,
+        ];
+        yield 'error_all_langs ohne .html' => [
+            ['error_all_langs' => 'fehler.txt'] + $ok,
         ];
         yield 'error mit {slug}' => [
             ['error' => 'error/{lang}/{slug}.html'] + $ok,
