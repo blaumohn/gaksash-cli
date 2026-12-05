@@ -11,27 +11,28 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Yaml\Yaml;
-use Vorlage\Karriere\Site\ContactContentRenderer;
+use Testvorlage\SeitenRenderer;
 
 /** Kontakt-Wege aus dem Eintrag modules der Site-Definition. */
 final class ContactRouteFeatureTest extends FeatureTestCase
 {
-    private const SITE_FILE = '/vorlagen/karriere/build/site.yaml';
-    private const CONTACT_DIR = '/vorlagen/karriere/contact';
+    private const SITE_FILE = '/vorlage/build/site.yaml';
+    private const CONTACT_DIR = '/vorlage/contact';
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->copyDir(
-            $this->projectRoot() . self::CONTACT_DIR,
+            $this->templateSource() . '/contact',
             $this->root . self::CONTACT_DIR
         );
         $config = new ConfigValues([
-            'CONTENT_LANGS' => 'de,es',
-            'CONTENT_PATH' => 'vorlagen/karriere/fixtures',
+            'CONTENT_LANGS' => 'de,en',
+            'CONTENT_PATH' => 'inhalt',
             'APP_BASE_PATH' => '/',
+            'SITE_NAME' => 'Testinstanz',
         ]);
-        (new ContactContentRenderer(
+        (new SeitenRenderer(
             $config,
             $this->root,
             $this->templateRoot()
@@ -75,23 +76,23 @@ final class ContactRouteFeatureTest extends FeatureTestCase
     {
         $this->buildDemoSite();
         $this->writeModules([
-            ['module' => 'contact', 'path' => '/blog/kontakt'],
+            ['module' => 'contact', 'path' => '/notizen/kontakt'],
         ]);
         $app = $this->app();
 
         $this->assertContactForm(
-            $this->request($app, 'GET', '/blog/kontakt?lang=de')
+            $this->request($app, 'GET', '/notizen/kontakt?lang=de')
         );
         $post = $this->request(
             $app,
             'GET',
-            '/blog/beispiel-beitrag-eins?lang=de'
+            '/notizen/erste?lang=de'
         );
         self::assertSame(200, $post->getStatusCode());
         self::assertSame(
             file_get_contents(
-                $this->root . '/var/cache/html/blog/de/'
-                    . 'beispiel-beitrag-eins.html'
+                $this->root . '/var/cache/html/notizen/de/'
+                    . 'erste.html'
             ),
             (string) $post->getBody()
         );
@@ -111,13 +112,6 @@ final class ContactRouteFeatureTest extends FeatureTestCase
 
     private function buildDemoSite(): void
     {
-        foreach (['blog', 'home', 'lebenslauf'] as $dir) {
-            $path = '/vorlagen/karriere/fixtures/' . $dir;
-            $this->copyDir(
-                $this->projectRoot() . $path,
-                $this->root . $path
-            );
-        }
         $tester = new CommandTester(
             new BuildCommand(new CliContext($this->root))
         );

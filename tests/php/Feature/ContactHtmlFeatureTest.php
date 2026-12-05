@@ -21,11 +21,14 @@ final class ContactHtmlFeatureTest extends FeatureTestCase
     private const FIXTURES =
         '/tests/php/Feature/fixtures/contact-html/';
     private const MODULE_PATH = '/kontakt';
-    private const LANGS = ['de', 'es'];
+    private const LANGS = ['de', 'en'];
 
     protected function setUp(): void
     {
         parent::setUp();
+        // Kontakt-Twig aus dem Rendern der Testvorlage in setUp: Im
+        // HTML-Modus entsteht keine.
+        $this->removeDir($this->root . '/var/cache/templates/contact');
         $this->writeHtmlSiteDefinition();
         foreach (self::LANGS as $lang) {
             $this->placeArtifact($lang, 'form');
@@ -103,7 +106,7 @@ final class ContactHtmlFeatureTest extends FeatureTestCase
         $ip = '203.0.113.40';
         $challenge = $this->challengeFor($ip);
 
-        $response = $this->post($ip, 'es', [
+        $response = $this->post($ip, 'en', [
             'name' => 'Max Mustermann',
             'email' => 'max@example.com',
             'message' => 'Hola',
@@ -124,7 +127,7 @@ final class ContactHtmlFeatureTest extends FeatureTestCase
         self::assertSame('Hola', $this->textarea($xpath, 'message'));
         $error = $this->element($xpath, '//*[@data-contact-error]');
         self::assertSame(
-            $this->messages()->text('invalid', 'es'),
+            $this->messages()->text('invalid', 'en'),
             $error->textContent
         );
         self::assertFalse($error->hasAttribute('hidden'));

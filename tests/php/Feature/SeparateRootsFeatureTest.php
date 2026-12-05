@@ -12,7 +12,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
- * Build der Karriere-Vorlage mit getrennten Wurzeln: Die Paketwurzel
+ * Build der Testvorlage mit getrennten Wurzeln: Die Paketwurzel
  * enthält nur die mitgelieferten Ressourcen (Pipeline-Manifest,
  * Schemas, Assets, template-css.mjs) und das Node-Werkzeug
  * (node_modules, postcss.config.cjs), die Projektwurzel liegt daneben
@@ -79,18 +79,16 @@ final class SeparateRootsFeatureTest extends TestCase
             $config['values']['TEMPLATE_PATH']
         );
         $html = $this->project . '/var/cache/html';
-        foreach (['de', 'es'] as $lang) {
-            self::assertFileExists("{$html}/home/{$lang}/index.html");
-            self::assertFileExists(
-                "{$html}/cv-private-demo.{$lang}.html"
-            );
+        foreach (['de', 'en'] as $lang) {
+            self::assertFileExists("{$html}/start/{$lang}/index.html");
+            self::assertFileExists("{$html}/privat-demo.{$lang}.html");
         }
         foreach (
             [
-                'public/css/cv.css',
                 'public/css/site.css',
-                'public/js/cv/tag-breite.js',
+                'public/robots.txt',
                 'public/js/contact-keep.js',
+                'public/notizen-media/punkt.svg',
             ] as $target
         ) {
             self::assertFileExists($this->project . '/' . $target);
@@ -142,7 +140,7 @@ final class SeparateRootsFeatureTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(
             (string) file_get_contents(
-                $this->project . '/var/cache/html/home/de/index.html'
+                $this->project . '/var/cache/html/start/de/index.html'
             ),
             (string) $response->getBody()
         );
@@ -173,8 +171,8 @@ final class SeparateRootsFeatureTest extends TestCase
     }
 
     /**
-     * Vorlage samt fixtures unter TEMPLATE_PATH, pipeline-config/dev.yaml
-     * des Repos und .local/dev.yaml mit
+     * Testvorlage unter TEMPLATE_PATH, Inhalte der Testinstanz unter
+     * inhalt, deren pipeline-config/dev.yaml und .local/dev.yaml mit
      * TEMPLATE_PATH und CONTENT_PATH relativ zur Projektwurzel. Das
      * Node-Werkzeug liegt in der Paketwurzel.
      */
@@ -182,8 +180,18 @@ final class SeparateRootsFeatureTest extends TestCase
     {
         $fs = new Filesystem();
         $fs->mirror(
-            $this->repoRoot() . '/vorlagen/karriere',
+            $this->repoRoot() . '/tests/vorlage',
             $this->project . '/' . self::TEMPLATE_PATH
+        );
+        $fs->mirror(
+            $this->repoRoot() . '/tests/instanz/inhalt',
+            $this->project . '/inhalt'
+        );
+        // Der Notizen-Befehl der Testvorlage lädt vendor/autoload.php
+        // der Projektwurzel.
+        $fs->symlink(
+            $this->repoRoot() . '/vendor',
+            $this->project . '/vendor'
         );
         $fs->symlink(
             $this->repoRoot() . '/node_modules',
@@ -194,7 +202,7 @@ final class SeparateRootsFeatureTest extends TestCase
             $this->package . '/postcss.config.cjs'
         );
         $fs->copy(
-            $this->repoRoot() . '/pipeline-config/dev.yaml',
+            $this->repoRoot() . '/tests/instanz/dev.yaml',
             $this->project . '/pipeline-config/dev.yaml'
         );
         $fs->dumpFile(
@@ -202,8 +210,7 @@ final class SeparateRootsFeatureTest extends TestCase
             "app:\n"
                 . '  TEMPLATE_PATH: ' . self::TEMPLATE_PATH . "\n"
                 . "content:\n"
-                . '  CONTENT_PATH: ' . self::TEMPLATE_PATH
-                . "/fixtures\n"
+                . "  CONTENT_PATH: inhalt\n"
         );
     }
 

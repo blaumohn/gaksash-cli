@@ -7,54 +7,37 @@ use App\Cli\Command\BuildCommand;
 use App\Cli\Command\PublishCommand;
 use App\Cli\Command\TemplateCommand;
 use App\Cli\ConfigValues;
-use Vorlage\Karriere\Site\BlogIndexRenderer;
-use Vorlage\Karriere\Site\BlogPostRenderer;
 use App\Cli\Site\BuildPlan;
-use Vorlage\Karriere\Site\ContactContentRenderer;
-use Vorlage\Karriere\Site\CvContentRenderer;
-use Vorlage\Karriere\Site\ErrorRenderer;
-use Vorlage\Karriere\Site\HomeContentRenderer;
+use App\Cli\Site\CommandBuilder;
 use App\Cli\Site\LabelsValidator;
-use Vorlage\Karriere\Site\LangSelectRenderer;
 use App\Cli\Site\SiteBuildService;
-use Vorlage\Karriere\Site\SiteFooterRenderer;
-use Vorlage\Karriere\Site\SiteHeaderRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
+use Testvorlage\SeitenRenderer;
 
 final class BuildPlanFeatureTest extends FeatureTestCase
 {
-    private const EXPECTED_RENDERERS = [
-        SiteHeaderRenderer::class,
-        SiteFooterRenderer::class,
-        LangSelectRenderer::class,
-        ErrorRenderer::class,
-        CvContentRenderer::class,
-        BlogIndexRenderer::class,
-        BlogPostRenderer::class,
-        HomeContentRenderer::class,
-        ContactContentRenderer::class,
+    private const EXPECTED_RENDERERS = [SeitenRenderer::class];
+    /** Builder des Build-Plans der Testvorlage in Reihenfolge. */
+    private const EXPECTED_BUILDERS = [
+        SeitenRenderer::class,
+        CommandBuilder::class,
     ];
 
     private const PUBLIC_FIXTURE = 'tests/php/Feature/fixtures/'
         . 'command-builder/write-public.php';
-    private const CONTENT_DIRS = [
-        'vorlagen/karriere/fixtures/blog',
-        'vorlagen/karriere/fixtures/home',
-        'vorlagen/karriere/fixtures/lebenslauf',
-        'vorlagen/karriere/contact',
-    ];
     private const APP_ENTRY = ['public/index.php', 'public/.htaccess'];
 
     /**
-     * Ausgabe eines Renderers, die setUp nicht erzeugt: fehlt sie nach
-     * einer Ablehnung, lief kein Builder.
+     * Ausgabe des Renderers; writePublicPlan entfernt die Ausgabe aus
+     * setUp: fehlt sie nach einer Ablehnung, lief kein Builder.
      */
-    private const RENDERER_OUTPUT = 'var/cache/html/home/de/index.html';
+    private const RENDERER_OUTPUT =
+        'var/cache/html/start/de/index.html';
 
     /** Eintragsnummer des ersten Befehls nach den Renderern. */
-    private const FIRST_COMMAND = 10;
+    private const FIRST_COMMAND = 2;
 
     /** @return iterable<string, array{string, string}> */
     public static function invalidPublicForms(): iterable
@@ -124,12 +107,12 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     /** @return iterable<string, array{string, string}> */
     public static function sitePublicPaths(): iterable
     {
-        yield 'contact' => ['contact', '/contact'];
-        yield 'Contact/' => ['Contact/', '/contact'];
-        yield 'cv' => ['cv', '/cv'];
-        yield 'blog' => ['blog', '/blog'];
-        yield 'blog/' => ['blog/', '/blog'];
-        yield 'blog/x' => ['blog/x', '/blog/{slug}'];
+        yield 'kontakt' => ['kontakt', '/kontakt'];
+        yield 'Kontakt/' => ['Kontakt/', '/kontakt'];
+        yield 'privat' => ['privat', '/privat'];
+        yield 'Privat/' => ['Privat/', '/privat'];
+        yield 'notizen' => ['notizen', '/notizen/{slug}'];
+        yield 'notizen/x' => ['notizen/x', '/notizen/{slug}'];
     }
 
     #[DataProvider('sitePublicPaths')]
@@ -206,25 +189,25 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     /** @return iterable<string, array{string, string}> */
     public static function otherWriterPaths(): iterable
     {
-        yield 'static.json darunter' => [
-            'js/',
-            'static.json, Eintrag 1: public/js/cv/tag-breite.js',
-        ];
         yield 'static.json gleich' => [
-            'JS/contact-keep.js',
-            'static.json, Eintrag 2: public/js/contact-keep.js',
+            'robots.txt',
+            'static.json, Eintrag 1: public/robots.txt',
+        ];
+        yield 'static.json gleich, Großschreibung' => [
+            'ROBOTS.txt',
+            'static.json, Eintrag 1: public/robots.txt',
         ];
         yield 'static.json darüber' => [
-            'js/cv/tag-breite.js/x.js',
-            'static.json, Eintrag 1: public/js/cv/tag-breite.js',
+            'robots.txt/x.txt',
+            'static.json, Eintrag 1: public/robots.txt',
         ];
         yield 'entries.json darunter' => [
             'css/',
-            'entries.json, Eintrag 1: public/css/cv.css',
+            'entries.json, Eintrag 1: public/css/site.css',
         ];
         yield 'entries.json gleich' => [
-            'css/site.css',
-            'entries.json, Eintrag 2: public/css/site.css',
+            'CSS/site.css',
+            'entries.json, Eintrag 1: public/css/site.css',
         ];
     }
 
@@ -266,7 +249,7 @@ final class BuildPlanFeatureTest extends FeatureTestCase
         $renderers = $plan->renderers($this->config());
 
         self::assertSame(
-            self::EXPECTED_RENDERERS,
+            self::EXPECTED_BUILDERS,
             array_map(
                 static fn (object $r): string => $r::class,
                 $renderers
@@ -283,7 +266,7 @@ final class BuildPlanFeatureTest extends FeatureTestCase
         );
 
         self::assertSame(
-            ['lebenslauf', 'blog', 'home', 'contact'],
+            ['seiten'],
             $service->contentSections()
         );
     }
@@ -291,12 +274,12 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     public function testBuildSiteFailsForUnknownRendererClass(): void
     {
         $class = 'App\\Cli\\Site\\GibtEsNichtRenderer';
-        $this->writePlan($this->planWithEntry(3, $class));
+        $this->writePlan($this->planWithEntry(1, $class));
 
         [$exitCode, $display] = $this->runBuildSite();
 
         self::assertSame(Command::FAILURE, $exitCode, $display);
-        self::assertStringContainsString('Eintrag 3', $display);
+        self::assertStringContainsString('Eintrag 1', $display);
         self::assertStringContainsString(
             'Renderer-Klasse unbekannt',
             $display
@@ -331,7 +314,7 @@ final class BuildPlanFeatureTest extends FeatureTestCase
     public function testBuildSiteFailsForUnknownEntryKey(): void
     {
         $this->writePlan(
-            "builders:\n  - renderer: " . SiteHeaderRenderer::class
+            "builders:\n  - renderer: " . SeitenRenderer::class
                 . "\n    extra: x\n"
         );
 
@@ -477,12 +460,15 @@ final class BuildPlanFeatureTest extends FeatureTestCase
                 $this->root . '/' . $file
             );
         }
-        foreach (self::CONTENT_DIRS as $dir) {
-            $this->copyDir(
-                $this->projectRoot() . '/' . $dir,
-                $this->root . '/' . $dir
-            );
+        $output = $this->root . '/' . self::RENDERER_OUTPUT;
+        if (is_file($output)) {
+            unlink($output);
         }
+        // Plan ohne den Notizen-Befehl: dessen Schema bleibt
+        // ungebunden.
+        unlink(
+            $this->templateRoot() . '/build/schemas/notizen.schema.json'
+        );
         $lines = array_map(
             static fn (string $class): string =>
                 '  - renderer: ' . $class,
@@ -517,18 +503,12 @@ final class BuildPlanFeatureTest extends FeatureTestCase
 
     private function config(): ConfigValues
     {
-        return new ConfigValues([
-            'CONTENT_LANGS' => 'de,es',
-            'APP_BASE_PATH' => '/',
-            'CONTENT_PATH' => 'vorlagen/karriere/fixtures',
-            'TEMPLATE_PATH' => self::TEMPLATE_PATH,
-            'SITE_NAME' => 'Alex B.',
-        ]);
+        return $this->templateConfig();
     }
 
     private function planPath(): string
     {
-        return $this->root . '/vorlagen/karriere/build/build-plan.yaml';
+        return $this->templateRoot() . '/build/build-plan.yaml';
     }
 
     private function writePlan(string $yaml): void

@@ -3,11 +3,16 @@
 /**
  * Befehl-Skript für die Tests der Laufzeitseiten ohne Twig. Schreibt
  * unter BUILD_OUT_DIR aus den Dateien in argv[1] (dieser Ordner):
- * - lang-select.html (Sprachauswahl),
+ * - lang-select.html (Sprachauswahl, Quelle per --lang-select wählbar),
  * - je Sprache aus BUILD_LANGS error/<lang>.html aus error.html
  *   ({lang} eingesetzt), home/<lang>/index.html sowie
  *   contact/<lang>/form.html und contact/<lang>/sent.html aus
  *   argv[2] (fixtures/contact-html).
+ * Schalter:
+ * --lang-select=<Datei>  Quelle der Sprachauswahl in argv[1],
+ *                        Standard lang-select.html (de, es);
+ *                        lang-select-de-en.html für Builds mit de
+ *                        und en.
  * Schalter für die Fehlerfälle des Builds:
  * --drop=<Pfad>          schreibt die Datei (relativ zu BUILD_OUT_DIR)
  *                        nicht,
@@ -31,10 +36,19 @@ if (!is_dir($sourceDir) || !is_dir($contactDir)) {
 $drop = [];
 $replace = [];
 $allLangs = null;
+$langSelectFile = 'lang-select.html';
 foreach (array_slice($argv, 3) as $option) {
     [$name, $value] = explode('=', $option, 2) + [1 => ''];
     if ($name === '--drop') {
         $drop[] = $value;
+        continue;
+    }
+    if (
+        $name === '--lang-select'
+        && $value !== ''
+        && basename($value) === $value
+    ) {
+        $langSelectFile = $value;
         continue;
     }
     if ($name === '--all-langs') {
@@ -55,7 +69,10 @@ $parts = explode(',', (string) getenv('BUILD_LANGS'));
 $langs = array_values(array_filter(array_map('trim', $parts)));
 $read = static fn (string $path): string =>
     (string) file_get_contents($path);
-$langSelect = strtr($read($sourceDir . '/lang-select.html'), $replace);
+$langSelect = strtr(
+    $read($sourceDir . '/' . $langSelectFile),
+    $replace
+);
 $error = strtr($read($sourceDir . '/error.html'), $replace);
 $form = $read($contactDir . '/form.html');
 $sent = $read($contactDir . '/sent.html');

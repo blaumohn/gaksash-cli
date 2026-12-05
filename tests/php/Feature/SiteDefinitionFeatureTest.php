@@ -9,7 +9,7 @@ use Symfony\Component\Yaml\Yaml;
 
 final class SiteDefinitionFeatureTest extends FeatureTestCase
 {
-    private const SITE_FILE = '/vorlagen/karriere/build/site.yaml';
+    private const SITE_FILE = '/vorlage/build/site.yaml';
 
     public function testDeclaredPagesMatchBuildArtifacts(): void
     {
@@ -18,7 +18,7 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
             $this->projectRoot()
         )->pages();
         $artifacts = file(
-            __DIR__ . '/expected/build-artifacts.txt',
+            __DIR__ . '/expected/testvorlage-artifacts.txt',
             FILE_IGNORE_NEW_LINES
         );
         self::assertIsArray($artifacts);
@@ -36,8 +36,9 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
         string $artifact,
         array $artifacts
     ): void {
-        foreach (['de', 'es'] as $lang) {
-            $path = 'html/' . str_replace('{lang}', $lang, $artifact);
+        foreach (['de', 'en'] as $lang) {
+            $path = 'var/cache/html/'
+                . str_replace('{lang}', $lang, $artifact);
             $pattern = str_replace(
                 preg_quote('{slug}', '~'),
                 '[A-Za-z0-9_-]+',

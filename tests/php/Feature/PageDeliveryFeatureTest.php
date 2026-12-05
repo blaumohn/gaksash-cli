@@ -19,11 +19,9 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
         $this->buildDemoSite();
         $app = $this->app();
         $pages = [
-            '/' => 'home/de/index.html',
-            '/cv' => 'cv-public.de.html',
-            '/blog' => 'blog/de/index.html',
-            '/blog/beispiel-beitrag-eins' =>
-                'blog/de/beispiel-beitrag-eins.html',
+            '/' => 'start/de/index.html',
+            '/privat' => 'privat/de/index.html',
+            '/notizen/erste' => 'notizen/de/erste.html',
         ];
 
         foreach ($pages as $path => $artifact) {
@@ -35,18 +33,6 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
 
     private function buildDemoSite(): void
     {
-        foreach (['blog', 'home', 'lebenslauf'] as $dir) {
-            $path = '/vorlagen/karriere/fixtures/' . $dir;
-            $this->copyDir(
-                $this->projectRoot() . $path,
-                $this->root . $path
-            );
-        }
-        $contact = '/vorlagen/karriere/contact';
-        $this->copyDir(
-            $this->projectRoot() . $contact,
-            $this->root . $contact
-        );
 
         $tester = new CommandTester(
             new BuildCommand(new CliContext($this->root))
@@ -70,18 +56,18 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
     public static function missingPageUrls(): iterable
     {
         yield 'unbekannter Pfad' => ['/gibt-es-nicht?lang=de'];
-        yield 'fehlendes Artefakt' => ['/blog/fehlt?lang=de'];
-        yield 'Punkt im Slug' => ['/blog/a.b?lang=de'];
+        yield 'fehlendes Artefakt' => ['/notizen/fehlt?lang=de'];
+        yield 'Punkt im Slug' => ['/notizen/a.b?lang=de'];
     }
 
     public function testInvalidSlugWithoutLangShowsAllLangs(): void
     {
-        $response = $this->get($this->app(), '/blog/a.b');
+        $response = $this->get($this->app(), '/notizen/a.b');
 
         $this->assertAllLangsErrorPage(
             $response,
             404,
-            ['de', 'es'],
+            ['de', 'en'],
             'not_found_title',
             'not_found',
             true
@@ -90,15 +76,15 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
 
     public function testRejectsSlugWithExclamationMark(): void
     {
-        $blog = $this->root . self::CACHE . 'blog/de';
+        $blog = $this->root . self::CACHE . 'notizen/de';
         mkdir($blog, 0775, true);
         file_put_contents(
-            $blog . '/beispiel-beitrag-eins.html',
+            $blog . '/erste.html',
             '<h1>Blogbeitrag</h1>'
         );
         $response = $this->get(
             $this->app(),
-            '/blog/beispiel-beitrag-eins!?lang=de'
+            '/notizen/erste!?lang=de'
         );
 
         self::assertSame(404, $response->getStatusCode());
@@ -111,7 +97,7 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
         $app = $this->app();
 
         foreach (['falsch', $expired] as $token) {
-            $url = '/cv?lang=de&token=' . urlencode($token);
+            $url = '/privat?lang=de&token=' . urlencode($token);
             $response = $this->get($app, $url);
             self::assertSame(403, $response->getStatusCode());
             $this->assertArtifactBody(
@@ -124,7 +110,8 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
     public function testMissingPrivatePageWithValidToken(): void
     {
         $token = $this->buildTokenService()->add('entw', null);
-        $url = '/cv?lang=de&profile=entw&token=' . urlencode($token);
+        $url = '/privat?lang=de&profile=entw&token='
+            . urlencode($token);
         $response = $this->get($this->app(), $url);
 
         self::assertSame(404, $response->getStatusCode());
@@ -133,7 +120,7 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
 
     public function testSiteDefinitionControlsRouteAndPrivateArtifact(): void
     {
-        $path = $this->root . '/vorlagen/karriere/build/site.yaml';
+        $path = $this->root . '/vorlage/build/site.yaml';
         file_put_contents($path, <<<'YAML'
             pages:
               - path: /profil
@@ -163,7 +150,7 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
             'error-token-invalid.de.html',
             $denied
         );
-        $oldPage = $this->get($app, '/cv?lang=de');
+        $oldPage = $this->get($app, '/privat?lang=de');
         self::assertSame(404, $oldPage->getStatusCode());
     }
 
@@ -174,14 +161,15 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
         $app = $this->app();
 
         foreach (['', '&profile=demo'] as $profile) {
-            $url = '/cv?lang=de&token=' . urlencode($token) . $profile;
+            $url = '/privat?lang=de&token=' . urlencode($token)
+                . $profile;
             $response = $this->get($app, $url);
             self::assertSame(200, $response->getStatusCode(), $url);
-            $this->assertArtifactBody('cv-private-demo.de.html', $response);
+            $this->assertArtifactBody('privat-demo.de.html', $response);
         }
-        $public = $this->get($app, '/cv?lang=de');
+        $public = $this->get($app, '/privat?lang=de');
         self::assertSame(200, $public->getStatusCode());
-        $this->assertArtifactBody('cv-public.de.html', $public);
+        $this->assertArtifactBody('privat/de/index.html', $public);
     }
 
     public function testAcceptsTokenRecordInPreviousFormat(): void
@@ -190,13 +178,13 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
             __DIR__ . '/fixtures/tokens/demo.json',
             $this->root . '/var/state/tokens/demo.json'
         );
-        $file = 'cv-private-demo.de.html';
+        $file = 'privat-demo.de.html';
         file_put_contents($this->root . self::CACHE . $file, '<h1>P</h1>');
         $token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 
         $response = $this->get(
             $this->app(),
-            '/cv?lang=de&token=' . $token
+            '/privat?lang=de&token=' . $token
         );
 
         self::assertSame(200, $response->getStatusCode());
@@ -205,7 +193,7 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
 
     public function testTemplatePageWithOwnPrivateArtifact(): void
     {
-        $path = $this->root . '/vorlagen/karriere/build/site.yaml';
+        $path = $this->root . '/vorlage/build/site.yaml';
         file_put_contents($path, <<<'YAML'
             pages:
               - path: /angebot
@@ -258,14 +246,15 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
                 $this->root . "/var/state/tokens/{$record}.json"
             );
             file_put_contents(
-                $this->root . self::CACHE . "cv-private-{$record}.de.html",
+                $this->root . self::CACHE . "privat-{$record}.de.html",
                 '<h1>Privat</h1>'
             );
         }
 
         $response = $this->get(
             $this->app(),
-            '/cv?lang=de&token=a1b2c3d4e5f60718293a4b5c6d7e8f90' . $profile
+            '/privat?lang=de&token='
+                . 'a1b2c3d4e5f60718293a4b5c6d7e8f90' . $profile
         );
 
         self::assertSame(403, $response->getStatusCode());
@@ -275,12 +264,13 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
     public function testProfileWithDotKeepsPrivatePage(): void
     {
         $token = $this->buildTokenService()->add('a.b', null);
-        $file = 'cv-private-a.b.de.html';
+        $file = 'privat-a.b.de.html';
         file_put_contents($this->root . self::CACHE . $file, '<h1>P</h1>');
         $app = $this->app();
 
         foreach (['', '&profile=a.b'] as $profile) {
-            $url = '/cv?lang=de&token=' . urlencode($token) . $profile;
+            $url = '/privat?lang=de&token=' . urlencode($token)
+                . $profile;
             $response = $this->get($app, $url);
             self::assertSame(200, $response->getStatusCode(), $url);
             $this->assertArtifactBody($file, $response);
@@ -298,12 +288,13 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
     public function testDottedProfileKeepsPrivatePage(string $name): void
     {
         $token = $this->buildTokenService()->add($name, null);
-        $file = "cv-private-{$name}.de.html";
+        $file = "privat-{$name}.de.html";
         file_put_contents($this->root . self::CACHE . $file, '<h1>P</h1>');
         $app = $this->app();
 
         foreach (['', '&profile=' . urlencode($name)] as $profile) {
-            $url = '/cv?lang=de&token=' . urlencode($token) . $profile;
+            $url = '/privat?lang=de&token=' . urlencode($token)
+                . $profile;
             $response = $this->get($app, $url);
             self::assertSame(200, $response->getStatusCode(), $url);
             $this->assertArtifactBody($file, $response);
@@ -336,7 +327,7 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
         array $parts
     ): void {
         file_put_contents(
-            $this->root . '/vorlagen/karriere/build/site.yaml',
+            $this->root . '/vorlage/build/site.yaml',
             "pages:\n  - path: /cv\n" . $entry
         );
         try {

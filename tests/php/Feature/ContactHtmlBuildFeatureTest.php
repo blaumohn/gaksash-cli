@@ -46,7 +46,7 @@ final class ContactHtmlBuildFeatureTest extends FeatureTestCase
 
         self::assertSame(Command::SUCCESS, $exitCode, $display);
         self::assertStringContainsString('Kontakt-HTML: OK', $display);
-        foreach (['de', 'es'] as $lang) {
+        foreach (['de', 'en'] as $lang) {
             foreach (['form', 'sent'] as $kind) {
                 self::assertFileExists(
                     $this->outFile("contact/{$lang}/{$kind}.html")

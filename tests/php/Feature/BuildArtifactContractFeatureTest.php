@@ -9,23 +9,25 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * Vertrag V2 Build → Runtime: Der Build der Demo-Inhalte erzeugt genau
- * die Dateien aus expected/build-artifacts.txt unter var/cache/html
- * und var/cache/templates.
+ * Vertrag V2 Build → Runtime: Der Build der Testvorlage mit den
+ * Inhalten der Testinstanz erzeugt unter var/cache/html und
+ * var/cache/templates genau die Dateien aus
+ * expected/testvorlage-artifacts.txt.
  */
 final class BuildArtifactContractFeatureTest extends FeatureTestCase
 {
     private const EXPECTED_LIST =
-        __DIR__ . '/expected/build-artifacts.txt';
+        __DIR__ . '/expected/testvorlage-artifacts.txt';
+    /** Präfix der Liste vor den Artefaktordnern. */
+    private const CACHE_PREFIX = 'var/cache/';
     private const ARTIFACT_DIRS = ['html', 'templates'];
-    private const CONTENT_DIRS = ['blog', 'home', 'lebenslauf'];
 
     /** Erklärte Artefakte der Test-Vorlage im HTML-Modus. */
     private const HTML_CONTACT_ARTIFACTS = [
         'html/contact/de/form.html',
         'html/contact/de/sent.html',
-        'html/contact/es/form.html',
-        'html/contact/es/sent.html',
+        'html/contact/en/form.html',
+        'html/contact/en/sent.html',
     ];
 
     private const HTML_CONTACT_FIXTURES =
@@ -45,18 +47,17 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
     private const RUNTIME_ARTIFACTS = [
         'html/lang-select.html',
         'html/error/de.html',
-        'html/error/es.html',
+        'html/error/en.html',
         'html/home/de/index.html',
-        'html/home/es/index.html',
+        'html/home/en/index.html',
         'html/contact/de/form.html',
         'html/contact/de/sent.html',
-        'html/contact/es/form.html',
-        'html/contact/es/sent.html',
+        'html/contact/en/form.html',
+        'html/contact/en/sent.html',
     ];
 
     public function testSiteBuildWritesExactlyTheListedArtifacts(): void
     {
-        $this->prepareDemoContent();
         $this->clearArtifactDirs();
 
         $tester = new CommandTester(
@@ -162,7 +163,7 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
     /**
      * Test-Vorlage ohne templates/: Site-Definition mit views und
      * Kontakt im HTML-Modus, Build-Plan nur mit dem Befehl,
-     * Formularschema und Meldungen aus Karriere.
+     * Formularschema und Meldungen aus der Testvorlage.
      */
     private function prepareRuntimeViewsTemplate(): void
     {
@@ -174,8 +175,8 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
             );
         }
         $own = $this->root . '/' . self::OWN;
-        $karriere = ['build/contact-form.yaml', 'contact/contact.yaml'];
-        foreach ($karriere as $rel) {
+        $contact = ['build/contact-form.yaml', 'contact/contact.yaml'];
+        foreach ($contact as $rel) {
             $this->copyFile(
                 $this->projectTemplateRoot() . '/' . $rel,
                 $own . '/' . $rel
@@ -207,6 +208,7 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
                             . '/write-runtime-html.php',
                         self::RUNTIME_FIXTURES,
                         self::HTML_CONTACT_FIXTURES,
+                        '--lang-select=lang-select-de-en.html',
                     ],
                     'outputs' => [
                         'lang-select.html',
@@ -269,21 +271,6 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
         }
     }
 
-    private function prepareDemoContent(): void
-    {
-        $fixtures = $this->projectTemplateRoot() . '/fixtures';
-        foreach (self::CONTENT_DIRS as $dir) {
-            $this->copyTree(
-                $fixtures . '/' . $dir,
-                $this->templateRoot() . '/fixtures/' . $dir
-            );
-        }
-        $this->copyTree(
-            $this->projectTemplateRoot() . '/contact',
-            $this->templateRoot() . '/contact'
-        );
-    }
-
     private function clearArtifactDirs(): void
     {
         foreach (self::ARTIFACT_DIRS as $dir) {
@@ -304,10 +291,14 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
                 'Erwartete Liste nicht lesbar: ' . self::EXPECTED_LIST
             );
         }
-        $paths = array_values(array_filter(
-            array_map('trim', $lines),
-            static fn (string $line): bool => $line !== ''
-        ));
+        $pattern = '#^' . preg_quote(self::CACHE_PREFIX, '#')
+            . '(?:' . implode('|', self::ARTIFACT_DIRS) . ')/#';
+        $paths = [];
+        foreach (array_map('trim', $lines) as $line) {
+            if (preg_match($pattern, $line) === 1) {
+                $paths[] = substr($line, strlen(self::CACHE_PREFIX));
+            }
+        }
         sort($paths, SORT_STRING);
         return $paths;
     }
@@ -362,7 +353,8 @@ final class BuildArtifactContractFeatureTest extends FeatureTestCase
     ): string {
         $lines = [
             'Build-Artefakte weichen von '
-                . 'tests/php/Feature/expected/build-artifacts.txt ab.',
+                . 'tests/php/Feature/expected/'
+                . 'testvorlage-artifacts.txt ab.',
         ];
         $lines[] = 'Fehlt im Build:' . ($missing === [] ? ' -' : '');
         foreach ($missing as $path) {

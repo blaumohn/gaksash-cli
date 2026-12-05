@@ -5,17 +5,8 @@ declare(strict_types=1);
 use App\Cli\CliContext;
 use App\Cli\Command\BuildCommand;
 use App\Cli\ConfigValues;
-use Vorlage\Karriere\Site\BlogIndexRenderer;
-use Vorlage\Karriere\Site\BlogPostRenderer;
 use App\Cli\Site\BuildPlan;
 use App\Cli\Site\CommandBuilder;
-use Vorlage\Karriere\Site\ContactContentRenderer;
-use Vorlage\Karriere\Site\CvContentRenderer;
-use Vorlage\Karriere\Site\ErrorRenderer;
-use Vorlage\Karriere\Site\HomeContentRenderer;
-use Vorlage\Karriere\Site\LangSelectRenderer;
-use Vorlage\Karriere\Site\SiteFooterRenderer;
-use Vorlage\Karriere\Site\SiteHeaderRenderer;
 use App\Cli\Site\SiteValidateService;
 use App\Http\TemplateRoot;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -23,6 +14,8 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Yaml\Yaml;
+use Testvorlage\SeitenRenderer;
+use CommandBuilderFixture\SchlussRenderer;
 
 /**
  * Builder-Art „Befehl“ im Build-Plan: CommandBuilder startet ein
@@ -44,33 +37,21 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         'command-fixture/{lang}.txt',
         'command-fixture/all.txt',
     ];
-    private const CONTENT_DIRS = [
-        'vorlagen/karriere/fixtures/blog',
-        'vorlagen/karriere/fixtures/home',
-        'vorlagen/karriere/fixtures/lebenslauf',
-        'vorlagen/karriere/contact',
-    ];
-    private const RENDERERS_BEFORE = [
-        SiteHeaderRenderer::class,
-        SiteFooterRenderer::class,
-        LangSelectRenderer::class,
-        ErrorRenderer::class,
-        CvContentRenderer::class,
-    ];
-    private const RENDERERS_AFTER = [
-        BlogIndexRenderer::class,
-        BlogPostRenderer::class,
-        HomeContentRenderer::class,
-        ContactContentRenderer::class,
-    ];
+    private const RENDERERS_BEFORE = [SeitenRenderer::class];
+    /** Renderer-Fixture nach dem Befehl, sieht dessen Ausgaben. */
+    private const RENDERERS_AFTER = [SchlussRenderer::class];
+    /** Ausgabe des Renderers vor dem Befehl, die setUp schon erzeugt. */
+    private const BEFORE_OUTPUT = 'start/de/index.html';
     /** SITE_NAME der dev-Pipeline-Datei, die build site liest. */
-    private const RUN_SITE_NAME = 'Alex B.';
+    private const RUN_SITE_NAME = 'Testinstanz';
     /** Nummer des Befehlseintrags im vollständigen Plan. */
-    private const COMMAND_NUMBER = 6;
+    private const COMMAND_NUMBER = 2;
 
     protected function setUp(): void
     {
         parent::setUp();
+        require_once __DIR__
+            . '/fixtures/command-builder/SchlussRenderer.php';
         foreach ([self::FIXTURE, self::PUBLIC_FIXTURE] as $fixture) {
             $target = $this->root . '/' . $fixture;
             $dir = dirname($target);
@@ -232,7 +213,6 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         if ($public !== null) {
             $command['public'] = $public;
         }
-        $this->copyDemoContent();
         $toEntry = static fn (string $class): array =>
             ['renderer' => $class];
         $this->writePlan(array_merge(
@@ -264,31 +244,34 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 
     public function testCommandWritesOutputsBetweenRenderers(): void
     {
-        $this->copyDemoContent();
         $this->writeFullPlan('ok');
 
+        unlink($this->outFile(self::BEFORE_OUTPUT));
         $cwd = dirname($this->root);
         [$exitCode, $display] = $this->runBuildSiteFrom($cwd);
 
         self::assertSame(Command::SUCCESS, $exitCode, $display);
-        foreach (['de', 'es', 'all'] as $name) {
+        foreach (['de', 'en', 'all'] as $name) {
             $path = $this->outFile("command-fixture/{$name}.txt");
             self::assertFileExists($path);
         }
-        $contentPath = $this->root . '/vorlagen/karriere/fixtures';
+        $contentPath = $this->root . '/' . self::CONTENT_PATH;
         $outputPath = $this->outFile('command-fixture/de.txt');
         self::assertSame(
             [
                 'BUILD_CONTENT_PATH=' . $contentPath,
-                'BUILD_LANGS=de,es',
+                'BUILD_LANGS=de,en',
                 'BUILD_BASE_PATH=/',
                 'BUILD_OUT_DIR=' . $this->root . '/var/cache/html',
                 'BUILD_SITE_NAME=' . self::RUN_SITE_NAME,
             ],
             file($outputPath, FILE_IGNORE_NEW_LINES)
         );
-        self::assertFileExists($this->outFile('cv-public.de.html'));
-        self::assertFileExists($this->outFile('blog/de/index.html'));
+        self::assertFileExists($this->outFile(self::BEFORE_OUTPUT));
+        self::assertSame(
+            "all.txt\nde.txt\nen.txt\n",
+            file_get_contents($this->outFile('schluss/de.txt'))
+        );
         self::assertStringContainsString(
             'Befehl ' . PHP_BINARY . ': 3 Ausgaben erzeugt',
             $display
@@ -315,8 +298,8 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
         );
         self::assertSame(
             'BUILD_CONTENT_PATH=' . $this->root
-                . '/vorlagen/karriere/fixtures' . "\n"
-                . "BUILD_LANGS=de,es\n"
+                . '/' . self::CONTENT_PATH . "\n"
+                . "BUILD_LANGS=de,en\n"
                 . "BUILD_BASE_PATH=/\n"
                 . 'BUILD_OUT_DIR=' . $this->root . '/var/cache/html'
                 . "\n"
@@ -448,9 +431,9 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     public function testRenderersKeepFileOrderAndStartNothing(): void
     {
         $this->writePlan([
-            ['renderer' => SiteHeaderRenderer::class],
+            ['renderer' => SeitenRenderer::class],
             $this->commandEntry('ok'),
-            ['renderer' => SiteFooterRenderer::class],
+            ['renderer' => SchlussRenderer::class],
         ]);
 
         $plan = BuildPlan::load(
@@ -462,9 +445,9 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 
         self::assertSame(
             [
-                SiteHeaderRenderer::class,
+                SeitenRenderer::class,
                 CommandBuilder::class,
-                SiteFooterRenderer::class,
+                SchlussRenderer::class,
             ],
             array_map(
                 static fn (object $r): string => $r::class,
@@ -478,7 +461,6 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 
     public function testValidateAcceptsCommandWithoutRunningIt(): void
     {
-        $this->copyDemoContent();
         $this->writeFullPlan('ok');
         $output = new BufferedOutput();
 
@@ -497,7 +479,6 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 
     public function testBuildSiteFailsForNonZeroExitCode(): void
     {
-        $this->copyDemoContent();
         $this->writeFullPlan('fail');
 
         [$exitCode, $display] = $this->runBuildSite();
@@ -519,7 +500,6 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 
     public function testBuildSiteFailsForMissingOutput(): void
     {
-        $this->copyDemoContent();
         $this->writeFullPlan('skip-last');
 
         [$exitCode, $display] = $this->runBuildSite();
@@ -531,7 +511,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
             $flat
         );
         self::assertStringContainsString(
-            $this->outFile('command-fixture/es.txt'),
+            $this->outFile('command-fixture/en.txt'),
             $flat
         );
         $this->assertNoStackTrace($display);
@@ -539,9 +519,8 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
 
     public function testBuildFailsOnMissingOutputDespiteLeftover(): void
     {
-        $this->copyDemoContent();
         $this->writeFullPlan('skip-last');
-        $leftover = $this->outFile('command-fixture/es.txt');
+        $leftover = $this->outFile('command-fixture/en.txt');
         mkdir(dirname($leftover), 0775, true);
         file_put_contents($leftover, "aus frueherem Lauf\n");
 
@@ -559,7 +538,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     public function testBuildSiteFailsForEntryWithBothKeys(): void
     {
         $entry = $this->commandEntry('ok');
-        $entry['renderer'] = SiteHeaderRenderer::class;
+        $entry['renderer'] = SeitenRenderer::class;
         $this->writePlan([$entry]);
 
         [$exitCode, $display] = $this->runBuildSite();
@@ -598,7 +577,7 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
             $value,
         ];
         $this->writePlan([
-            ['renderer' => SiteHeaderRenderer::class],
+            ['renderer' => SeitenRenderer::class],
             $entry,
         ]);
 
@@ -644,15 +623,22 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     /** @param list<array<string, mixed>> $builders */
     private function writePlan(array $builders): void
     {
+        // Pläne ohne den Notizen-Befehl: dessen Schema bliebe
+        // ungebunden.
+        $schema = $this->templateRoot()
+            . '/build/schemas/notizen.schema.json';
+        if (is_file($schema)) {
+            unlink($schema);
+        }
         file_put_contents(
-            $this->root . '/vorlagen/karriere/build/build-plan.yaml',
+            $this->root . '/vorlage/build/build-plan.yaml',
             Yaml::dump(['builders' => $builders], 4)
         );
     }
 
     private function planPath(): string
     {
-        return $this->root . '/vorlagen/karriere/build/build-plan.yaml';
+        return $this->root . '/vorlage/build/build-plan.yaml';
     }
 
     private function outFile(string $relative): string
@@ -672,46 +658,12 @@ final class CommandBuilderFeatureTest extends FeatureTestCase
     private function configValues(): array
     {
         return [
-            'CONTENT_LANGS' => 'de,es',
+            'CONTENT_LANGS' => 'de,en',
             'APP_BASE_PATH' => '/',
-            'CONTENT_PATH' => 'vorlagen/karriere/fixtures',
+            'CONTENT_PATH' => self::CONTENT_PATH,
             'TEMPLATE_PATH' => self::TEMPLATE_PATH,
-            'SITE_NAME' => 'Alex B.',
+            'SITE_NAME' => self::RUN_SITE_NAME,
         ];
-    }
-
-    private function copyDemoContent(): void
-    {
-        foreach (self::CONTENT_DIRS as $dir) {
-            $this->copyTree(
-                $this->projectRoot() . '/' . $dir,
-                $this->root . '/' . $dir
-            );
-        }
-    }
-
-    private function copyTree(string $source, string $dest): void
-    {
-        if (!is_dir($dest)) {
-            mkdir($dest, 0775, true);
-        }
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator(
-                $source,
-                FilesystemIterator::SKIP_DOTS
-            ),
-            RecursiveIteratorIterator::SELF_FIRST
-        );
-        $offset = strlen($source) + 1;
-        foreach ($iterator as $item) {
-            $relative = substr($item->getPathname(), $offset);
-            $target = $dest . '/' . $relative;
-            if ($item->isDir()) {
-                is_dir($target) || mkdir($target, 0775, true);
-                continue;
-            }
-            copy($item->getPathname(), $target);
-        }
     }
 
     /** @return array{int, string} */

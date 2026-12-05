@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Cli\CliContext;
 use App\Cli\Command\BuildCommand;
-use App\Cli\ConfigValues;
 use App\Cli\Site\SiteValidateService;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -20,23 +19,11 @@ final class ContactBuildFeatureTest extends FeatureTestCase
     private const FORM_FILE = '/build/contact-form.yaml';
     private const MESSAGES_FILE = '/contact/contact.yaml';
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        foreach (['blog', 'home', 'lebenslauf'] as $dir) {
-            $path = '/fixtures/' . $dir;
-            $this->copyDir(
-                $this->projectTemplateRoot() . $path,
-                $this->templateRoot() . $path
-            );
-        }
-    }
-
-    public function testMissingSpanishTextFailsValidation(): void
+    public function testMissingEnglishTextFailsValidation(): void
     {
         $path = $this->templateRoot() . self::MESSAGES_FILE;
         $data = Yaml::parseFile($path);
-        unset($data['messages']['invalid']['es']);
+        unset($data['messages']['invalid']['en']);
         file_put_contents($path, Yaml::dump($data, 6, 2));
 
         [$valid, $display] = $this->validate();
@@ -44,7 +31,7 @@ final class ContactBuildFeatureTest extends FeatureTestCase
         self::assertFalse($valid);
         $flat = $this->flatten($display);
         self::assertStringContainsString('messages.invalid', $flat);
-        self::assertStringContainsString('Sprache es', $flat);
+        self::assertStringContainsString('Sprache en', $flat);
         self::assertStringContainsString($path, $flat);
     }
 
@@ -56,6 +43,9 @@ final class ContactBuildFeatureTest extends FeatureTestCase
             $path,
             str_replace('type: text', 'type: phone', $form)
         );
+
+        $page = $this->root . '/var/cache/html/start/de/index.html';
+        unlink($page);
 
         [$valid, $display] = $this->validate();
         self::assertFalse($valid);
@@ -76,9 +66,7 @@ final class ContactBuildFeatureTest extends FeatureTestCase
             'contact-form.yaml',
             $this->flatten($tester->getDisplay())
         );
-        self::assertFileDoesNotExist(
-            $this->root . '/var/cache/html/home/de/index.html'
-        );
+        self::assertFileDoesNotExist($page);
     }
 
     public function testWithoutSiteDefinitionContactIsNotChecked(): void
@@ -97,13 +85,7 @@ final class ContactBuildFeatureTest extends FeatureTestCase
     {
         $output = new BufferedOutput();
         $service = SiteValidateService::create(
-            new ConfigValues([
-                'CONTENT_LANGS' => 'de,es',
-                'APP_BASE_PATH' => '/',
-                'CONTENT_PATH' => self::TEMPLATE_PATH . '/fixtures',
-                'TEMPLATE_PATH' => self::TEMPLATE_PATH,
-                'SITE_NAME' => 'Alex B.',
-            ]),
+            $this->templateConfig(),
             $this->root,
             $this->root
         );

@@ -3,6 +3,11 @@
     {
       "input": "build/assets/static/robots.txt",
       "output": "public/robots.txt"
+    },
+    {
+      "source": "scaffold",
+      "input": "js/contact-keep.js",
+      "output": "public/js/contact-keep.js"
     }
   ]
 }

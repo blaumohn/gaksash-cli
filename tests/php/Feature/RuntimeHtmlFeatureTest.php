@@ -105,8 +105,8 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
             $this->text($xpath, $this->link('de'))
         );
         self::assertSame(
-            'Español',
-            $this->text($xpath, $this->link('es'))
+            'English',
+            $this->text($xpath, $this->link('en'))
         );
     }
 
@@ -114,7 +114,7 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
     {
         $xpath = $this->xpath($this->get('/'));
 
-        self::assertSame('?lang=es', $this->href($xpath, 'es'));
+        self::assertSame('?lang=en', $this->href($xpath, 'en'));
         self::assertSame('?lang=de', $this->href($xpath, 'de'));
     }
 
@@ -122,10 +122,10 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
     {
         $xpath = $this->xpath($this->get('/?seite=2&lang=fr&x=a'));
 
-        $pairs = [['seite', '2'], ['x', 'a'], ['lang', 'es']];
+        $pairs = [['seite', '2'], ['x', 'a'], ['lang', 'en']];
         self::assertSame(
             '?' . QueryString::build($pairs),
-            $this->href($xpath, 'es')
+            $this->href($xpath, 'en')
         );
     }
 
@@ -136,13 +136,13 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
         $response = $this->get('/?q=' . rawurlencode($value));
 
         self::assertSame(300, $response->getStatusCode());
-        $pairs = [['q', $value], ['lang', 'es']];
+        $pairs = [['q', $value], ['lang', 'en']];
         self::assertSame(
             '?' . QueryString::build($pairs),
-            $this->href($this->xpath($response), 'es')
+            $this->href($this->xpath($response), 'en')
         );
         $body = (string) $response->getBody();
-        $link = '/<a [^>]*data-lang-select="es"[^>]*>/';
+        $link = '/<a [^>]*data-lang-select="en"[^>]*>/';
         self::assertSame(1, preg_match($link, $body, $tag));
         $attr = '/href="([^"]*)"/';
         self::assertSame(1, preg_match($attr, $tag[0], $m));
@@ -152,21 +152,21 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
 
     public function testActionErrorAnswersWithDeclaredErrorPage(): void
     {
-        $response = $this->failingRequest('es');
+        $response = $this->failingRequest('en');
 
         self::assertSame(500, $response->getStatusCode());
         $xpath = $this->xpath($response);
-        self::assertSame('es', $this->attr($xpath, '//html', 'lang'));
+        self::assertSame('en', $this->attr($xpath, '//html', 'lang'));
         self::assertSame(
-            'Fehlerseite aus dem Generator (es)',
+            'Fehlerseite aus dem Generator (en)',
             $this->text($xpath, '//title')
         );
         self::assertSame(
-            'Error del servidor',
+            'Server error',
             $this->text($xpath, '//*[@data-error-title]')
         );
         self::assertSame(
-            'Se ha producido un error inesperado. ' . self::BOOM,
+            'An unexpected error has occurred. ' . self::BOOM,
             $this->text($xpath, '//*[@data-error-message]')
         );
     }
@@ -210,18 +210,18 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
         $response = $this->handleError(
             new StorageException(self::BOOM),
             false,
-            'es'
+            'en'
         );
 
         self::assertSame(500, $response->getStatusCode());
         $xpath = $this->xpath($response);
         self::assertSame(
-            'Error del servidor',
+            'Server error',
             $this->text($xpath, '//*[@data-error-title]')
         );
         self::assertSame(
-            'No se pudo guardar el archivo. '
-                . 'Compruebe los permisos del archivo.',
+            'The file could not be saved. '
+                . 'Please check the file permissions.',
             $this->text($xpath, '//*[@data-error-message]')
         );
     }
@@ -230,7 +230,7 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
     public static function langs(): iterable
     {
         yield 'de' => ['de'];
-        yield 'es' => ['es'];
+        yield 'en' => ['en'];
     }
 
     public function testRateLimitedGetUsesDeclaredErrorPage(): void
@@ -241,14 +241,14 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
             $response = $app->handle(
                 (new ServerRequestFactory())->createServerRequest(
                     'GET',
-                    '/kontakt?lang=es',
+                    '/kontakt?lang=en',
                     $server
                 )
             );
         }
 
         self::assertSame(429, $response->getStatusCode());
-        $this->assertRateLimitTexts($response, 'es');
+        $this->assertRateLimitTexts($response, 'en');
     }
 
     public function testRateLimitedPostUsesDeclaredErrorPage(): void
@@ -309,7 +309,7 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
         $this->assertAllLangsErrorPage(
             $response,
             500,
-            ['de', 'es'],
+            ['de', 'en'],
             'title',
             'generic',
             false
@@ -336,7 +336,7 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
         $xpath = $this->assertAllLangsErrorPage(
             $response,
             500,
-            ['de', 'es'],
+            ['de', 'en'],
             'title',
             $messageKey,
             false
@@ -377,7 +377,7 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
         $this->assertAllLangsErrorPage(
             $this->failingRequest(null),
             500,
-            ['de', 'es'],
+            ['de', 'en'],
             'title',
             'generic',
             false
@@ -391,7 +391,7 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
         $this->assertAllLangsErrorPage(
             $this->failingRequest(null),
             500,
-            ['de', 'es'],
+            ['de', 'en'],
             'title',
             'generic',
             false
@@ -403,7 +403,7 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
         $this->assertAllLangsErrorPage(
             $this->get('/gibt-es-nicht'),
             404,
-            ['de', 'es'],
+            ['de', 'en'],
             'not_found_title',
             'not_found',
             false
@@ -417,18 +417,18 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
         $response = $app->handle(
             (new ServerRequestFactory())
                 ->createServerRequest('GET', '/boom')
-                ->withHeader('Accept-Language', 'es-ES,es;q=0.9')
+                ->withHeader('Accept-Language', 'en-GB,en;q=0.9')
         );
 
         self::assertSame(500, $response->getStatusCode());
         $xpath = $this->xpath($response);
-        self::assertSame('es', $this->attr($xpath, '//html', 'lang'));
+        self::assertSame('en', $this->attr($xpath, '//html', 'lang'));
         self::assertSame(
-            'Fehlerseite aus dem Generator (es)',
+            'Fehlerseite aus dem Generator (en)',
             $this->text($xpath, '//title')
         );
         self::assertSame(
-            'Error del servidor',
+            'Server error',
             $this->text($xpath, '//*[@data-error-title]')
         );
     }
@@ -556,7 +556,7 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
             $this->ownRoot(),
             $this->root,
             $form,
-            ['de', 'es']
+            ['de', 'en']
         );
     }
 
@@ -588,6 +588,7 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
                 self::FIXTURES . '/write-runtime-html.php',
                 self::FIXTURES,
                 self::CONTACT_FIXTURES,
+                '--lang-select=lang-select-de-en.html',
             ],
             'outputs' => [
                 'lang-select.html',

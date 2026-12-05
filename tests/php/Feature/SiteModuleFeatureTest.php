@@ -14,7 +14,7 @@ use Symfony\Component\Yaml\Yaml;
  */
 final class SiteModuleFeatureTest extends FeatureTestCase
 {
-    private const SITE_FILE = '/vorlagen/karriere/build/site.yaml';
+    private const SITE_FILE = '/vorlage/build/site.yaml';
 
     public function testCaptchaPngIsNotFoundWithoutContactModule(): void
     {

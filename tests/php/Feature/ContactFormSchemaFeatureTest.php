@@ -31,7 +31,7 @@ final class ContactFormSchemaFeatureTest extends FeatureTestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString(
-            'Danke',
+            'Max Mustermann',
             (string) $response->getBody()
         );
     }
@@ -88,14 +88,15 @@ final class ContactFormSchemaFeatureTest extends FeatureTestCase
         file_put_contents($site, Yaml::dump($data, 4));
         unlink($this->templateRoot() . self::FORM_FILE);
         $messages = $this->templateRoot() . self::MESSAGES_FILE;
-        $intro = Yaml::parseFile($messages)['intro'];
+        // Meldungen ohne messages: nur der Mail-Teil bleibt.
+        $mail = Yaml::parseFile($messages)['mail'];
         file_put_contents(
             $messages,
-            Yaml::dump(['intro' => $intro], 4)
+            Yaml::dump(['mail' => $mail], 4)
         );
 
         $request = (new ServerRequestFactory())
-            ->createServerRequest('GET', '/contact?lang=de');
+            ->createServerRequest('GET', '/kontakt?lang=de');
         $response = $this->app()->handle($request);
 
         self::assertSame(404, $response->getStatusCode());
@@ -112,7 +113,7 @@ final class ContactFormSchemaFeatureTest extends FeatureTestCase
         $request = (new ServerRequestFactory())
             ->createServerRequest(
                 'POST',
-                '/contact?lang=de',
+                '/kontakt?lang=de',
                 ['REMOTE_ADDR' => $ip]
             )
             ->withParsedBody($fields + [

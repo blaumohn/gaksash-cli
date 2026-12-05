@@ -59,7 +59,10 @@ final class PublishFeatureTest extends FeatureTestCase
     public function testPublishedHtmlIsServed(): void
     {
         $app = $this->app();
-        $this->put(self::HTML . '/home/de/index.html', '<html><body>Frisch</body></html>');
+        $this->put(
+            self::HTML . '/start/de/index.html',
+            '<html><body>Frisch</body></html>'
+        );
         $this->placeTask('publish');
         $this->dispatch($app);
 

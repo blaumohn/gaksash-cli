@@ -48,7 +48,15 @@ final class CliStderrMessagesTest extends TestCase
     {
         $project = dirname(__DIR__, 3);
         $process = new Process(
-            [PHP_BINARY, 'bin/cli', 'template', 'dev', 'root'],
+            [
+                PHP_BINARY,
+                'bin/cli',
+                'template',
+                'dev',
+                'root',
+                '--overrides',
+                '{"TEMPLATE_PATH":"tests/vorlage"}',
+            ],
             $project,
             [
                 'PHP_INI_SCAN_DIR' => ':' . $this->dir,
@@ -64,7 +72,7 @@ final class CliStderrMessagesTest extends TestCase
             $process->getErrorOutput()
         );
         self::assertSame(
-            realpath($project . '/vorlagen/karriere') . "\n",
+            realpath($project . '/tests/vorlage') . "\n",
             $process->getOutput()
         );
         self::assertStringContainsString(

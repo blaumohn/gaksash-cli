@@ -11,4 +11,5 @@ mail:
   subject: Testnachricht von {name}
   labels:
     name: Name
+    email: E-Mail
     message: Nachricht

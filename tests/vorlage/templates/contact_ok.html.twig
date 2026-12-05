@@ -1,5 +1,9 @@
 {% extends 'base.html.twig' %}
 {% block content %}
   <h1 data-kontakt-gesendet>{{ title }}</h1>
-  <p>{{ sent.name }}</p>
+  <dl>
+    {% for feld in ['name', 'email', 'message'] %}
+      <dt>{{ feld }}</dt><dd>{{ attribute(sent, feld) }}</dd>
+    {% endfor %}
+  </dl>
 {% endblock %}

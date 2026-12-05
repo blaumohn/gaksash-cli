@@ -21,8 +21,7 @@ final class LangResolutionFeatureTest extends FeatureTestCase
     public function testQueryLangWinsOverUnsupportedHeader(): void
     {
         $app = $this->app();
-        $htmlPath = $this->root . '/var/cache/html/home/de/index.html';
-        mkdir(dirname($htmlPath), 0775, true);
+        $htmlPath = $this->root . '/var/cache/html/start/de/index.html';
         file_put_contents($htmlPath, '<h1>Startseite</h1>');
 
         $request = (new ServerRequestFactory())
@@ -37,17 +36,19 @@ final class LangResolutionFeatureTest extends FeatureTestCase
     public function testUnsupportedQueryLangFallsBackToSupportedHeader(): void
     {
         $app = $this->app();
-        $htmlPath = $this->root . '/var/cache/html/home/es/index.html';
-        mkdir(dirname($htmlPath), 0775, true);
-        file_put_contents($htmlPath, '<h1>Inicio</h1>');
+        $htmlPath = $this->root . '/var/cache/html/start/en/index.html';
+        file_put_contents($htmlPath, '<h1>Home</h1>');
 
         $request = (new ServerRequestFactory())
             ->createServerRequest('GET', '/?lang=fr')
-            ->withHeader('Accept-Language', 'es-ES,es;q=0.9');
+            ->withHeader('Accept-Language', 'en-GB,en;q=0.9');
         $response = $app->handle($request);
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertStringContainsString('Inicio', (string) $response->getBody());
+        $this->assertStringContainsString(
+            'Home',
+            (string) $response->getBody()
+        );
     }
 
     public function testLangSelectLinksReencodeQueryValuesConsistentlyWithPhpParsing(): void

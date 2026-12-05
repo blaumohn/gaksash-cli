@@ -86,7 +86,7 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
         self::assertDirectoryDoesNotExist(
             $this->ownRoot() . '/templates'
         );
-        $built = ['lang-select.html', 'error/de.html', 'error/es.html'];
+        $built = ['lang-select.html', 'error/de.html', 'error/en.html'];
         foreach ($built as $rel) {
             self::assertFileExists($this->htmlFile($rel));
         }
@@ -107,14 +107,14 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
 
     public function testMissingErrorPageOfOneLanguageFailsBuild(): void
     {
-        $this->writePlan(['--drop=error/es.html']);
+        $this->writePlan(['--drop=error/en.html']);
 
         [$exitCode, $display] = $this->runBuildSite();
 
         $this->assertFailedWith(
             $exitCode,
             $display,
-            'Laufzeitseite fehlt: error/es.html'
+            'Laufzeitseite fehlt: error/en.html'
         );
         self::assertStringNotContainsString(
             'error/de.html',
@@ -125,7 +125,7 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
 
     public function testMissingLangLinkFailsBuild(): void
     {
-        $this->writePlan(['--replace= data-lang-select="es"=>']);
+        $this->writePlan(['--replace= data-lang-select="en"=>']);
 
         [$exitCode, $display] = $this->runBuildSite();
 
@@ -133,7 +133,7 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
             $exitCode,
             $display,
             'Laufzeitseite lang-select.html: '
-                . 'a[data-lang-select="es"] fehlt'
+                . 'a[data-lang-select="en"] fehlt'
         );
     }
 
@@ -169,7 +169,7 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
             "Laufzeitseite error/de.html: {$problem}"
         );
         self::assertStringContainsString(
-            "Laufzeitseite error/es.html: {$problem}",
+            "Laufzeitseite error/en.html: {$problem}",
             $this->flatten($display)
         );
     }
@@ -197,7 +197,7 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
 
     public function testCompleteAllLangsErrorPagePassesCheck(): void
     {
-        $this->declareAllLangsError('de,es');
+        $this->declareAllLangsError('de,en');
 
         [$exitCode, $display] = $this->runBuildSite();
 
@@ -229,11 +229,11 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
     {
         yield 'Sprache fehlt' => [
             'de',
-            '[data-error-lang="es"] fehlt',
+            '[data-error-lang="en"] fehlt',
         ];
         yield 'Markierung doppelt' => [
-            'de,es,es',
-            '[data-error-lang="es"] doppelt',
+            'de,en,en',
+            '[data-error-lang="en"] doppelt',
         ];
     }
 
@@ -296,6 +296,7 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
             self::FIXTURES . '/write-runtime-html.php',
             self::FIXTURES,
             self::CONTACT_FIXTURES,
+            '--lang-select=lang-select-de-en.html',
             ...$switches,
         ];
         $command = [

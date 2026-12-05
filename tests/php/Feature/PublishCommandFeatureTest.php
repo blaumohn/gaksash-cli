@@ -26,7 +26,6 @@ final class PublishCommandFeatureTest extends FeatureTestCase
     {
         $this->writeCompiledConfigValue('CAPTCHA_MAX_GET', 'stale');
         $this->writeFakePython();
-        $this->prepareContentRoot('inhalt');
 
         $tester = new CommandTester(
             new PublishCommand(new CliContext($this->root))
@@ -55,7 +54,6 @@ final class PublishCommandFeatureTest extends FeatureTestCase
     {
         unlink($this->root . '/var/config/config.json');
         $this->writeFakePython();
-        $this->prepareContentRoot('inhalt');
 
         $tester = new CommandTester(
             new PublishCommand(new CliContext($this->root))
@@ -73,22 +71,31 @@ final class PublishCommandFeatureTest extends FeatureTestCase
     {
         $this->appendPublicCommand(['favicon.svg', 'assets/']);
         $this->writeFakePython();
-        $this->prepareContentRoot('inhalt');
 
         [$exitCode, $display] = $this->runPublish();
 
         self::assertSame(0, $exitCode, $display);
         $args = $this->scriptArgs();
         self::assertStringEndsWith('scripts/publish.py', $args[0]);
-        self::assertSame(['favicon.svg', 'assets'], array_slice($args, 1));
+        // Zuerst das public-Ziel des Notizen-Befehls der Testvorlage.
+        self::assertSame(
+            ['notizen-media', 'favicon.svg', 'assets'],
+            array_slice($args, 1)
+        );
         self::assertFileExists($this->root . '/public/favicon.svg');
         self::assertFileExists($this->root . '/public/assets/app.css');
     }
 
     public function testPublishWithoutPublicTargetsPassesNoTargets(): void
     {
+        $plan = (string) file_get_contents($this->planPath());
+        $public = "      public: [\"notizen-media/\"]\n";
+        self::assertStringContainsString($public, $plan);
+        file_put_contents(
+            $this->planPath(),
+            str_replace($public, '', $plan)
+        );
         $this->writeFakePython();
-        $this->prepareContentRoot('inhalt');
 
         [$exitCode, $display] = $this->runPublish();
 
@@ -100,7 +107,6 @@ final class PublishCommandFeatureTest extends FeatureTestCase
     {
         unlink($this->planPath());
         $this->writeFakePython();
-        $this->prepareContentRoot('inhalt');
 
         [$exitCode, $display] = $this->runPublish();
 
@@ -113,7 +119,6 @@ final class PublishCommandFeatureTest extends FeatureTestCase
     {
         file_put_contents($this->planPath(), "other: []\n");
         $this->writeFakePython();
-        $this->prepareContentRoot('inhalt');
 
         [$exitCode, $display] = $this->runPublish();
 
@@ -177,31 +182,6 @@ final class PublishCommandFeatureTest extends FeatureTestCase
             implode("\n", $lines) . "\n",
             FILE_APPEND
         );
-    }
-
-    /** Inhalte aus den Fixtures der Vorlage, wie im Build-Test. */
-    private function prepareContentRoot(string $name): void
-    {
-        $fixtures = $this->projectRoot() . '/vorlagen/karriere/fixtures';
-        $root = $this->root . '/' . $name;
-        $files = [
-            'lebenslauf/daten-demo.yaml',
-            'lebenslauf/kontaktdaten.yaml',
-            'home/home.yaml',
-            'site/site.yaml',
-        ];
-        foreach ($files as $file) {
-            if (!is_dir(dirname($root . '/' . $file))) {
-                mkdir(dirname($root . '/' . $file), 0775, true);
-            }
-            copy($fixtures . '/' . $file, $root . '/' . $file);
-        }
-        mkdir($root . '/blog', 0775, true);
-        $contact = '/vorlagen/karriere/contact/contact.yaml';
-        if (!is_dir(dirname($this->root . $contact))) {
-            mkdir(dirname($this->root . $contact), 0775, true);
-        }
-        copy($this->projectRoot() . $contact, $this->root . $contact);
     }
 
     /**

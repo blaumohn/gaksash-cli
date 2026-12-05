@@ -10,9 +10,9 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
- * Die echte Karriere-Vorlage liegt ausschließlich unter einer
- * abweichenden, per TEMPLATE_PATH gewählten Wurzel. Die Demo-Instanz
- * wird separat über CONTENT_PATH gewählt.
+ * Die Testvorlage liegt ausschließlich unter einer abweichenden, per
+ * TEMPLATE_PATH gewählten Wurzel. Die Inhalte der Testinstanz wählt
+ * CONTENT_PATH getrennt davon.
  */
 final class TemplateRootFeatureTest extends FeatureTestCase
 {
@@ -23,8 +23,8 @@ final class TemplateRootFeatureTest extends FeatureTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        mkdir(dirname($this->otherRoot()), 0775, true);
         rename($this->templateRoot(), $this->otherRoot());
-        $this->copyDemoContent();
     }
 
     public function testBuildAndHttpUseTheSelectedTemplateRoot(): void
@@ -33,15 +33,17 @@ final class TemplateRootFeatureTest extends FeatureTestCase
         $this->addTestRoute();
         $this->addLangSelectMarker();
 
+        $html = $this->root . '/var/cache/html';
+        unlink($html . '/start/de/index.html');
+
         $tester = $this->buildSite($this->overrides());
 
         $display = $tester->getDisplay();
         self::assertSame(0, $tester->getStatusCode(), $display);
-        $html = $this->root . '/var/cache/html';
-        self::assertFileExists($html . '/cv-public.de.html');
+        self::assertFileExists($html . '/start/de/index.html');
         self::assertFileEquals(
-            $this->otherRoot() . '/build/assets/js/cv/tag-breite.js',
-            $this->root . '/public/js/cv/tag-breite.js'
+            $this->otherRoot() . '/build/assets/static/robots.txt',
+            $this->root . '/public/robots.txt'
         );
         self::assertFileEquals(
             $this->projectRoot()
@@ -62,7 +64,7 @@ final class TemplateRootFeatureTest extends FeatureTestCase
         $route = $this->get(self::TEST_ROUTE . '?lang=de');
         self::assertSame(200, $route->getStatusCode());
         self::assertSame(
-            file_get_contents($html . '/home/de/index.html'),
+            file_get_contents($html . '/start/de/index.html'),
             (string) $route->getBody()
         );
 
@@ -87,6 +89,14 @@ final class TemplateRootFeatureTest extends FeatureTestCase
 
     public function testSetupCopiesDemoFromSelectedTemplateRoot(): void
     {
+        // Beispielinhalt unter fixtures/ der gewählten Wurzel.
+        $demo = $this->otherRoot() . '/fixtures/start.yaml';
+        mkdir(dirname($demo), 0775, true);
+        copy(
+            $this->root . '/' . self::CONTENT_PATH . '/start.yaml',
+            $demo
+        );
+
         $tester = new CommandTester(
             new SetupCommand(new CliContext($this->root))
         );
@@ -100,8 +110,8 @@ final class TemplateRootFeatureTest extends FeatureTestCase
 
         self::assertSame(0, $exitCode, $tester->getDisplay());
         self::assertFileEquals(
-            $this->otherRoot() . '/fixtures/lebenslauf/daten-demo.yaml',
-            $this->root . '/.local/content/lebenslauf/daten-demo.yaml'
+            $demo,
+            $this->root . '/.local/content/start.yaml'
         );
     }
 
@@ -124,7 +134,7 @@ final class TemplateRootFeatureTest extends FeatureTestCase
     public function testSiteBuildFailsForMissingStaticFile(): void
     {
         $source = $this->otherRoot()
-            . '/build/assets/js/cv/tag-breite.js';
+            . '/build/assets/static/robots.txt';
         unlink($source);
 
         $tester = $this->buildSite($this->overrides());
@@ -155,7 +165,7 @@ final class TemplateRootFeatureTest extends FeatureTestCase
     {
         return [
             'TEMPLATE_PATH' => self::OTHER,
-            'CONTENT_PATH' => self::OTHER . '/fixtures',
+            'CONTENT_PATH' => self::CONTENT_PATH,
         ];
     }
 
@@ -171,20 +181,6 @@ final class TemplateRootFeatureTest extends FeatureTestCase
         return $this->root . '/' . self::OTHER;
     }
 
-    private function copyDemoContent(): void
-    {
-        foreach (['blog', 'home', 'lebenslauf'] as $dir) {
-            $this->copyDir(
-                $this->projectTemplateRoot() . '/fixtures/' . $dir,
-                $this->otherRoot() . '/fixtures/' . $dir
-            );
-        }
-        $this->copyDir(
-            $this->projectTemplateRoot() . '/contact',
-            $this->otherRoot() . '/contact'
-        );
-    }
-
     private function addTestRoute(): void
     {
         $path = $this->otherRoot() . '/build/site.yaml';
@@ -192,7 +188,7 @@ final class TemplateRootFeatureTest extends FeatureTestCase
             $path,
             (string) file_get_contents($path)
                 . '  - path: ' . self::TEST_ROUTE . "\n"
-                . "    artifact: home/{lang}/index.html\n"
+                . "    artifact: start/{lang}/index.html\n"
         );
     }
 

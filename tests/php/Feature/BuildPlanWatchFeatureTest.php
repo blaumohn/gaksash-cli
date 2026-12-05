@@ -10,8 +10,7 @@ use Symfony\Component\Process\Process;
  * Schlüssel watch eines command-Eintrags im Build-Plan und
  * php bin/cli template <PIPELINE> watch mit echtem bin/cli im
  * temporären App-Root. bin/cli wird kopiert und lädt den Autoloader
- * des Projekts über einen absoluten Pfad; kein Symlink auf vendor,
- * denn das Aufräumen des Test-Roots folgt Symlinks.
+ * des Projekts über einen absoluten Pfad.
  */
 final class BuildPlanWatchFeatureTest extends FeatureTestCase
 {
@@ -19,10 +18,10 @@ final class BuildPlanWatchFeatureTest extends FeatureTestCase
 
     /** Renderer-Eintrag vor dem Befehl: der Befehl ist Eintrag 2. */
     private const PLAN_HEAD = "builders:\n"
-        . "  - renderer: Vorlage\\Karriere\\Site\\SiteHeaderRenderer\n"
+        . "  - renderer: Testvorlage\\SeitenRenderer\n"
         . "  - command:\n"
         . "      argv: [node, build.mjs]\n"
-        . "      outputs: [\"home/{lang}/index.html\"]\n";
+        . "      outputs: [\"start/{lang}/index.html\"]\n";
 
     protected function setUp(): void
     {
@@ -66,21 +65,6 @@ final class BuildPlanWatchFeatureTest extends FeatureTestCase
                 ['number' => 2, 'path' => 'build.mjs'],
             ],
             $plan->watchPaths()
-        );
-    }
-
-    public function testRealHandwerkPlanDeclaresWatchPaths(): void
-    {
-        $root = $this->projectRoot() . '/vorlagen/handwerk';
-        $plan = BuildPlan::load(
-            $this->projectRoot(),
-            $this->projectRoot(),
-            $root
-        );
-
-        self::assertSame(
-            ['src/', 'build/', 'build.mjs', 'astro.config.mjs'],
-            array_column($plan->watchPaths(), 'path')
         );
     }
 

@@ -7,6 +7,8 @@
   <form method="post" action="{{ path('/kontakt') }}" data-kontakt>
     <input type="text" name="name" required
       value="{{ form.values.name ?? '' }}">
+    <input type="email" name="email" required
+      value="{{ form.values.email ?? '' }}">
     <textarea name="message" required>
       {{- form.values.message ?? '' -}}
     </textarea>

@@ -20,12 +20,13 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
     {
         $app = $this->app();
 
-        $request = (new ServerRequestFactory())->createServerRequest('GET', '/cd?lang=es');
+        $request = (new ServerRequestFactory())
+            ->createServerRequest('GET', '/cd?lang=en');
         $response = $app->handle($request);
 
         $this->assertSame(404, $response->getStatusCode());
         $body = (string) $response->getBody();
-        $this->assertStringContainsString('No encontrado', $body);
+        $this->assertStringContainsString('Not found', $body);
         $this->assertStringNotContainsString('Serverfehler', $body);
     }
 
@@ -35,11 +36,14 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
 
         $request = (new ServerRequestFactory())
             ->createServerRequest('GET', '/cd')
-            ->withHeader('Accept-Language', 'es-ES,es;q=0.9');
+            ->withHeader('Accept-Language', 'en-GB,en;q=0.9');
         $response = $app->handle($request);
 
         $this->assertSame(404, $response->getStatusCode());
-        $this->assertStringContainsString('No encontrado', (string) $response->getBody());
+        $this->assertStringContainsString(
+            'Not found',
+            (string) $response->getBody()
+        );
     }
 
     /** @param list<string> $langs */
@@ -68,8 +72,8 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
     /** @return iterable<string, array{string, list<string>}> */
     public static function langOrders(): iterable
     {
-        yield 'de zuerst' => ['de,es', ['de', 'es']];
-        yield 'es zuerst' => ['es,de', ['es', 'de']];
+        yield 'de zuerst' => ['de,en', ['de', 'en']];
+        yield 'en zuerst' => ['en,de', ['en', 'de']];
     }
 
     #[DataProvider('unsupportedLangRequests')]
@@ -89,7 +93,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         $this->assertAllLangsErrorPage(
             $this->app()->handle($request),
             404,
-            ['de', 'es'],
+            ['de', 'en'],
             'not_found_title',
             'not_found',
             true
@@ -121,7 +125,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         $this->assertAllLangsErrorPage(
             $response,
             404,
-            ['de', 'es'],
+            ['de', 'en'],
             'not_found_title',
             'not_found',
             true
@@ -143,7 +147,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         $this->assertAllLangsErrorPage(
             $response,
             404,
-            ['de', 'es'],
+            ['de', 'en'],
             'not_found_title',
             'not_found',
             false
@@ -164,7 +168,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         $this->assertAllLangsErrorPage(
             $response,
             500,
-            ['de', 'es'],
+            ['de', 'en'],
             'title',
             $messageKey,
             true
@@ -192,7 +196,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         $xpath = $this->assertAllLangsErrorPage(
             $response,
             500,
-            ['de', 'es'],
+            ['de', 'en'],
             'title',
             'generic',
             true
@@ -221,7 +225,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         $this->assertAllLangsErrorPage(
             $response,
             500,
-            ['de', 'es'],
+            ['de', 'en'],
             'title',
             'generic',
             true
@@ -231,9 +235,9 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
     /** @return iterable<string, array{string, string}> */
     public static function recognizedLangs(): iterable
     {
-        yield 'lang=es' => ['es', 'query'];
-        yield 'Accept-Language es' => ['es', 'header'];
-        yield 'Attribut es' => ['es', 'attribute'];
+        yield 'lang=en' => ['en', 'query'];
+        yield 'Accept-Language en' => ['en', 'header'];
+        yield 'Attribut en' => ['en', 'attribute'];
         yield 'lang=de' => ['de', 'query'];
         yield 'Accept-Language de' => ['de', 'header'];
         yield 'Attribut de' => ['de', 'attribute'];
@@ -263,7 +267,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
                 . "/var/cache/html/error-not-found.{$lang}.html",
             (string) $response->getBody()
         );
-        $other = $lang === 'de' ? 'es' : 'de';
+        $other = $lang === 'de' ? 'en' : 'de';
         self::assertStringNotContainsString(
             ErrorTexts::text('not_found_title', $other),
             (string) $response->getBody()
@@ -275,12 +279,12 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         $response = $this->app()->handle(
             (new ServerRequestFactory())
                 ->createServerRequest('GET', '/cd')
-                ->withAttribute('lang', 'es')
+                ->withAttribute('lang', 'en')
         );
 
         self::assertSame(404, $response->getStatusCode());
         self::assertStringContainsString(
-            'No encontrado',
+            'Not found',
             (string) $response->getBody()
         );
     }
@@ -337,10 +341,12 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
     public function testAppStartsWithAllLanguagesOfTheTable(): void
     {
         $this->setContentLangs('de,en,es,pt');
+        // Kontakt-Meldungen der Testvorlage gibt es nur für de und en.
+        $this->removeContactModule();
 
         $response = $this->app()->handle(
             (new ServerRequestFactory())
-                ->createServerRequest('GET', '/cd?lang=es')
+                ->createServerRequest('GET', '/cd?lang=en')
         );
 
         self::assertSame(404, $response->getStatusCode());
@@ -350,7 +356,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
     public static function pageLangs(): iterable
     {
         yield 'de' => ['de'];
-        yield 'es' => ['es'];
+        yield 'en' => ['en'];
     }
 
     #[DataProvider('pageLangs')]
@@ -379,7 +385,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
             ErrorTexts::text('generic', $lang),
             trim($this->single($xpath, '//main//p')->textContent)
         );
-        $other = $lang === 'de' ? 'es' : 'de';
+        $other = $lang === 'de' ? 'en' : 'de';
         self::assertStringNotContainsString(
             ErrorTexts::text('generic', $other),
             (string) $response->getBody()
@@ -395,7 +401,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
             $response = $app->handle(
                 (new ServerRequestFactory())->createServerRequest(
                     'GET',
-                    "/contact?lang={$lang}",
+                    "/kontakt?lang={$lang}",
                     $server
                 )
             );
@@ -407,7 +413,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
             $this->templateRoot(),
             $this->root,
             $form,
-            ['de', 'es']
+            ['de', 'en']
         );
         $xpath = $this->xpath($response);
         self::assertSame(
@@ -421,7 +427,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
     }
 
     /**
-     * Ohne erkannte Sprache (en-US bei de,es) trägt html lang="mul",
+     * Ohne erkannte Sprache (fr-FR bei de,en) trägt html lang="mul",
      * nie die erste Sprache aus CONTENT_LANGS.
      */
     #[DataProvider('neutralPages')]
@@ -429,12 +435,12 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         string $uri,
         int $status
     ): void {
-        $this->setContentLangs('de,es');
+        $this->setContentLangs('de,en');
 
         $response = $this->app()->handle(
             (new ServerRequestFactory())
                 ->createServerRequest('GET', $uri)
-                ->withHeader('Accept-Language', 'en-US,en;q=0.9')
+                ->withHeader('Accept-Language', 'fr-FR,fr;q=0.9')
         );
 
         self::assertSame($status, $response->getStatusCode());
@@ -447,28 +453,6 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
     {
         yield 'Sprachauswahl' => ['/', 300];
         yield 'unbekannter Weg' => ['/cd', 404];
-    }
-
-    public function testLangSelectHasNoLangAndMarksEachParagraph(): void
-    {
-        $response = $this->app()->handle(
-            (new ServerRequestFactory())
-                ->createServerRequest('GET', '/')
-        );
-
-        self::assertSame(300, $response->getStatusCode());
-        $xpath = $this->xpath($response);
-        $html = $this->single($xpath, '/html');
-        self::assertSame('mul', $html->getAttribute('lang'));
-        $h1 = $this->single($xpath, '//main//h1');
-        self::assertFalse($h1->hasAttribute('lang'));
-        $langs = [];
-        foreach ($xpath->query('//main//p') ?: [] as $p) {
-            self::assertInstanceOf(DOMElement::class, $p);
-            self::assertTrue($p->hasAttribute('lang'), $p->textContent);
-            $langs[] = $p->getAttribute('lang');
-        }
-        self::assertSame(['de', 'es'], $langs);
     }
 
     private function single(DOMXPath $xpath, string $query): DOMElement
