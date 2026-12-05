@@ -12,14 +12,45 @@ final class TaskRunner
     private const TASK_DIR = 'var/tasks';
     private const RESULT_DIR = 'var/tasks/results';
 
-    /** @param TaskHandler[] $handlers */
+    /** @var array<string, TaskHandler> Task-Typ => Handler */
+    private readonly array $handlers;
+
+    /**
+     * @param list<TaskHandler> $handlers
+     * @throws \RuntimeException wenn zwei Handler denselben Task-Typ
+     *     liefern
+     */
     public function __construct(
-        private readonly array $handlers,
+        array $handlers,
         private readonly string $appRoot,
         private readonly MailService $mailService,
         private readonly LoggerInterface $logger,
         private readonly RuntimeAtomicWriter $writer,
-    ) {}
+    ) {
+        $this->handlers = self::handlersByType($handlers);
+    }
+
+    /**
+     * @param list<TaskHandler> $handlers
+     * @return array<string, TaskHandler>
+     */
+    private static function handlersByType(array $handlers): array
+    {
+        $byType = [];
+        foreach ($handlers as $handler) {
+            foreach ($handler->types() as $type) {
+                if (isset($byType[$type])) {
+                    throw new \RuntimeException(
+                        "Task-Typ {$type} doppelt: "
+                            . get_class($byType[$type]) . ' und '
+                            . get_class($handler)
+                    );
+                }
+                $byType[$type] = $handler;
+            }
+        }
+        return $byType;
+    }
 
     public function runPending(): int
     {
@@ -81,10 +112,9 @@ final class TaskRunner
 
     private function resolveHandler(string $type): TaskHandler
     {
-        foreach ($this->handlers as $handler) {
-            if ($handler->canHandle($type)) {
-                return $handler;
-            }
+        $handler = $this->handlers[$type] ?? null;
+        if ($handler !== null && $handler->canHandle($type)) {
+            return $handler;
         }
         throw new \RuntimeException("Kein Handler für Task-Typ: {$type}");
     }

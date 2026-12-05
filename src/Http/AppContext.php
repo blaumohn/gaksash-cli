@@ -2,6 +2,8 @@
 
 namespace App\Http;
 
+use App\Http\Module\ModuleRegistry;
+use App\Http\Task\TaskHandler;
 use App\Http\Task\TaskRunner;
 use App\Http\Task\Deploy\DeploySwitcher;
 use App\Http\Task\Deploy\DeploySwitchTaskHandler;
@@ -117,8 +119,25 @@ final class AppContext
             $context->htmlCache,
             self::contentLangs($config)
         );
-        $context->taskRunner = self::buildTaskRunner(
-            $writer, $lockRunner, $appRoot, $deployRoot, $config, $context->mailService, $subjectResolver, $context->tokenService, $context->logger
+        $handlers = array_merge(
+            self::coreTaskHandlers(
+                $writer,
+                $lockRunner,
+                $deployRoot,
+                $subjectResolver,
+                $context->tokenService
+            ),
+            (new ModuleRegistry())->taskHandlers(
+                $context,
+                $context->site->modules()
+            )
+        );
+        $context->taskRunner = new TaskRunner(
+            $handlers,
+            $appRoot,
+            $context->mailService,
+            $context->logger,
+            $writer
         );
 
         return $context;
@@ -183,25 +202,26 @@ final class AppContext
         );
     }
 
-    private static function buildTaskRunner(
+    /**
+     * Task-Handler des Kerns; der Deploy braucht sie unabhängig von den
+     * Modulen der Site.
+     *
+     * @return list<TaskHandler>
+     */
+    private static function coreTaskHandlers(
         RuntimeAtomicWriter $writer,
         RuntimeLockRunner $lockRunner,
-        string $appRoot,
         string $deployRoot,
-        ConfigCompiled $config,
-        MailService $mailService,
         SiteTokenSubjectResolver $subjectResolver,
         TokenService $tokenService,
-        LoggerInterface $logger,
-    ): TaskRunner {
+    ): array {
         $switcher = new DeploySwitcher($writer, $lockRunner, $deployRoot);
         $issuanceService = new TokenIssuanceService($subjectResolver, $tokenService);
-        $handlers = [
+        return [
             new DeploySwitchTaskHandler($switcher, $deployRoot),
             new TokenTaskHandler($issuanceService),
             new PublishTaskHandler($writer),
         ];
-        return new TaskRunner($handlers, $appRoot, $mailService, $logger, $writer);
     }
 
     private static function buildIpSaltService(

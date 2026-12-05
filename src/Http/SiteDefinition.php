@@ -2,6 +2,7 @@
 
 namespace App\Http;
 
+use App\Http\Module\ModuleRegistry;
 use RuntimeException;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -10,7 +11,7 @@ use Symfony\Component\Yaml\Yaml;
 final class SiteDefinition
 {
     /** Module des Gerüsts, die eine Vorlage mit Pfad erklären kann. */
-    public const KNOWN_MODULES = ['contact'];
+    public const KNOWN_MODULES = ModuleRegistry::NAMES;
 
     /** Feste Wege des Gerüsts; kein Seiten- oder Modulpfad belegt sie. */
     public const RESERVED_PATHS = ['/captcha.png', '/tasks/dispatch'];
@@ -20,6 +21,8 @@ final class SiteDefinition
      *     path: string, artifact: string, private_artifact: ?string
      * }> $pages
      * @param array<string, string> $modules Modulname => Pfad
+     * @param list<array<string, mixed>> $moduleEntries Einträge aus
+     *     modules in Dateireihenfolge
      * @param array<
      *     string, array{form: string, sent: string}
      * > $moduleHtml Modulname => Artefaktpfade bei view html
@@ -33,6 +36,7 @@ final class SiteDefinition
     private function __construct(
         private readonly array $pages,
         private readonly array $modules,
+        private readonly array $moduleEntries,
         private readonly array $moduleHtml,
         private readonly ?array $views
     ) {
@@ -110,6 +114,7 @@ final class SiteDefinition
         return new self(
             array_values($pages),
             $modules,
+            self::loadModuleEntries($data),
             self::loadModuleHtml($data),
             self::loadViews($data)
         );
@@ -151,6 +156,22 @@ final class SiteDefinition
             $modules[$name] = $path;
         }
         return $modules;
+    }
+
+    /**
+     * Einträge aus modules als Arrays; loadModules hat Namen, Pfade und
+     * Eindeutigkeit schon geprüft.
+     *
+     * @param object $data geprüfte Site-Definition
+     * @return list<array<string, mixed>>
+     */
+    private static function loadModuleEntries(object $data): array
+    {
+        $entries = [];
+        foreach ($data->modules ?? [] as $module) {
+            $entries[] = get_object_vars($module);
+        }
+        return $entries;
     }
 
     /**
@@ -282,6 +303,17 @@ final class SiteDefinition
             }
         }
         return true;
+    }
+
+    /**
+     * Erklärte Module in Dateireihenfolge, je Eintrag mit module, path
+     * und den übrigen Feldern aus site.yaml (view, form, sent).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function modules(): array
+    {
+        return $this->moduleEntries;
     }
 
     /**

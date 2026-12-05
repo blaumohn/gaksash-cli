@@ -35,7 +35,7 @@ final class TokenTaskHandler implements TaskHandler
     }
 
     /** @return list<string> */
-    private function types(): array
+    public function types(): array
     {
         return array_map(
             fn (string $action): string => self::PREFIX . $action,

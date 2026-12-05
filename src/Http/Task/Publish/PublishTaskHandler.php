@@ -33,9 +33,15 @@ final class PublishTaskHandler implements TaskHandler
         private readonly RuntimeAtomicWriter $writer,
     ) {}
 
+    /** @return list<string> */
+    public function types(): array
+    {
+        return [self::TYPE];
+    }
+
     public function canHandle(string $type): bool
     {
-        return $type === self::TYPE;
+        return in_array($type, $this->types(), true);
     }
 
     public function handle(QueuedTask $task, string $appRoot): TaskResult

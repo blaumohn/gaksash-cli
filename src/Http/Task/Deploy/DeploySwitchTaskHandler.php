@@ -8,15 +8,23 @@ use App\Http\Task\TaskResult;
 
 final class DeploySwitchTaskHandler implements TaskHandler
 {
+    public const TYPE = 'deploy_switch';
+
     public function __construct(
         private readonly DeploySwitcher $switcher,
         private readonly string $deployRoot,
     ) {
     }
 
+    /** @return list<string> */
+    public function types(): array
+    {
+        return [self::TYPE];
+    }
+
     public function canHandle(string $type): bool
     {
-        return $type === 'deploy_switch';
+        return in_array($type, $this->types(), true);
     }
 
     public function handle(QueuedTask $task, string $appRoot): TaskResult
