@@ -152,11 +152,12 @@ run_token_smoke() {
   pipeline_cli python "$PIPELINE" --phase deploy --phase runtime -- tests/ci/token_smoke.py
 }
 
+# Testdatei nur im Arbeitsbaum, ohne git add und Commit: .gitignore
+# ignoriert /public/* (außer index.php und .htaccess), und das Artefakt
+# kopiert public/ aus dem Arbeitsbaum (scripts/pipeline_lib.sh,
+# prepare_deploy_dir, cp -a public). Gleicher Weg wie setup_push_deploy_test.
 setup_rollback_test() {
   printf 'rollback-sentinel\n' > public/rollback-sentinel.html
-  git add public/rollback-sentinel.html
-  git -c user.name="CI Test" -c user.email="ci@test.invalid" \
-    commit -m "test: rollback-sentinel ci-test" >&2
 }
 
 run_rollback_checks() {
@@ -169,11 +170,12 @@ run_rollback_checks() {
   fi
 }
 
+# Testdatei nur im Arbeitsbaum, ohne git add und Commit: .gitignore
+# ignoriert /public/* (außer index.php und .htaccess), und das Artefakt
+# kopiert public/ aus dem Arbeitsbaum (scripts/pipeline_lib.sh,
+# prepare_deploy_dir, cp -a public); der Deploy liest kein git.
 setup_push_deploy_test() {
   printf '<!-- ci-diff-test -->\n' > public/ci-diff-test.html
-  git add public/ci-diff-test.html
-  git -c user.name="CI Test" -c user.email="ci@test.invalid" \
-    commit -m "test: diff-deploy ci-test" >&2
 }
 
 setup_composer_lock_test() {
