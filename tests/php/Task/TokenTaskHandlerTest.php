@@ -34,19 +34,20 @@ final class TokenTaskHandlerTest extends TestCase
         $this->removeDir($this->root);
     }
 
-    public function testCanHandleCvTokenTypes(): void
+    public function testCanHandleTokenTypes(): void
     {
         $handler = $this->makeHandler();
-        $this->assertTrue($handler->canHandle('cv_token_add'));
-        $this->assertTrue($handler->canHandle('cv_token_list'));
-        $this->assertTrue($handler->canHandle('cv_token_revoke'));
+        $this->assertTrue($handler->canHandle('token_add'));
+        $this->assertTrue($handler->canHandle('token_list'));
+        $this->assertTrue($handler->canHandle('token_revoke'));
         $this->assertFalse($handler->canHandle('deploy_switch'));
+        $this->assertFalse($handler->canHandle('cv_token_add'));
     }
 
     public function testRejectsUnknownProfileOnAdd(): void
     {
         $handler = $this->makeHandler();
-        $task = $this->makeTask('cv_token_add', ['profile' => 'missing']);
+        $task = $this->makeTask('token_add', ['profile' => 'missing']);
 
         $this->expectException(\InvalidArgumentException::class);
         $handler->handle($task, $this->root);
@@ -56,7 +57,7 @@ final class TokenTaskHandlerTest extends TestCase
     {
         file_put_contents($this->root . '/var/cache/html/cv-private-default.de.html', '<html/>');
         $handler = $this->makeHandler();
-        $task = $this->makeTask('cv_token_add', ['profile' => 'default']);
+        $task = $this->makeTask('token_add', ['profile' => 'default']);
 
         $result = $handler->handle($task, $this->root);
 
@@ -69,9 +70,9 @@ final class TokenTaskHandlerTest extends TestCase
     {
         file_put_contents($this->root . '/var/cache/html/cv-private-default.de.html', '<html/>');
         $handler = $this->makeHandler();
-        $handler->handle($this->makeTask('cv_token_add', ['profile' => 'default']), $this->root);
+        $handler->handle($this->makeTask('token_add', ['profile' => 'default']), $this->root);
 
-        $result = $handler->handle($this->makeTask('cv_token_list', ['profile' => 'default']), $this->root);
+        $result = $handler->handle($this->makeTask('token_list', ['profile' => 'default']), $this->root);
 
         $this->assertTrue($result->success);
         $entries = json_decode($result->body, true);
@@ -82,12 +83,12 @@ final class TokenTaskHandlerTest extends TestCase
     {
         file_put_contents($this->root . '/var/cache/html/cv-private-default.de.html', '<html/>');
         $handler = $this->makeHandler();
-        $handler->handle($this->makeTask('cv_token_add', ['profile' => 'default', 'label' => 'firma-x']), $this->root);
+        $handler->handle($this->makeTask('token_add', ['profile' => 'default', 'label' => 'firma-x']), $this->root);
 
-        $result = $handler->handle($this->makeTask('cv_token_revoke', ['profile' => 'default', 'identifier' => 'firma-x']), $this->root);
+        $result = $handler->handle($this->makeTask('token_revoke', ['profile' => 'default', 'identifier' => 'firma-x']), $this->root);
 
         $this->assertTrue($result->success);
-        $list = $handler->handle($this->makeTask('cv_token_list', ['profile' => 'default']), $this->root);
+        $list = $handler->handle($this->makeTask('token_list', ['profile' => 'default']), $this->root);
         $this->assertSame([], json_decode($list->body, true));
     }
 
@@ -105,7 +106,7 @@ final class TokenTaskHandlerTest extends TestCase
             ['de', 'es']
         );
         $issuanceService = new TokenIssuanceService($resolver, $tokenService);
-        return new TokenTaskHandler($issuanceService, 'cv');
+        return new TokenTaskHandler($issuanceService);
     }
 
     /** @param array<string, string> $fields */

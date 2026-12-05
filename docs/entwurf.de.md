@@ -599,7 +599,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
 - Regelt: Die CLI legt Aufgaben per SFTP unter var/tasks auf dem Ziel ab und
   löst sie per HTTP aus; die Runtime führt sie über Handler aus und legt das
   Ergebnis unter var/tasks/results ab.
-- Stand: gebaut, trägt noch Lebenslauf-Namen (cv_token_*, cv_publish in
+- Stand: gebaut; Token-Aufgaben token_add, token_list und
+  token_revoke; trägt noch Lebenslauf-Namen (cv_publish in
   `src/cli/py/task/dispatch.py`; `src/Http/Task/Cv/`).
 - Beleg:
   - Code: `src/Http/Task/`, `src/Http/Actions/TaskAction.php`,

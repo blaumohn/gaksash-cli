@@ -324,9 +324,9 @@ class CiTestSiteTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         return result.stdout.split()
 
-    def test_mit_ci_site_nur_smtp_und_contact_smoke(self):
+    def test_mit_ci_site_ohne_publish_smoke(self):
         self.assertEqual(
-            ["SMTP-Smoke", "Contact-Smoke"],
+            ["SMTP-Smoke", "Contact-Smoke", "Token-Smoke"],
             self.post_deploy_steps("vorlagen/x/site"),
         )
 
@@ -355,6 +355,24 @@ class CiTestSiteTest(unittest.TestCase):
         self.assertEqual(
             "scripts/site.py vorlagen/x/site python preview "
             "--phase deploy --phase runtime tests/ci/contact_smoke.py "
+            "var/deploy/var/config/config.json",
+            result.stdout.strip(),
+        )
+
+    def test_token_smoke_mit_artefakt_config(self):
+        result = self.run_ci(
+            r"""
+            cli() { printf 'cli %s\n' "$*"; }
+            site_python() { printf 'echo\n'; }
+            run_token_smoke var/deploy
+            """,
+            "vorlagen/x/site",
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(
+            "scripts/site.py vorlagen/x/site python preview "
+            "--phase deploy --phase runtime tests/ci/token_smoke.py "
             "var/deploy/var/config/config.json",
             result.stdout.strip(),
         )

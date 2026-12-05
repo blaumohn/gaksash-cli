@@ -156,7 +156,7 @@ final class TokenCommand extends BasePipelineCommand
     {
         return match ($action) {
             'add' => $this->buildAddArgs($profile, $input, $output),
-            'list' => ['cv_token_list', '--profile', $profile],
+            'list' => ['token_list', '--profile', $profile],
             'revoke' => $this->buildRevokeArgs($profile, $input),
         };
     }
@@ -169,7 +169,7 @@ final class TokenCommand extends BasePipelineCommand
             return null;
         }
 
-        $args = ['cv_token_add', '--profile', $profile];
+        $args = ['token_add', '--profile', $profile];
 
         if ($ttlDays !== null) {
             $args[] = '--expires-at';
@@ -191,7 +191,7 @@ final class TokenCommand extends BasePipelineCommand
         if ($identifier === '') {
             throw new \InvalidArgumentException('Hash-Präfix oder Label ist erforderlich.');
         }
-        return ['cv_token_revoke', '--profile', $profile, '--identifier', $identifier];
+        return ['token_revoke', '--profile', $profile, '--identifier', $identifier];
     }
 
     private function resolveLabel(InputInterface $input): ?string

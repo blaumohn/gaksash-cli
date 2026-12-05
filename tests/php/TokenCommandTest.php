@@ -6,6 +6,8 @@ use App\Cli\Application;
 use App\Cli\CliContext;
 use App\Cli\Command\TokenCommand;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class TokenCommandTest extends TestCase
@@ -173,6 +175,30 @@ final class TokenCommandTest extends TestCase
         $this->removeDir($root);
 
         self::assertSame(1, $exitCode);
+    }
+
+    public function testRemoteTaskArgsUseTokenTaskTypes(): void
+    {
+        $command = new TokenCommand($this->context());
+        $build = new \ReflectionMethod($command, 'buildTaskArgs');
+        $output = new BufferedOutput();
+        $input = static fn (array $values): ArrayInput => new ArrayInput(
+            ['pipeline' => 'prod', 'action' => 'add', 'profile' => 'demo'] + $values,
+            $command->getDefinition()
+        );
+
+        self::assertSame(
+            ['token_add', '--profile', 'demo', '--label', 'firma-x'],
+            $build->invoke($command, 'add', 'demo', $input(['--label' => 'firma-x', '--no-expiry' => true]), $output)
+        );
+        self::assertSame(
+            ['token_list', '--profile', 'demo'],
+            $build->invoke($command, 'list', 'demo', $input([]), $output)
+        );
+        self::assertSame(
+            ['token_revoke', '--profile', 'demo', '--identifier', 'firma-x'],
+            $build->invoke($command, 'revoke', 'demo', $input(['value' => 'firma-x']), $output)
+        );
     }
 
     private function tester(): CommandTester

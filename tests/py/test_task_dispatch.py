@@ -222,3 +222,33 @@ class TruncateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TokenTaskSchemaTest(unittest.TestCase):
+    def test_token_types_without_prefix(self):
+        for task_type in ("token_add", "token_list", "token_revoke"):
+            self.assertIn(task_type, dispatch.TASK_SCHEMAS)
+            schema = dispatch.TASK_SCHEMAS[task_type]
+            self.assertEqual("default", schema["profile"])
+
+    def test_rejects_former_cv_token_types(self):
+        argv = ["dispatch.py", "cv_token_add", "--profile", "default"]
+        with (
+            patch.object(sys, "argv", argv),
+            patch("sys.stderr"),
+            self.assertRaises(SystemExit),
+        ):
+            dispatch.parse_args()
+
+    def test_builds_token_add_params(self):
+        argv = [
+            "dispatch.py", "token_add",
+            "--profile", "demo", "--label", "firma-x",
+        ]
+        with patch.object(sys, "argv", argv):
+            args = dispatch.parse_args()
+
+        self.assertEqual(
+            {"profile": "demo", "label": "firma-x", "expires_at": ""},
+            dispatch._build_params(args),
+        )

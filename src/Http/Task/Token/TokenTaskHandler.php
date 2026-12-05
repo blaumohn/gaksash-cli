@@ -8,16 +8,15 @@ use App\Http\Task\TaskHandler;
 use App\Http\Task\TaskResult;
 
 /**
- * Task-Handler für Token-Verwaltung, wiederverwendbar über Seitentypen hinweg:
- * eine Instanz pro Seitentyp, unterschieden über $resource (z. B. "cv"),
- * das die Task-Typen "{$resource}_token_add" usw. ergibt.
+ * Task-Handler für die Token-Verwaltung: Task-Typen token_add, token_list
+ * und token_revoke.
  */
 final class TokenTaskHandler implements TaskHandler
 {
-    /** @param non-empty-string $resource */
+    private const PREFIX = 'token_';
+
     public function __construct(
         private readonly TokenIssuanceService $issuanceService,
-        private readonly string $resource,
     ) {}
 
     public function canHandle(string $type): bool
@@ -39,15 +38,15 @@ final class TokenTaskHandler implements TaskHandler
     private function types(): array
     {
         return array_map(
-            fn (string $action): string => "{$this->resource}_token_{$action}",
+            fn (string $action): string => self::PREFIX . $action,
             ['add', 'list', 'revoke']
         );
     }
 
     private function action(string $type): string
     {
-        return str_starts_with($type, "{$this->resource}_token_")
-            ? substr($type, strlen("{$this->resource}_token_"))
+        return str_starts_with($type, self::PREFIX)
+            ? substr($type, strlen(self::PREFIX))
             : '';
     }
 

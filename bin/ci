@@ -57,9 +57,9 @@ run_post_deploy_checks() {
   [[ "$test_case" == "test-rollback" ]] && return
   run_step "SMTP-Smoke"    run_smtp_smoke
   run_step "Contact-Smoke" run_contact_smoke "$deploy_dir"
-  # Demo-Site (CI_SITE): weder Token-Ansicht noch Blog garantiert.
+  run_step "Token-Smoke"   run_token_smoke "$deploy_dir"
+  # Demo-Site (CI_SITE): Blog nicht garantiert.
   [[ -n "${CI_SITE:-}" ]] && return
-  run_step "Token-Smoke"   run_token_smoke
   run_step "Publish-Smoke" run_publish_smoke
 }
 
@@ -148,8 +148,12 @@ tags:
 YAML
 }
 
+# Token-Seite aus der Site-Definition des Deploy-Artefakts; ohne
+# Token-Seite meldet der Smoke „keine Token-Seite“ und endet mit 0.
 run_token_smoke() {
-  pipeline_cli python "$PIPELINE" --phase deploy --phase runtime -- tests/ci/token_smoke.py
+  local deploy_dir="${1:?deploy_dir fehlt}"
+  pipeline_cli python "$PIPELINE" --phase deploy --phase runtime \
+    tests/ci/token_smoke.py "$deploy_dir/var/config/config.json"
 }
 
 # Testdatei nur im Arbeitsbaum, ohne git add und Commit: .gitignore

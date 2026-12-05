@@ -195,10 +195,10 @@ final class AppContext
         LoggerInterface $logger,
     ): TaskRunner {
         $switcher = new DeploySwitcher($writer, $lockRunner, $deployRoot);
-        $cvIssuanceService = new TokenIssuanceService($subjectResolver, $tokenService);
+        $issuanceService = new TokenIssuanceService($subjectResolver, $tokenService);
         $handlers = [
             new DeploySwitchTaskHandler($switcher, $deployRoot),
-            new TokenTaskHandler($cvIssuanceService, 'cv'),
+            new TokenTaskHandler($issuanceService),
             new CvPublishTaskHandler($writer),
         ];
         return new TaskRunner($handlers, $appRoot, $mailService, $logger, $writer);

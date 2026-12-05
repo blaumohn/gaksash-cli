@@ -116,12 +116,12 @@ final class TaskDeployTest extends TestCase
 
     public function testQueuedTaskFileParsesTokenAddIniFormat(): void
     {
-        $ini = "[task]\ntype = cv_token_add\nprofile = default\n\n";
+        $ini = "[task]\ntype = token_add\nprofile = default\n\n";
         $file = $this->writeTempIni($ini);
 
         $task = QueuedTaskFile::load($file);
 
-        $this->assertSame('cv_token_add', $task->type());
+        $this->assertSame('token_add', $task->type());
         $this->assertSame('default', $task->get('profile'));
     }
 
@@ -132,7 +132,7 @@ final class TaskDeployTest extends TestCase
         $handler = $this->buildDeploySwitchHandler();
 
         $this->assertTrue($handler->canHandle('deploy_switch'));
-        $this->assertFalse($handler->canHandle('cv_token_add'));
+        $this->assertFalse($handler->canHandle('token_add'));
     }
 
     public function testDeploySwitchTaskHandlerPerformsSwitch(): void
@@ -223,8 +223,8 @@ final class TaskDeployTest extends TestCase
         file_put_contents($this->dir . '/var/cache/html/cv-private-' . $profile . '.de.html', '<html/>');
         $taskDir = $this->dir . '/var/tasks';
         mkdir($taskDir, 0775, true);
-        $taskFile = $taskDir . '/20260505T000000Z-cv-token-add.ini';
-        file_put_contents($taskFile, "[task]\ntype=cv_token_add\nprofile={$profile}\n");
+        $taskFile = $taskDir . '/20260505T000000Z-token-add.ini';
+        file_put_contents($taskFile, "[task]\ntype=token_add\nprofile={$profile}\n");
 
         [$count] = $this->runRunnerCapturingOutput(
             new TaskRunner([$this->buildTokenAddHandler()], $this->dir, $this->buildMailService(), new NullLogger(), new RuntimeAtomicWriter()),
@@ -242,10 +242,10 @@ final class TaskDeployTest extends TestCase
         $resultDir = $this->dir . '/var/tasks/results';
         mkdir($taskDir, 0775, true);
         mkdir($resultDir, 0775, true);
-        $taskFile = $taskDir . '/20260529T000000Z-cv-token-add.ini';
+        $taskFile = $taskDir . '/20260529T000000Z-token-add.ini';
         file_put_contents(
             $taskFile,
-            "[task]\ntype=cv_token_add\ntask_id={$taskId}\nprofile=unbekannt\n"
+            "[task]\ntype=token_add\ntask_id={$taskId}\nprofile=unbekannt\n"
         );
 
         $this->runRunnerCapturingOutput(
@@ -255,6 +255,29 @@ final class TaskDeployTest extends TestCase
         $resultFile = $resultDir . '/' . $taskId . '.result';
         $this->assertFileExists($resultFile);
         $this->assertStringStartsWith('error:', (string) file_get_contents($resultFile));
+    }
+
+    public function testTaskRunnerRejectsFormerCvTokenTaskType(): void
+    {
+        $taskId = bin2hex(random_bytes(16));
+        $taskDir = $this->dir . '/var/tasks';
+        mkdir($taskDir, 0775, true);
+        mkdir($taskDir . '/results', 0775, true);
+        $taskFile = $taskDir . '/20261205T000000Z-cv-token-add.ini';
+        file_put_contents(
+            $taskFile,
+            "[task]\ntype=cv_token_add\ntask_id={$taskId}\nprofile=default\n"
+        );
+
+        $this->runRunnerCapturingOutput(
+            new TaskRunner([$this->buildTokenAddHandler()], $this->dir, $this->buildMailService(), new NullLogger(), new RuntimeAtomicWriter()),
+        );
+
+        $this->assertFileDoesNotExist($taskFile);
+        $this->assertSame(
+            'error: Kein Handler für Task-Typ: cv_token_add',
+            (string) file_get_contents($taskDir . '/results/' . $taskId . '.result')
+        );
     }
 
     public function testTaskRunnerSendsErrorMailForUnknownType(): void
@@ -309,7 +332,7 @@ final class TaskDeployTest extends TestCase
             ['de', 'es']
         );
         $issuanceService = new TokenIssuanceService($resolver, $tokenService);
-        return new TokenTaskHandler($issuanceService, 'cv');
+        return new TokenTaskHandler($issuanceService);
     }
 
     private function buildMailService(): MailService
