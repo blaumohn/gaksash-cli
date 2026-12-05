@@ -456,7 +456,7 @@ final class ContactFeatureTest extends FeatureTestCase
 
     private function compileBasePath(string $basePath): void
     {
-        $file = $this->root . '/src/resources/pipeline-config/dev.yaml';
+        $file = $this->pipelineFile('dev');
         $patched = preg_replace(
             '/^(\s*APP_BASE_PATH:\s*).*$/m',
             '${1}"' . $basePath . '"',
@@ -466,10 +466,7 @@ final class ContactFeatureTest extends FeatureTestCase
         );
         $this->assertSame(1, $count);
         file_put_contents($file, (string) $patched);
-        $config = new PipelineConfig(
-            $this->root,
-            'src/resources/pipeline-config'
-        );
+        $config = $this->pipelineConfig();
         $config->compile('dev', 'runtime');
     }
 

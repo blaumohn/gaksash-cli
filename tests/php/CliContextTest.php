@@ -71,6 +71,7 @@ final class CliContextTest extends TestCase
             . bin2hex(random_bytes(6));
         mkdir($base . '/vorlagen/probe', 0775, true);
         $this->base = (string) realpath($base);
+        $this->copyInstanceConfig($this->base);
 
         $process = $this->runCli(
             ['template', 'dev', 'root', '--', 'vorlagen/probe'],
@@ -86,7 +87,7 @@ final class CliContextTest extends TestCase
             $this->base . "/vorlagen/probe\n",
             $process->getOutput()
         );
-        self::assertSame(['vorlagen'], array_values(array_diff(
+        self::assertSame(['pipeline-config', 'vorlagen'], array_values(array_diff(
             scandir($this->base) ?: [],
             ['.', '..']
         )));
@@ -173,11 +174,21 @@ final class CliContextTest extends TestCase
         mkdir($base . '/vendor/composer', 0775, true);
         mkdir($base . '/x');
         $this->base = (string) realpath($base);
+        $this->copyInstanceConfig($this->base);
         file_put_contents(
             $this->base . '/vendor/autoload.php',
             "<?php exit(7);\n"
         );
         return $this->base;
+    }
+
+    /** Werte der Testinstanz als pipeline-config/dev.yaml des Projekts. */
+    private function copyInstanceConfig(string $project): void
+    {
+        (new Filesystem())->copy(
+            dirname(__DIR__) . '/instanz/dev.yaml',
+            $project . '/pipeline-config/dev.yaml'
+        );
     }
 
     private function writeInstalled(

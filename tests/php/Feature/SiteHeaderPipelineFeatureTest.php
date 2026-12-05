@@ -74,8 +74,7 @@ final class SiteHeaderPipelineFeatureTest extends FeatureTestCase
 
     private function pipelineSiteName(string $pipeline): string
     {
-        $file = $this->root . '/src/resources/pipeline-config/'
-            . $pipeline . '.yaml';
+        $file = $this->pipelineFile($pipeline);
         $data = Yaml::parseFile($file);
         self::assertIsArray($data);
         return (string) $data['site']['SITE_NAME'];

@@ -42,7 +42,7 @@ final class TestvorlageRuntimeModuleFeatureTest extends TestCase
         );
         $fs->copy(
             $repo . '/tests/instanz/dev.yaml',
-            $this->project . '/.local/dev.yaml'
+            $this->project . '/pipeline-config/dev.yaml'
         );
         $fs->symlink($repo . '/vendor', $this->project . '/vendor');
         $this->build();

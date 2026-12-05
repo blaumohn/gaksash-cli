@@ -40,7 +40,7 @@ final class CvBuildCommandFeatureTest extends FeatureTestCase
             'task'     => 'config',
         ]);
 
-        $configured = (new PipelineConfig($this->root, 'src/resources/pipeline-config'))
+        $configured = $this->pipelineConfig()
             ->values('dev', 'runtime');
 
         self::assertSame(0, $exitCode, $tester->getDisplay());

@@ -216,11 +216,12 @@ final class TokenCommandTest extends TestCase
     private function makeTempRoot(): string
     {
         $root = sys_get_temp_dir() . '/token-cmd-' . bin2hex(random_bytes(4));
-        $srcConfig = dirname(__DIR__, 2) . '/src/resources/pipeline-config';
-        $destConfig = $root . '/src/resources/pipeline-config';
-        mkdir($destConfig, 0775, true);
-        foreach (glob($srcConfig . '/*.yaml') ?: [] as $file) {
-            copy($file, $destConfig . '/' . basename($file));
+        foreach (['/src/resources/pipeline-config', '/pipeline-config'] as $configDir) {
+            $destConfig = $root . $configDir;
+            mkdir($destConfig, 0775, true);
+            foreach (glob(dirname(__DIR__, 2) . $configDir . '/*.yaml') ?: [] as $file) {
+                copy($file, $destConfig . '/' . basename($file));
+            }
         }
         foreach (['/var/cache/html', '/var/state/tokens', '/var/state/locks'] as $dir) {
             mkdir($root . $dir, 0775, true);

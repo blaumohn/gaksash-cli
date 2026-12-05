@@ -12,6 +12,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 abstract class BasePipelineCommand extends BaseCliCommand
 {
+    /** Ordner der <pipeline>.yaml relativ zur Projektwurzel. */
+    public const INSTANCE_CONFIG_DIR = 'pipeline-config';
+
     private ?string $pipelineName = null;
     private array $overrides = [];
 
@@ -109,7 +112,7 @@ abstract class BasePipelineCommand extends BaseCliCommand
     }
 
     /**
-     * Pipeline-Konfigordner des Pakets relativ zur Projektwurzel; darf
+     * Manifest-Ordner des Pakets relativ zur Projektwurzel; darf
      * mit .. beginnen. Im Repo: src/resources/pipeline-config.
      */
     private function configDir(): string
@@ -124,14 +127,16 @@ abstract class BasePipelineCommand extends BaseCliCommand
     }
 
     /**
-     * Manifest und Standardwerte aus dem Paket, .local/<pipeline>.yaml
-     * und var/config/config.json unter der Projektwurzel.
+     * Manifest und Standardwerte aus dem Paket;
+     * pipeline-config/<pipeline>.yaml, .local/<pipeline>.yaml und
+     * var/config/config.json unter der Projektwurzel (Instanz).
      */
     private function configService(): PipelineConfig
     {
         return new PipelineConfig(
             $this->projectRoot(),
-            $this->configDir()
+            $this->configDir(),
+            self::INSTANCE_CONFIG_DIR
         );
     }
 

@@ -17,6 +17,7 @@ use Symfony\Component\Filesystem\Filesystem;
 final class TemplateRootCommandTest extends TestCase
 {
     private const CONFIG_DIR = 'src/resources/pipeline-config';
+    private const PIPELINE_DIR = 'pipeline-config';
     private const OTHER = 'vorlagen/andere';
 
     private string $base;
@@ -28,10 +29,12 @@ final class TemplateRootCommandTest extends TestCase
             . bin2hex(random_bytes(6));
         $this->appRoot = $this->base . '/app';
         $fs = new Filesystem();
-        $fs->mirror(
-            dirname(__DIR__, 2) . '/' . self::CONFIG_DIR,
-            $this->appRoot . '/' . self::CONFIG_DIR
-        );
+        foreach ([self::CONFIG_DIR, self::PIPELINE_DIR] as $dir) {
+            $fs->mirror(
+                dirname(__DIR__, 2) . '/' . $dir,
+                $this->appRoot . '/' . $dir
+            );
+        }
         $fs->mkdir([
             $this->appRoot . '/' . self::OTHER,
             $this->appRoot . '/public/vorlage',

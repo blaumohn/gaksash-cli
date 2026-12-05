@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e41d95ff0cbeb92a9528e1ddd95e928f",
+    "content-hash": "099ca413078658ca8381d07c1bfe8597",
     "packages": [
         {
             "name": "dflydev/dot-access-data",
@@ -911,16 +911,16 @@
         },
         {
             "name": "pipeline-config-spec/lib",
-            "version": "dev-main",
+            "version": "dev-ki-dev-ziel-geruest",
             "source": {
                 "type": "git",
                 "url": "https://github.com/blaumohn/pipeline-config-spec-php.git",
-                "reference": "3390999ea18b52fedf9751972dd39e88807ecfb7"
+                "reference": "b2b34a200d92ecd600f2fd0c1a103630139f634e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/blaumohn/pipeline-config-spec-php/zipball/3390999ea18b52fedf9751972dd39e88807ecfb7",
-                "reference": "3390999ea18b52fedf9751972dd39e88807ecfb7",
+                "url": "https://api.github.com/repos/blaumohn/pipeline-config-spec-php/zipball/b2b34a200d92ecd600f2fd0c1a103630139f634e",
+                "reference": "b2b34a200d92ecd600f2fd0c1a103630139f634e",
                 "shasum": ""
             },
             "require": {
@@ -933,7 +933,6 @@
             "require-dev": {
                 "phpunit/phpunit": "^10.0"
             },
-            "default-branch": true,
             "type": "library",
             "autoload": {
                 "psr-4": {
@@ -947,10 +946,10 @@
             },
             "description": "Pipeline/phase based config manifest with YAML loading and policy validation.",
             "support": {
-                "source": "https://github.com/blaumohn/pipeline-config-spec-php/tree/main",
+                "source": "https://github.com/blaumohn/pipeline-config-spec-php/tree/ki-dev-ziel-geruest",
                 "issues": "https://github.com/blaumohn/pipeline-config-spec-php/issues"
             },
-            "time": "2026-07-09T09:48:08+00:00"
+            "time": "2026-11-30T00:11:35+00:00"
         },
         {
             "name": "psr/container",

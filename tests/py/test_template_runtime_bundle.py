@@ -62,9 +62,10 @@ def copy_app(app):
     (app / "node_modules").symlink_to(ROOT / "node_modules")
     shutil.copytree(ROOT / "tests/vorlage", app / TEMPLATE)
     shutil.copytree(ROOT / "tests/instanz/inhalt", app / "inhalt")
-    (app / ".local").mkdir()
+    (app / "pipeline-config").mkdir()
     shutil.copy2(
-        ROOT / "tests/instanz/dev.yaml", app / ".local/dev.yaml"
+        ROOT / "tests/instanz/dev.yaml",
+        app / "pipeline-config/dev.yaml",
     )
 
 

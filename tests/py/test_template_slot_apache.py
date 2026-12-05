@@ -38,7 +38,10 @@ MODULES = Path("/usr/lib/apache2/modules")
 TEMPLATE = "vorlagen/zweite-wurzel"
 PROBE = "probe-84448.txt"
 PROBE_BYTES = b"Gegenprobe 84448: nicht gesperrt\n"
-APP_COPY = ["src", "bin", "scripts", "public", "composer.json"]
+APP_COPY = [
+    "src", "bin", "scripts", "public", "composer.json",
+    "pipeline-config",
+]
 
 
 def fetch(url):

@@ -18,6 +18,7 @@ use Symfony\Component\Process\Process;
 final class SetupTemplateNodeFeatureTest extends TestCase
 {
     private const CONFIG_DIR = 'src/resources/pipeline-config';
+    private const PIPELINE_DIR = 'pipeline-config';
     private const TEMPLATE = 'vorlagen/pruef';
     private const FIXTURE = __DIR__
         . '/../Setup/fixtures/template-node';
@@ -34,10 +35,12 @@ final class SetupTemplateNodeFeatureTest extends TestCase
             . bin2hex(random_bytes(6));
         $this->root = $this->base . '/app';
         $fs = new Filesystem();
-        $fs->mirror(
-            dirname(__DIR__, 3) . '/' . self::CONFIG_DIR,
-            $this->root . '/' . self::CONFIG_DIR
-        );
+        foreach ([self::CONFIG_DIR, self::PIPELINE_DIR] as $dir) {
+            $fs->mirror(
+                dirname(__DIR__, 3) . '/' . $dir,
+                $this->root . '/' . $dir
+            );
+        }
         $fs->mkdir($this->templateDir());
         $this->root = (string) realpath($this->root);
         $this->log = $this->base . '/npm.log';

@@ -31,6 +31,10 @@ abstract class ConsumerTestCase extends TestCase
      */
     protected const TEMPLATE_PATH = 'vorlage';
     protected const CONTENT_PATH = 'inhalt';
+    /** Werte der Testinstanz je Pipeline (Format <pipeline>.yaml). */
+    protected const INSTANCE_CONFIG = 'tests/instanz/dev.yaml';
+    /** Ort der versionierten Pipeline-Datei im Projekt. */
+    protected const PIPELINE_FILE = 'pipeline-config/dev.yaml';
 
     protected string $base;
     protected string $package;
@@ -103,8 +107,8 @@ abstract class ConsumerTestCase extends TestCase
 
     /**
      * Projekt mit der Testvorlage des Gerüsts (tests/vorlage) und den
-     * Inhalten und Werten der Testinstanz (tests/instanz) als
-     * .local/dev.yaml. Das Node-Werkzeug liegt nicht im Projekt,
+     * Inhalten und Werten der Testinstanz (tests/instanz), die Werte als
+     * pipeline-config/dev.yaml. Das Node-Werkzeug liegt nicht im Projekt,
      * sondern kommt aus dem installierten Paket (install()).
      *
      * @param array<string, mixed> $data composer.json des Repos
@@ -146,9 +150,15 @@ abstract class ConsumerTestCase extends TestCase
             $repo . '/tests/instanz/inhalt',
             $this->consumer . '/' . self::CONTENT_PATH
         );
-        $fs->copy(
-            $repo . '/tests/instanz/dev.yaml',
-            $this->consumer . '/.local/dev.yaml'
+        $this->copyInstanceConfig($this->consumer);
+    }
+
+    /** Werte der Testinstanz als pipeline-config/dev.yaml in $project. */
+    protected function copyInstanceConfig(string $project): void
+    {
+        (new Filesystem())->copy(
+            $this->repoRoot() . '/' . self::INSTANCE_CONFIG,
+            $project . '/' . self::PIPELINE_FILE
         );
     }
 

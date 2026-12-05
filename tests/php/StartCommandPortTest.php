@@ -16,6 +16,7 @@ use Symfony\Component\Filesystem\Filesystem;
 final class StartCommandPortTest extends TestCase
 {
     private const CONFIG_DIR = 'src/resources/pipeline-config';
+    private const PIPELINE_DIR = 'pipeline-config';
     private const SCRIPT = 'src/cli/py/dev/dev.py';
 
     private string $root;
@@ -25,10 +26,12 @@ final class StartCommandPortTest extends TestCase
         $this->root = sys_get_temp_dir() . '/start-command-'
             . bin2hex(random_bytes(6));
         $fs = new Filesystem();
-        $fs->mirror(
-            dirname(__DIR__, 2) . '/' . self::CONFIG_DIR,
-            $this->root . '/' . self::CONFIG_DIR
-        );
+        foreach ([self::CONFIG_DIR, self::PIPELINE_DIR] as $dir) {
+            $fs->mirror(
+                dirname(__DIR__, 2) . '/' . $dir,
+                $this->root . '/' . $dir
+            );
+        }
         $python = $this->root . '/.venv/bin/python';
         $fs->dumpFile(
             $python,

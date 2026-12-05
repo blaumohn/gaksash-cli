@@ -12,18 +12,11 @@ content:
   CONTENT_LANGS: "de,es"
 
 captcha:
-  CAPTCHA_TTL_SECONDS: 600
   CAPTCHA_MAX_GET: 20
-
-contact:
-  CONTACT_MAX_POST: 5
 
 mail:
   MAIL_TO_EMAIL: kontakt@beispiel.de
   MAIL_STDOUT: 1
-
-rate_limit:
-  RATE_LIMIT_WINDOW_SECONDS: 600
 
 smtp:
   SMTP_FROM_NAME: Lebenslauf

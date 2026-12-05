@@ -13,10 +13,10 @@ use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Build der Karriere-Vorlage mit getrennten Wurzeln: Die Paketwurzel
- * enthält nur die mitgelieferten Ressourcen (Pipeline-Konfiguration,
+ * enthält nur die mitgelieferten Ressourcen (Pipeline-Manifest,
  * Schemas, Assets, template-css.mjs) und das Node-Werkzeug
  * (node_modules, postcss.config.cjs), die Projektwurzel liegt daneben
- * und enthält Vorlage, Inhalte und .local. Der Build
+ * und enthält Vorlage, Inhalte, pipeline-config und .local. Der Build
  * läuft über den echten BuildCommand und CliContext(Paket, Projekt).
  */
 final class SeparateRootsFeatureTest extends TestCase
@@ -173,7 +173,8 @@ final class SeparateRootsFeatureTest extends TestCase
     }
 
     /**
-     * Vorlage samt fixtures unter TEMPLATE_PATH, .local/dev.yaml mit
+     * Vorlage samt fixtures unter TEMPLATE_PATH, pipeline-config/dev.yaml
+     * des Repos und .local/dev.yaml mit
      * TEMPLATE_PATH und CONTENT_PATH relativ zur Projektwurzel. Das
      * Node-Werkzeug liegt in der Paketwurzel.
      */
@@ -191,6 +192,10 @@ final class SeparateRootsFeatureTest extends TestCase
         $fs->copy(
             $this->repoRoot() . '/postcss.config.cjs',
             $this->package . '/postcss.config.cjs'
+        );
+        $fs->copy(
+            $this->repoRoot() . '/pipeline-config/dev.yaml',
+            $this->project . '/pipeline-config/dev.yaml'
         );
         $fs->dumpFile(
             $this->project . '/.local/dev.yaml',

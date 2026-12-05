@@ -13,7 +13,7 @@ use Symfony\Component\Filesystem\Filesystem;
  * Testvorlage des Gerüsts (tests/vorlage) mit Inhalten und Werten der
  * Testinstanz (tests/instanz). Der Code kommt aus dem Repo, die
  * Projektwurzel ist ein Temp-Ordner mit vorlage/, inhalt/ und
- * .local/dev.yaml; der Build schreibt nichts ins Repo.
+ * pipeline-config/dev.yaml; der Build schreibt nichts ins Repo.
  */
 final class TestvorlageFeatureTest extends TestCase
 {
@@ -42,7 +42,7 @@ final class TestvorlageFeatureTest extends TestCase
         );
         $fs->copy(
             $repo . '/tests/instanz/dev.yaml',
-            $this->project . '/.local/dev.yaml'
+            $this->project . '/pipeline-config/dev.yaml'
         );
         // Das Befehls-Programm lädt vendor/autoload.php des
         // Projekts.

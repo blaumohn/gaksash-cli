@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 APP_COPY = [
     "src",
+    "pipeline-config",
     "bin",
     "scripts",
     "public",
@@ -63,12 +64,14 @@ def make_project(base, template, local_yaml):
     """Projektwurzel ohne Code unter base/projekt.
 
     Nur Daten und Werkzeug: Vorlage unter template, var-Ordner,
-    .local/dev.yaml, public/ mit Probedatei, postcss.config.cjs und
-    Symlinks auf .venv und node_modules des Repos.
+    pipeline-config/ des Repos, .local/dev.yaml, public/ mit
+    Probedatei, postcss.config.cjs und Symlinks auf .venv und
+    node_modules des Repos.
     """
     project = Path(base) / "projekt"
     project.mkdir()
     _copy_dir("public", project)
+    _copy_dir("pipeline-config", project)
     probe = project / "public" / PROBE_NAME
     probe.write_text(PROBE_TEXT, encoding="utf-8")
     shutil.copy2(ROOT / "postcss.config.cjs", project)

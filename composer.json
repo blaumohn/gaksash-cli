@@ -14,7 +14,7 @@
   "require": {
     "php": "^8.2",
     "ext-dom": "*",
-    "pipeline-config-spec/lib": "dev-main@dev",
+    "pipeline-config-spec/lib": "dev-ki-dev-ziel-geruest@dev",
     "league/commonmark": "^2.7",
     "opis/json-schema": "^2.6.3",
     "slim/slim": "^4.12",

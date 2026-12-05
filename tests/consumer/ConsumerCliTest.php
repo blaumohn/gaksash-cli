@@ -310,6 +310,7 @@ final class ConsumerCliTest extends ConsumerTestCase
     private function assertOtherProjectRoot(): void
     {
         $other = $this->base . '/anderer';
+        $this->copyInstanceConfig($other);
 
         $process = $this->vendorCli(self::TEMPLATE_ROOT, $other);
 

@@ -12,6 +12,7 @@ use Symfony\Component\Yaml\Yaml;
 final class ConfigCommandTest extends TestCase
 {
     private const CONFIG_DIR = 'src/resources/pipeline-config';
+    private const PIPELINE_DIR = 'pipeline-config';
     private const MISSING_SITE_NAME =
         'Fehlende Pflicht-Variable: SITE_NAME';
     private const LOCAL_PROD = '/.local/prod.yaml';
@@ -265,16 +266,18 @@ final class ConfigCommandTest extends TestCase
         return $block;
     }
 
-    /** Temp-Root mit Kopie der Pipeline-Konfiguration. */
+    /** Temp-Root mit Kopie von Manifest und Pipeline-Dateien. */
     private function tempRoot(): string
     {
         $root = sys_get_temp_dir() . '/config-command-'
             . bin2hex(random_bytes(6));
         $this->tempRoots[] = $root;
-        (new Filesystem())->mirror(
-            $this->repoRoot() . '/' . self::CONFIG_DIR,
-            $root . '/' . self::CONFIG_DIR
-        );
+        foreach ([self::CONFIG_DIR, self::PIPELINE_DIR] as $dir) {
+            (new Filesystem())->mirror(
+                $this->repoRoot() . '/' . $dir,
+                $root . '/' . $dir
+            );
+        }
         return $root;
     }
 

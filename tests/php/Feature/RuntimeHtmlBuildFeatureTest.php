@@ -311,7 +311,7 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
     /** @param array<string, string> $values */
     private function configure(array $values): void
     {
-        $file = $this->root . '/src/resources/pipeline-config/dev.yaml';
+        $file = $this->pipelineFile('dev');
         $yaml = (string) file_get_contents($file);
         foreach ($values as $key => $value) {
             $yaml = (string) preg_replace(
@@ -324,10 +324,7 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
             self::assertSame(1, $count, $key);
         }
         file_put_contents($file, $yaml);
-        $config = new PipelineConfig(
-            $this->root,
-            'src/resources/pipeline-config'
-        );
+        $config = $this->pipelineConfig();
         $config->compile('dev', 'runtime');
     }
 

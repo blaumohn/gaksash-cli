@@ -21,6 +21,7 @@ use Symfony\Component\Process\Process;
 final class SetupRootsTest extends TestCase
 {
     private const CONFIG_DIR = 'src/resources/pipeline-config';
+    private const PIPELINE_DIR = 'pipeline-config';
     private const TEMPLATE = 'vorlagen/pruef';
 
     private string $base;
@@ -37,6 +38,10 @@ final class SetupRootsTest extends TestCase
         $fs->mirror(
             dirname(__DIR__, 3) . '/' . self::CONFIG_DIR,
             $base . '/paket/' . self::CONFIG_DIR
+        );
+        $fs->mirror(
+            dirname(__DIR__, 3) . '/' . self::PIPELINE_DIR,
+            $base . '/projekt/' . self::PIPELINE_DIR
         );
         $fs->mkdir($base . '/projekt/' . self::TEMPLATE);
         $this->base = (string) realpath($base);

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Cli\Command\BasePipelineCommand;
 use App\Cli\ConfigValues;
 use Vorlage\Karriere\Site\ErrorRenderer;
 use Vorlage\Karriere\Site\LangSelectRenderer;
@@ -23,6 +24,8 @@ abstract class FeatureTestCase extends TestCase
 {
     /** Vorlagenwahl der versionierten Pipeline-Dateien. */
     protected const TEMPLATE_PATH = 'vorlagen/karriere';
+    /** Ordner der <pipeline>.yaml der Instanz im Test-Root. */
+    protected const PIPELINE_DIR = BasePipelineCommand::INSTANCE_CONFIG_DIR;
 
     protected string $root;
 
@@ -32,6 +35,10 @@ abstract class FeatureTestCase extends TestCase
         $this->copyDir(
             $this->configSourceDir(),
             $this->root . '/src/resources/pipeline-config'
+        );
+        $this->copyDir(
+            $this->projectRoot() . '/' . self::PIPELINE_DIR,
+            $this->root . '/' . self::PIPELINE_DIR
         );
         $this->copyTemplate(['fixtures']);
         $this->copyDir(
@@ -295,8 +302,23 @@ abstract class FeatureTestCase extends TestCase
 
     private function compileConfig(): void
     {
-        $configService = new PipelineConfig($this->root, 'src/resources/pipeline-config');
-        $configService->compile('dev', 'runtime');
+        $this->pipelineConfig()->compile('dev', 'runtime');
+    }
+
+    /** Manifest wie im Paket, <pipeline>.yaml und .local im Test-Root. */
+    protected function pipelineConfig(): PipelineConfig
+    {
+        return new PipelineConfig(
+            $this->root,
+            'src/resources/pipeline-config',
+            self::PIPELINE_DIR
+        );
+    }
+
+    /** Versionierte Pipeline-Datei im Test-Root. */
+    protected function pipelineFile(string $pipeline): string
+    {
+        return $this->root . '/' . self::PIPELINE_DIR . '/' . $pipeline . '.yaml';
     }
 
     private function buildIpSaltService(): IpSaltService

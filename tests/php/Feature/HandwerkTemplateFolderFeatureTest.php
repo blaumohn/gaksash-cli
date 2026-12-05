@@ -91,6 +91,10 @@ final class HandwerkTemplateFolderFeatureTest extends TestCase
                 : $fs->copy($path, $target . '/' . $item);
         }
         $fs->symlink($this->modules(), $target . '/node_modules');
+        $fs->copy(
+            $this->repoRoot() . '/pipeline-config/dev.yaml',
+            $project . '/pipeline-config/dev.yaml'
+        );
         $fs->dumpFile(
             $project . '/.local/dev.yaml',
             "app:\n  TEMPLATE_PATH: {$template}\n"

@@ -1,3 +1,7 @@
+# Manifest des Gerüsts. Die Werte je Pipeline nennt die Instanz:
+# <Projektwurzel>/pipeline-config/<pipeline>.yaml (versioniert) und
+# <Projektwurzel>/.local/<pipeline>.yaml (Geheimnisse, überschreibt).
+# default gilt nur, wenn die Instanz keinen Wert nennt.
 variable-groups:
   app:
     APP_BASE_PATH:
@@ -45,7 +49,7 @@ variable-groups:
       meta:
         desc: "Anzeigename der Site, den Vorlagen zeigen, z. B. in der Kopfzeile"
         notes: >-
-          Wert je Pipeline. dev und preview tragen einen Demo-Wert im Repo;
+          Wert je Pipeline aus pipeline-config/<pipeline>.yaml der Instanz;
           der prod-Wert kommt nur aus .local/prod.yaml, der CLI oder der
           GitHub-Umgebungsvariable SITE_NAME. Nicht mit name_kurz aus dem
           Inhalt einer Vorlage oder mit SMTP_FROM_NAME verwechseln.
@@ -71,6 +75,7 @@ variable-groups:
 
   captcha:
     CAPTCHA_TTL_SECONDS:
+      default: "600"
       meta:
         desc: "Gültigkeitsdauer eines Captcha-Tokens in Sekunden"
         notes: >-
@@ -78,12 +83,14 @@ variable-groups:
           noch gültige Captchas nicht vorzeitig entfernen soll.
         example: "600"
     CAPTCHA_MAX_GET:
+      default: "10"
       meta:
         desc: "Maximale Captcha-Anfragen pro Zeitfenster"
         example: "5"
 
   contact:
     CONTACT_MAX_POST:
+      default: "5"
       meta:
         desc: "Maximale Kontaktformular-Absendungen pro Zeitfenster"
         example: "3"
@@ -106,6 +113,7 @@ variable-groups:
 
   rate_limit:
     RATE_LIMIT_WINDOW_SECONDS:
+      default: "600"
       meta:
         desc: "Länge des Rate-Limit-Zeitfensters in Sekunden"
         example: "600"

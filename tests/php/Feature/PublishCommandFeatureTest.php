@@ -36,10 +36,7 @@ final class PublishCommandFeatureTest extends FeatureTestCase
             '--overrides' => json_encode(['CONTENT_PATH' => 'inhalt']),
         ]);
 
-        $configured = (new PipelineConfig(
-            $this->root,
-            'src/resources/pipeline-config'
-        ))->values('dev', 'runtime');
+        $configured = $this->pipelineConfig()->values('dev', 'runtime');
 
         self::assertSame(0, $exitCode, $tester->getDisplay());
         self::assertFileExists($this->root . self::SEEN);

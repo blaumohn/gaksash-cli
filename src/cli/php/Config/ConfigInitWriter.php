@@ -2,6 +2,7 @@
 
 namespace App\Cli\Config;
 
+use App\Cli\Command\BasePipelineCommand;
 use Symfony\Component\Filesystem\Path;
 
 final class ConfigInitWriter
@@ -15,7 +16,7 @@ final class ConfigInitWriter
     {
         $target = $this->targetPath($pipeline);
         $this->assertTargetMissing($pipeline, $target);
-        $this->writeFile($target, $groupedMissing);
+        $this->writeFile($target, $this->render($pipeline, $groupedMissing));
         return $target;
     }
 
@@ -37,22 +38,27 @@ final class ConfigInitWriter
         }
     }
 
-    /** @param array<string, array<string, array{desc?: ?string, notes?: ?string, example?: ?string}>> $groupedMissing */
-    private function writeFile(string $target, array $groupedMissing): void
+    private function writeFile(string $target, string $content): void
     {
         $dir = dirname($target);
         if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
             throw new \RuntimeException("Verzeichnis konnte nicht angelegt werden: {$dir}");
         }
-        if (file_put_contents($target, $this->render($groupedMissing)) === false) {
+        if (file_put_contents($target, $content) === false) {
             throw new \RuntimeException("Schreiben fehlgeschlagen: {$target}");
         }
     }
 
     /** @param array<string, array<string, array{desc?: ?string, notes?: ?string, example?: ?string}>> $groupedMissing */
-    private function render(array $groupedMissing): string
+    private function render(string $pipeline, array $groupedMissing): string
     {
-        $lines = [];
+        $pipelineFile = BasePipelineCommand::INSTANCE_CONFIG_DIR
+            . '/' . $pipeline . '.yaml';
+        $lines = [
+            '# Offene Werte der Pipeline ' . $pipeline . '.',
+            '# Versionierbare Werte gehören nach ' . $pipelineFile . ',',
+            '# Geheimnisse hierher.',
+        ];
         foreach ($groupedMissing as $group => $vars) {
             $lines[] = $group . ':';
             foreach ($vars as $var => $meta) {

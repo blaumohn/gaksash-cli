@@ -1,9 +1,19 @@
-# Werte der Testinstanz für die Pipeline dev (Format .local/dev.yaml).
-# Pfade relativ zur Projektwurzel des Verbrauchers.
+# Werte der Testinstanz für die Pipeline dev (Format
+# pipeline-config/dev.yaml der Instanz). Pfade relativ zur
+# Projektwurzel des Verbrauchers. Standardwerte des Manifests fehlen
+# hier absichtlich.
 app:
+  APP_BASE_PATH: "/"
   TEMPLATE_PATH: vorlage
+  TRUST_PROXY: 0
+  APP_LOG_CHANNEL: stderr
 site:
   SITE_NAME: Testinstanz
 content:
   CONTENT_PATH: inhalt
   CONTENT_LANGS: "de,en"
+mail:
+  MAIL_TO_EMAIL: kontakt@example.invalid
+  MAIL_STDOUT: 1
+smtp:
+  SMTP_FROM_NAME: Testinstanz

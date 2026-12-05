@@ -34,6 +34,10 @@ final class ConfigInitWriterTest extends TestCase
 
         self::assertSame($this->root . '/.local/preview.yaml', $target);
         $content = file_get_contents($target);
+        self::assertStringContainsString(
+            '# Versionierbare Werte gehören nach pipeline-config/preview.yaml,',
+            $content
+        );
         self::assertStringContainsString('sftp:', $content);
         self::assertStringContainsString('  # SFTP-Host', $content);
         self::assertStringContainsString('  # Beispiel: sftp.example.invalid', $content);

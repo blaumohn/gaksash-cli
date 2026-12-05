@@ -31,7 +31,7 @@ final class PipelineCommandConfigTest extends TestCase
     public function testBuildPhaseCliOverrideIsAccepted(): void
     {
         $rootPath = dirname(__DIR__, 2);
-        $service = new PipelineConfig($rootPath, 'src/resources/pipeline-config');
+        $service = new PipelineConfig($rootPath, 'src/resources/pipeline-config', 'pipeline-config');
 
         $report = $service->describe('dev', 'build', [
             'APP_BASE_PATH' => '/test-path',
@@ -73,7 +73,11 @@ final class PipelineCommandConfigTest extends TestCase
             '--phase'  => 'runtime',
         ]);
 
-        $configured = (new PipelineConfig($this->context()->projectRoot(), 'src/resources/pipeline-config'))
+        $configured = (new PipelineConfig(
+            $this->context()->projectRoot(),
+            'src/resources/pipeline-config',
+            'pipeline-config'
+        ))
             ->values('dev', 'runtime');
 
         self::assertSame(0, $exitCode);

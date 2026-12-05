@@ -282,8 +282,7 @@ final class ContactHtmlFeatureTest extends FeatureTestCase
     /** Setzt einen Wert in dev.yaml des Test-Roots, kompiliert neu. */
     private function compileWith(string $key, string $value): void
     {
-        $dir = $this->root . '/src/resources/pipeline-config';
-        $file = $dir . '/dev.yaml';
+        $file = $this->pipelineFile('dev');
         $yaml = (string) file_get_contents($file);
         $patched = preg_replace(
             '/^(\s*' . preg_quote($key, '/') . ':\s*).*$/m',
@@ -294,10 +293,7 @@ final class ContactHtmlFeatureTest extends FeatureTestCase
         );
         self::assertSame(1, $count);
         file_put_contents($file, (string) $patched);
-        $config = new PipelineConfig(
-            $this->root,
-            'src/resources/pipeline-config'
-        );
+        $config = $this->pipelineConfig();
         $config->compile('dev', 'runtime');
     }
 

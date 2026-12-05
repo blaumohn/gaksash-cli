@@ -96,6 +96,13 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 - Regelt: Welche Variablen es gibt, in welcher Phase (setup, build, runtime,
   deploy) sie gelten und welche Pipeline (dev, preview, prod) sie braucht.
+  Das Gerüst-Paket liefert nur das Manifest mit Standardwerten für reine
+  Mechanik (CAPTCHA_TTL_SECONDS 600, CAPTCHA_MAX_GET 10, CONTACT_MAX_POST
+  5, RATE_LIMIT_WINDOW_SECONDS 600); alle übrigen Werte nennt die Instanz
+  in pipeline-config/<pipeline>.yaml der Projektwurzel (versioniert) und
+  in .local/<pipeline>.yaml (Geheimnisse, überschreibt die Pipeline-Datei).
+  Fehlt ein Pflichtwert, endet der Befehl mit „Fehlende Pflicht-Variable“
+  und dem Namen. Bis zum Schnitt ist das Repo selbst die Karriere-Instanz.
   TEMPLATE_PATH wählt für setup, build und runtime die Vorlagenwurzel:
   relativer Verzeichnispfad im App-Root außerhalb von public/, ohne
   Standardwert; dev, preview und prod wählen die mitgelieferte Vorlage
@@ -168,10 +175,11 @@ die CI-Geheimnisse und das Deploy-Ziel.
   Skript mit Exit 1 und lässt composer.json unverändert.
 - Stand: gebaut
 - Beleg:
-  - Code: `src/resources/pipeline-config/manifest.yaml`,
-    `src/resources/pipeline-config/dev.yaml`,
-    `src/resources/pipeline-config/preview.yaml`,
-    `src/resources/pipeline-config/prod.yaml`; Paket pipeline-config-spec/lib
+  - Code: Manifest mit Standardwerten im Paket
+    `src/resources/pipeline-config/manifest.yaml`; Werte der Instanz in
+    `pipeline-config/dev.yaml`, `pipeline-config/preview.yaml`,
+    `pipeline-config/prod.yaml` (Projektwurzel), Geheimnisse in
+    .local/<pipeline>.yaml; Paket pipeline-config-spec/lib
     in `composer.json`.
     Auflösung der Vorlagenwurzel in `src/Http/TemplateRoot.php`,
     Node-Abhängigkeiten der Vorlage in
