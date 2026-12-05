@@ -39,7 +39,8 @@
       "App\\Content\\": "src/content/",
       "App\\Http\\": "src/Http/",
       "App\\Cli\\": "src/cli/php/",
-      "App\\Cli\\Shared\\": "src/cli/php/shared/"
+      "App\\Cli\\Shared\\": "src/cli/php/shared/",
+      "App\\Testing\\": "src/Testing/"
     }
   },
   "config": {
@@ -95,9 +96,11 @@
     "qa:tooling": "npm --prefix . run qa:tooling",
     "test": [
       "@test:php",
+      "@test:vorlagen",
       "@test:python"
     ],
     "test:php": "phpunit",
+    "test:vorlagen": "sh scripts/test-vorlagen.sh",
     "test:python": ".venv/bin/python -m pytest tests/py",
     "test:consumer": [
       "Composer\\Config::disableProcessTimeout",

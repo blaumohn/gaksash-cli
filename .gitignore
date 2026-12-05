@@ -3,7 +3,7 @@ AGENTS.md
 /public/*
 !/public/index.php
 !/public/.htaccess
-/.phpunit.result.cache
+.phpunit.result.cache
 /.venv/
 /test-results/
 **/__pycache__/

@@ -11,6 +11,8 @@ use App\Http\Contact\ContactMessages;
 use App\Http\ErrorHandler;
 use App\Http\Lang\ErrorTexts;
 use App\Http\View\HtmlRuntimePageView;
+use App\Testing\FeatureTestCase;
+use App\Testing\TemplateDeps;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PipelineConfigSpec\PipelineConfig;
 use Psr\Http\Message\ResponseInterface;
@@ -30,7 +32,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 final class HandwerkRuntimeFeatureTest extends FeatureTestCase
 {
     private const HANDWERK = 'vorlagen/handwerk';
-    private const SKIPPED = ['node_modules', '.astro', 'dist'];
+    private const SKIPPED = ['node_modules', '.astro', 'dist', 'tests'];
     private const SETUP_HINT = 'einmal vorab: .venv/bin/python'
         . ' scripts/site.py vorlagen/handwerk/demo-site setup preview'
         . ' (cli setup, npm ci in vorlagen/handwerk)';
@@ -40,17 +42,31 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
     /** Ordner mit var/cache/html und public/ des Builds der Klasse. */
     private static ?string $snapshot = null;
 
-    protected function setUp(): void
+    protected function templatePath(): string
     {
-        parent::setUp();
-        $modules = $this->projectRoot() . '/' . self::HANDWERK
-            . '/node_modules';
+        return self::HANDWERK;
+    }
+
+    protected function templateSource(): string
+    {
+        return VORLAGE_ROOT;
+    }
+
+    /** Kopie ohne Build-Reste; node_modules als Symlink. */
+    protected function installTemplate(): void
+    {
+        $modules = $this->projectTemplateRoot() . '/node_modules';
         TemplateDeps::require(
             $modules,
             self::HANDWERK . '/node_modules',
             self::SETUP_HINT
         );
         $this->copyHandwerk($modules);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
         $this->configure([
             'TEMPLATE_PATH' => self::HANDWERK,
             'CONTENT_PATH' => self::HANDWERK . '/fixtures',
@@ -474,7 +490,7 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
     /** Vorlage ohne node_modules, .astro und dist; node_modules als Symlink. */
     private function copyHandwerk(string $modules): void
     {
-        $source = $this->projectRoot() . '/' . self::HANDWERK;
+        $source = $this->projectTemplateRoot();
         $target = $this->handwerkRoot();
         foreach (scandir($source) ?: [] as $item) {
             $skip = array_merge(['.', '..'], self::SKIPPED);
@@ -546,7 +562,7 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
         $this->copyDir($snapshot . '/public', $this->root . '/public');
     }
 
-    /** Leert var/cache/html (Karriere-Fragmente aus FeatureTestCase). */
+    /** Leert var/cache/html. */
     private function clearHtml(): void
     {
         self::removeTree($this->html(''));

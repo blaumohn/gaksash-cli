@@ -163,7 +163,12 @@ final class BlogFeatureTest extends FeatureTestCase
         mkdir($blogDir, 0775, true);
         $post = 'blog-beispiel.yaml';
         copy(
-            Path::join($this->projectRoot(), $fixtures, 'blog', $post),
+            Path::join(
+                $this->projectTemplateRoot(),
+                'fixtures',
+                'blog',
+                $post
+            ),
             Path::join($blogDir, $post)
         );
 

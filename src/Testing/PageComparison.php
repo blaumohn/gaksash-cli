@@ -2,6 +2,16 @@
 
 declare(strict_types=1);
 
+namespace App\Testing;
+
+use DOMDocument;
+use DOMElement;
+use DOMNode;
+use DOMNodeList;
+use DOMXPath;
+use InvalidArgumentException;
+use LogicException;
+
 /**
  * Vergleicht zwei gebaute Fassungen derselben Seite nach
  * Sprachattribut, Titel, Überschriften, Linkzielen und sichtbarem

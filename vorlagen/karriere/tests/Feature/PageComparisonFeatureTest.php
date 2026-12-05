@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Cli\CliContext;
+use App\Testing\PageComparison;
 use App\Cli\Command\BuildCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -519,7 +520,7 @@ final class PageComparisonFeatureTest extends FeatureTestCase
             );
         }
         $this->copyTree(
-            $this->projectRoot() . '/vorlagen/karriere/contact',
+            $this->projectTemplateRoot() . '/contact',
             $this->root . '/vorlagen/karriere/contact'
         );
     }

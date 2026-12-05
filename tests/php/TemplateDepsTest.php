@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Testing\TemplateDeps;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\SkippedTest;
 use PHPUnit\Framework\TestCase;

@@ -98,6 +98,6 @@ final class SiteHeaderRendererTest extends TestCase
 
     private function templateRoot(): string
     {
-        return dirname(__DIR__, 2) . '/vorlagen/karriere';
+        return VORLAGE_ROOT;
     }
 }

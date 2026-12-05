@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Cli\CliContext;
 use App\Cli\Command\BuildCommand;
+use App\Testing\Package;
+use App\Testing\TemplateDeps;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
@@ -19,7 +21,7 @@ final class HandwerkTemplateFolderFeatureTest extends TestCase
 {
     private const HANDWERK = 'vorlagen/handwerk';
     private const OTHER = 'eigene/werkstatt';
-    private const SKIPPED = ['node_modules', '.astro', 'dist'];
+    private const SKIPPED = ['node_modules', '.astro', 'dist', 'tests'];
     private const OUTPUT_DIRS = ['var/cache/html', 'public'];
     private const SETUP_HINT = 'einmal vorab: .venv/bin/python'
         . ' scripts/site.py vorlagen/handwerk/demo-site setup preview'
@@ -65,7 +67,7 @@ final class HandwerkTemplateFolderFeatureTest extends TestCase
         $project = $this->base . '/' . $name;
         $this->createProject($project, $template);
         $tester = new CommandTester(new BuildCommand(
-            new CliContext($this->repoRoot(), $project)
+            new CliContext(Package::root(), $project)
         ));
         $exitCode = $tester->execute([
             'pipeline' => 'dev',
@@ -80,7 +82,7 @@ final class HandwerkTemplateFolderFeatureTest extends TestCase
         string $template
     ): void {
         $fs = new Filesystem();
-        $source = $this->repoRoot() . '/' . self::HANDWERK;
+        $source = VORLAGE_ROOT;
         $target = $project . '/' . $template;
         $fs->mkdir($target);
         $skip = array_merge(['.', '..'], self::SKIPPED);
@@ -92,7 +94,7 @@ final class HandwerkTemplateFolderFeatureTest extends TestCase
         }
         $fs->symlink($this->modules(), $target . '/node_modules');
         $fs->copy(
-            $this->repoRoot() . '/pipeline-config/dev.yaml',
+            Package::root() . '/pipeline-config/dev.yaml',
             $project . '/pipeline-config/dev.yaml'
         );
         $fs->dumpFile(
@@ -127,12 +129,6 @@ final class HandwerkTemplateFolderFeatureTest extends TestCase
 
     private function modules(): string
     {
-        return $this->repoRoot() . '/' . self::HANDWERK
-            . '/node_modules';
-    }
-
-    private function repoRoot(): string
-    {
-        return dirname(__DIR__, 3);
+        return VORLAGE_ROOT . '/node_modules';
     }
 }

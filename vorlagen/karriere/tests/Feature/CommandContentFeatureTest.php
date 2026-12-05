@@ -28,17 +28,17 @@ use Vorlage\Karriere\Site\SiteHeaderRenderer;
  */
 final class CommandContentFeatureTest extends FeatureTestCase
 {
-    private const FIXTURE = 'tests/php/Feature/fixtures/'
+    private const FIXTURE = 'tests/Feature/fixtures/'
         . 'command-builder/write-outputs.php';
     private const OUTPUTS = [
         'command-fixture/{lang}.txt',
         'command-fixture/all.txt',
     ];
     private const CONTENT_DIRS = [
-        'vorlagen/karriere/fixtures/blog',
-        'vorlagen/karriere/fixtures/home',
-        'vorlagen/karriere/fixtures/lebenslauf',
-        'vorlagen/karriere/contact',
+        'fixtures/blog',
+        'fixtures/home',
+        'fixtures/lebenslauf',
+        'contact',
     ];
     private const RENDERERS_BEFORE = [
         SiteHeaderRenderer::class,
@@ -65,7 +65,7 @@ final class CommandContentFeatureTest extends FeatureTestCase
         parent::setUp();
         $target = $this->root . '/' . self::FIXTURE;
         is_dir(dirname($target)) || mkdir(dirname($target), 0775, true);
-        copy($this->projectRoot() . '/' . self::FIXTURE, $target);
+        copy(VORLAGE_ROOT . '/' . self::FIXTURE, $target);
         $this->copyDemoContent();
         $this->writeSchema(self::SCHEMA, [
             'type' => 'object',
@@ -550,8 +550,8 @@ final class CommandContentFeatureTest extends FeatureTestCase
     {
         foreach (self::CONTENT_DIRS as $dir) {
             $this->copyTree(
-                $this->projectRoot() . '/' . $dir,
-                $this->root . '/' . $dir
+                $this->projectTemplateRoot() . '/' . $dir,
+                $this->templateRoot() . '/' . $dir
             );
         }
     }

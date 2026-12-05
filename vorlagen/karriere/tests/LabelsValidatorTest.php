@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Cli\ConfigValues;
+use App\Testing\Package;
 use App\Cli\Site\LabelsValidator;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -16,8 +17,8 @@ final class LabelsValidatorTest extends TestCase
     {
         $validator = new LabelsValidator(
             new ConfigValues([]),
-            dirname(__DIR__, 2),
-            dirname(__DIR__, 2) . '/vorlagen/karriere'
+            Package::root(),
+            VORLAGE_ROOT
         );
         $output = new BufferedOutput();
 
@@ -28,7 +29,7 @@ final class LabelsValidatorTest extends TestCase
 
     public function testLabelsWithoutBlogAreInvalid(): void
     {
-        $source = dirname(__DIR__, 2) . self::BUILD_DIR;
+        $source = VORLAGE_ROOT . '/build';
         $suffix = '/labels-' . bin2hex(random_bytes(8));
         $root = sys_get_temp_dir() . $suffix;
         $buildDir = $root . self::BUILD_DIR;

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Cli\ConfigValues;
+use App\Testing\Package;
 use Vorlage\Karriere\Site\CvContentRenderer;
 use Vorlage\Karriere\Contact\ContactContent;
 use Vorlage\Karriere\Cv\CvContent;
@@ -206,25 +207,22 @@ final class CvContentRendererTest extends TestCase
     {
         return new CvContentRenderer(
             new ConfigValues(['APP_BASE_PATH' => '/']),
-            $this->projectRoot(),
-            $this->projectRoot() . '/vorlagen/karriere'
+            Package::root(),
+            VORLAGE_ROOT
         );
-    }
-
-    private function projectRoot(): string
-    {
-        return dirname(__DIR__, 2);
     }
 
     private function validFixturePath(): string
     {
-        return dirname(__DIR__, 2) . '/vorlagen/karriere/fixtures/lebenslauf/daten-demo.yaml';
+        return VORLAGE_ROOT
+            . '/fixtures/lebenslauf/daten-demo.yaml';
     }
 
     private function contactData(): array
     {
         return Yaml::parseFile(
-            dirname(__DIR__, 2) . '/vorlagen/karriere/fixtures/lebenslauf/kontaktdaten.yaml'
+            VORLAGE_ROOT
+                . '/fixtures/lebenslauf/kontaktdaten.yaml'
         );
     }
 

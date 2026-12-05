@@ -193,7 +193,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
   - Test: `tests/php/ConfigCompiledTest.php`, `tests/php/ConfigCommandTest.php`,
     `tests/php/PipelineCommandConfigTest.php`, `tests/php/TemplateRootTest.php`,
     `tests/php/Feature/TemplateRootFeatureTest.php`,
-    `tests/php/SiteHeaderRendererTest.php`,
+    `vorlagen/karriere/tests/SiteHeaderRendererTest.php`,
     `tests/php/Setup/TemplateNodeDependenciesTest.php`,
     `tests/php/Feature/SetupTemplateNodeFeatureTest.php`,
     `tests/py/test_site_wrapper.py` mit der Test-Site
@@ -355,7 +355,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
     Artefakt `tests/py/test_verify_artifact.py`.
     `tests/php/SiteHtmlCacheTest.php` prüft nur den Cache. Ende-zu-Ende-Belege:
     `tests/php/Feature/CvFeatureTest.php`, `tests/php/Feature/HomeFeatureTest.php`,
-    `tests/php/Feature/BlogFeatureTest.php`.
+    `vorlagen/karriere/tests/Feature/BlogFeatureTest.php`.
 
 ### V3 Inhalt
 
@@ -378,8 +378,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/cli/php/Site/BuildPlan.php`; Aufrufer
     `src/cli/php/Command/BuildCommand.php`.
   - Test: `tests/php/SchemaValidatorTest.php`,
-    `tests/php/BaseSchemaValidatorTest.php`, `tests/php/LabelsValidatorTest.php`,
-    `tests/php/Feature/CommandContentFeatureTest.php`
+    `tests/php/BaseSchemaValidatorTest.php`,
+    `vorlagen/karriere/tests/LabelsValidatorTest.php`,
+    `vorlagen/karriere/tests/Feature/CommandContentFeatureTest.php`
 
 ### V4 Site-Definition
 
@@ -573,7 +574,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
   - Test: `tests/php/Feature/BuildPlanFeatureTest.php`,
     `tests/php/Feature/BuildPlanWatchFeatureTest.php`,
     `tests/php/Feature/CommandBuilderFeatureTest.php`,
-    `tests/php/Feature/CommandContentFeatureTest.php`,
+    `vorlagen/karriere/tests/Feature/CommandContentFeatureTest.php`,
     `tests/php/Feature/SiteDefinitionFeatureTest.php`,
     `tests/php/Feature/PageDeliveryFeatureTest.php`,
     `tests/php/Feature/ContactRouteFeatureTest.php`,
@@ -688,13 +689,13 @@ ein Ausblick.
 - Demo-Site: dieselbe Suite composer test; sie prüft Gerüst und beide
   Vorlagen, ein eigener Testbefehl je Site entfällt.
 - Die Tests der Handwerk-Vorlage mit echtem Build
-  (`tests/php/Feature/HandwerkRuntimeFeatureTest.php`,
+  (`vorlagen/handwerk/tests/Feature/HandwerkRuntimeFeatureTest.php`,
   `tests/py/test_handwerk_demo.py`) brauchen
   vorlagen/handwerk/node_modules aus dem Einrichten der Demo-Site.
   Fehlt der Ordner, werden sie lokal mit Grund übersprungen; mit
   CI_REQUIRE_TEMPLATE_DEPS=1, das der Dev-Lauf der CI setzt, schlagen
   sie stattdessen fehl.
-- Beleg: `tests/php/Support/TemplateDeps.php`,
+- Beleg: `src/Testing/TemplateDeps.php`,
   `tests/py/template_deps.py`; Test: `tests/php/TemplateDepsTest.php`,
   `tests/py/test_template_deps.py`
 
