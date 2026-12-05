@@ -28,7 +28,7 @@ final class ContactMessagesTest extends TestCase
             ['name' => 'note', 'type' => 'textarea'],
             ['name' => 'phone', 'type' => 'text'],
         ]);
-        $data = $this->karriereData();
+        $data = $this->testvorlageData();
         $data['mail'] = [
             'subject' => 'Rückruf {phone}',
             'labels' => ['note' => 'Notiz', 'phone' => 'Telefon'],
@@ -49,7 +49,7 @@ final class ContactMessagesTest extends TestCase
 
     public function testMissingLanguageNamesKeyLanguageAndFile(): void
     {
-        $data = $this->karriereData();
+        $data = $this->testvorlageData();
         unset($data['messages']['invalid']['es']);
 
         $message = $this->loadError($data);
@@ -61,7 +61,7 @@ final class ContactMessagesTest extends TestCase
 
     public function testMissingMailLabelNamesFieldAndFile(): void
     {
-        $data = $this->karriereData();
+        $data = $this->testvorlageData();
         unset($data['mail']['labels']['email']);
 
         $message = $this->loadError($data);
@@ -72,7 +72,7 @@ final class ContactMessagesTest extends TestCase
 
     public function testUnknownPlaceholderNamesItAndFile(): void
     {
-        $data = $this->karriereData();
+        $data = $this->testvorlageData();
         $data['mail']['subject'] = 'Neue Nachricht von {vorname}';
 
         $message = $this->loadError($data);
@@ -94,24 +94,24 @@ final class ContactMessagesTest extends TestCase
         ContactMessages::load(
             $root,
             self::projectRoot(),
-            $this->karriereForm(),
+            $this->testvorlageForm(),
             self::LANGS
         );
     }
 
-    private function karriereForm(): ContactForm
+    private function testvorlageForm(): ContactForm
     {
         return ContactForm::load(
-            self::karriereRoot(),
+            self::testvorlageRoot(),
             self::projectRoot()
         );
     }
 
     /** @return array<string, mixed> */
-    private function karriereData(): array
+    private function testvorlageData(): array
     {
         return Yaml::parseFile(
-            self::karriereRoot() . '/contact/contact.yaml'
+            self::testvorlageRoot() . '/contact/contact.yaml'
         );
     }
 
@@ -124,7 +124,7 @@ final class ContactMessagesTest extends TestCase
             ContactMessages::load(
                 $root,
                 self::projectRoot(),
-                $this->karriereForm(),
+                $this->testvorlageForm(),
                 self::LANGS
             );
         } catch (RuntimeException $e) {
@@ -165,9 +165,9 @@ final class ContactMessagesTest extends TestCase
         return $this->tmp;
     }
 
-    private static function karriereRoot(): string
+    private static function testvorlageRoot(): string
     {
-        return self::projectRoot() . '/vorlagen/karriere';
+        return self::projectRoot() . '/tests/vorlage';
     }
 
     private static function projectRoot(): string

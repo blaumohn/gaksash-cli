@@ -1,12 +1,32 @@
 # Meldungen des Kontakt-Moduls und Mail an den Betreiber.
 # Schema des Gerüsts: src/resources/schemas/contact-messages.schema.json
 messages:
-  title: { de: Kontakt, en: Contact }
-  invalid: { de: Felder ausfüllen., en: Fill in all fields. }
-  session_expired: { de: Erneut absenden., en: Submit again. }
-  send_failed: { de: Versand fehlgeschlagen., en: Sending failed. }
-  rate_limited_title: { de: Zu viele Anfragen, en: Too many requests }
-  rate_limited_text: { de: Bitte später erneut., en: Please try later. }
+  title: { de: Kontakt, en: Contact, es: Contacto, pt: Contato }
+  invalid:
+    de: Felder ausfüllen.
+    en: Fill in all fields.
+    es: Rellene los campos.
+    pt: Preencha os campos.
+  session_expired:
+    de: Erneut absenden.
+    en: Submit again.
+    es: Envíe de nuevo.
+    pt: Envie novamente.
+  send_failed:
+    de: Versand fehlgeschlagen.
+    en: Sending failed.
+    es: El envío falló.
+    pt: O envio falhou.
+  rate_limited_title:
+    de: Zu viele Anfragen
+    en: Too many requests
+    es: Demasiadas solicitudes
+    pt: Demasiados pedidos
+  rate_limited_text:
+    de: Bitte später erneut.
+    en: Please try later.
+    es: Inténtelo más tarde.
+    pt: Tente mais tarde.
 mail:
   subject: Testnachricht von {name}
   labels:

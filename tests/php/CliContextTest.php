@@ -144,7 +144,7 @@ final class CliContextTest extends TestCase
         string|false $projectRoot
     ): void {
         $process = $this->runTemplateRoot(
-            'vorlagen/karriere',
+            'tests/vorlage',
             $projectRoot
         );
 
@@ -154,7 +154,7 @@ final class CliContextTest extends TestCase
             $process->getErrorOutput()
         );
         self::assertSame(
-            dirname(__DIR__, 2) . "/vorlagen/karriere\n",
+            dirname(__DIR__, 2) . "/tests/vorlage\n",
             $process->getOutput()
         );
         self::assertSame('', $process->getErrorOutput());

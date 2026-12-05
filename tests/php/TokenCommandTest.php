@@ -51,7 +51,7 @@ final class TokenCommandTest extends TestCase
     public function testAddsTokensLocallyForDevPipeline(): void
     {
         $root = $this->makeTempRoot();
-        file_put_contents($root . '/var/cache/html/cv-private-default.de.html', '<html/>');
+        file_put_contents($root . '/var/cache/html/privat-default.de.html', '<html/>');
 
         $tester = $this->testerForRoot($root);
         $exitCode = $tester->execute([
@@ -86,7 +86,7 @@ final class TokenCommandTest extends TestCase
     public function testAddIsAdditiveAcrossInvocations(): void
     {
         $root = $this->makeTempRoot();
-        file_put_contents($root . '/var/cache/html/cv-private-default.de.html', '<html/>');
+        file_put_contents($root . '/var/cache/html/privat-default.de.html', '<html/>');
         $tester = $this->testerForRoot($root);
 
         $tester->execute(['pipeline' => 'dev', 'action' => 'add', 'profile' => 'default']);
@@ -136,7 +136,7 @@ final class TokenCommandTest extends TestCase
     public function testRevokeByLabelRemovesShare(): void
     {
         $root = $this->makeTempRoot();
-        file_put_contents($root . '/var/cache/html/cv-private-default.de.html', '<html/>');
+        file_put_contents($root . '/var/cache/html/privat-default.de.html', '<html/>');
         $addTester = $this->testerForRoot($root);
         $addTester->execute([
             'pipeline' => 'dev',
@@ -161,7 +161,7 @@ final class TokenCommandTest extends TestCase
     public function testRevokeWithoutMatchFails(): void
     {
         $root = $this->makeTempRoot();
-        file_put_contents($root . '/var/cache/html/cv-private-default.de.html', '<html/>');
+        file_put_contents($root . '/var/cache/html/privat-default.de.html', '<html/>');
         $addTester = $this->testerForRoot($root);
         $addTester->execute(['pipeline' => 'dev', 'action' => 'add', 'profile' => 'default']);
 
@@ -213,24 +213,40 @@ final class TokenCommandTest extends TestCase
         return new CommandTester($command);
     }
 
+    /**
+     * Temp-Root mit Manifest des Gerüsts, Pipeline-Datei dev der
+     * Testinstanz und Site-Definition der Testvorlage unter vorlage/.
+     */
     private function makeTempRoot(): string
     {
-        $root = sys_get_temp_dir() . '/token-cmd-' . bin2hex(random_bytes(4));
-        foreach (['/src/resources/pipeline-config', '/pipeline-config'] as $configDir) {
-            $destConfig = $root . $configDir;
-            mkdir($destConfig, 0775, true);
-            foreach (glob(dirname(__DIR__, 2) . $configDir . '/*.yaml') ?: [] as $file) {
-                copy($file, $destConfig . '/' . basename($file));
-            }
+        $repo = dirname(__DIR__, 2);
+        $root = sys_get_temp_dir() . '/token-cmd-'
+            . bin2hex(random_bytes(4));
+        $manifest = '/src/resources/pipeline-config';
+        mkdir($root . $manifest, 0775, true);
+        $yamls = glob($repo . $manifest . '/*.yaml') ?: [];
+        foreach ($yamls as $file) {
+            copy($file, $root . $manifest . '/' . basename($file));
         }
-        foreach (['/var/cache/html', '/var/state/tokens', '/var/state/locks'] as $dir) {
+        $dirs = [
+            '/pipeline-config',
+            '/vorlage/build',
+            '/src/resources/schemas',
+            '/var/cache/html',
+            '/var/state/tokens',
+            '/var/state/locks',
+        ];
+        foreach ($dirs as $dir) {
             mkdir($root . $dir, 0775, true);
         }
-        foreach (['/vorlagen/karriere/build/site.yaml', '/src/resources/schemas/site.schema.json'] as $file) {
-            if (!is_dir(dirname($root . $file))) {
-                mkdir(dirname($root . $file), 0775, true);
-            }
-            copy(dirname(__DIR__, 2) . $file, $root . $file);
+        $schema = '/src/resources/schemas/site.schema.json';
+        $files = [
+            '/tests/instanz/dev.yaml' => '/pipeline-config/dev.yaml',
+            '/tests/vorlage/build/site.yaml' => '/vorlage/build/site.yaml',
+            $schema => $schema,
+        ];
+        foreach ($files as $source => $target) {
+            copy($repo . $source, $root . $target);
         }
         return $root;
     }

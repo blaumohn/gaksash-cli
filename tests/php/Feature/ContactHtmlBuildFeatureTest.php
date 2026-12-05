@@ -168,7 +168,7 @@ final class ContactHtmlBuildFeatureTest extends FeatureTestCase
 
     /**
      * Die Test-Vorlage hat nur den Befehl und keine Inhaltsschemas; die
-     * Inhaltsschemas der kopierten Karriere-Vorlage hätten keinen
+     * Inhaltsschemas der kopierten Testvorlage hätten keinen
      * Validator. Label- und gemeinsames Schema bleiben.
      */
     private function removeContentSchemas(): void

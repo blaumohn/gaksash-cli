@@ -55,7 +55,7 @@ final class TokenTaskHandlerTest extends TestCase
 
     public function testAddsTokenForKnownProfile(): void
     {
-        file_put_contents($this->root . '/var/cache/html/cv-private-default.de.html', '<html/>');
+        file_put_contents($this->root . '/var/cache/html/privat-default.de.html', '<html/>');
         $handler = $this->makeHandler();
         $task = $this->makeTask('token_add', ['profile' => 'default']);
 
@@ -68,7 +68,7 @@ final class TokenTaskHandlerTest extends TestCase
 
     public function testListReturnsJsonBody(): void
     {
-        file_put_contents($this->root . '/var/cache/html/cv-private-default.de.html', '<html/>');
+        file_put_contents($this->root . '/var/cache/html/privat-default.de.html', '<html/>');
         $handler = $this->makeHandler();
         $handler->handle($this->makeTask('token_add', ['profile' => 'default']), $this->root);
 
@@ -81,7 +81,7 @@ final class TokenTaskHandlerTest extends TestCase
 
     public function testRevokeByLabelRemovesToken(): void
     {
-        file_put_contents($this->root . '/var/cache/html/cv-private-default.de.html', '<html/>');
+        file_put_contents($this->root . '/var/cache/html/privat-default.de.html', '<html/>');
         $handler = $this->makeHandler();
         $handler->handle($this->makeTask('token_add', ['profile' => 'default', 'label' => 'firma-x']), $this->root);
 
@@ -101,7 +101,7 @@ final class TokenTaskHandlerTest extends TestCase
         $tokenService = new TokenService($storage, $lockRunner, $writer, $this->root . '/var/state/tokens');
         $repo = dirname(__DIR__, 3);
         $resolver = new SiteTokenSubjectResolver(
-            SiteDefinition::load($repo . '/vorlagen/karriere', $repo),
+            SiteDefinition::load($repo . '/tests/vorlage', $repo),
             $htmlCache,
             ['de', 'es']
         );

@@ -43,7 +43,7 @@ final class TokenIssuanceServiceTest extends TestCase
     {
         // Die Namensprüfung kommt vor der Frage, ob eine Seite besteht:
         // auch mit vorhandener Datei scheitert der Name.
-        file_put_contents($this->tempDir . '/html/cv-private-invalid profile.de.html', '<h1>Test</h1>');
+        file_put_contents($this->tempDir . '/html/privat-invalid profile.de.html', '<h1>Test</h1>');
         $service = $this->service();
 
         $this->expectException(\InvalidArgumentException::class);
@@ -54,7 +54,7 @@ final class TokenIssuanceServiceTest extends TestCase
 
     public function testProfileWithDotGetsToken(): void
     {
-        file_put_contents($this->tempDir . '/html/cv-private-a.b.de.html', '<h1>Test</h1>');
+        file_put_contents($this->tempDir . '/html/privat-a.b.de.html', '<h1>Test</h1>');
         $tokenService = $this->tokenService();
 
         $token = $this->serviceWith($tokenService)->add('a.b', null);
@@ -66,7 +66,7 @@ final class TokenIssuanceServiceTest extends TestCase
     {
         $tokenService = $this->tokenService();
         foreach (['a..b', 'max.'] as $profile) {
-            file_put_contents($this->tempDir . "/html/cv-private-{$profile}.de.html", '<h1>Test</h1>');
+            file_put_contents($this->tempDir . "/html/privat-{$profile}.de.html", '<h1>Test</h1>');
 
             $token = $this->serviceWith($tokenService)->add($profile, null);
 
@@ -76,7 +76,7 @@ final class TokenIssuanceServiceTest extends TestCase
 
     public function testAddIssuesTokenForExistingProfile(): void
     {
-        file_put_contents($this->tempDir . '/html/cv-private-test.de.html', '<h1>Test</h1>');
+        file_put_contents($this->tempDir . '/html/privat-test.de.html', '<h1>Test</h1>');
 
         $tokenA = $this->service()->add('test', null);
         $tokenB = $this->service()->add('test', null);
@@ -86,7 +86,7 @@ final class TokenIssuanceServiceTest extends TestCase
 
     public function testIssuedTokenIsVerifiable(): void
     {
-        file_put_contents($this->tempDir . '/html/cv-private-test.de.html', '<h1>Test</h1>');
+        file_put_contents($this->tempDir . '/html/privat-test.de.html', '<h1>Test</h1>');
         $tokenService = $this->tokenService();
 
         $token = $this->serviceWith($tokenService)->add('test', null);
@@ -96,7 +96,7 @@ final class TokenIssuanceServiceTest extends TestCase
 
     public function testListAndRevokeDelegateToTokenService(): void
     {
-        file_put_contents($this->tempDir . '/html/cv-private-test.de.html', '<h1>Test</h1>');
+        file_put_contents($this->tempDir . '/html/privat-test.de.html', '<h1>Test</h1>');
         $tokenService = $this->tokenService();
         $service = $this->serviceWith($tokenService);
         $token = $service->add('test', null, 'firma-x');
@@ -120,7 +120,7 @@ final class TokenIssuanceServiceTest extends TestCase
         $htmlCache = new SiteHtmlCache(new FileStorage(), $this->tempDir . '/html');
         $root = dirname(__DIR__, 2);
         $resolver = new SiteTokenSubjectResolver(
-            SiteDefinition::load($root . '/vorlagen/karriere', $root),
+            SiteDefinition::load($root . '/tests/vorlage', $root),
             $htmlCache,
             ['de', 'es']
         );

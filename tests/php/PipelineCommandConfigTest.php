@@ -11,9 +11,19 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Filesystem\Filesystem;
 
 final class PipelineCommandConfigTest extends TestCase
 {
+    private string $root = '';
+
+    protected function tearDown(): void
+    {
+        if ($this->root !== '') {
+            (new Filesystem())->remove($this->root);
+        }
+    }
+
     public function testBasePipelineCommandResolvesPipelineAndConfigEarly(): void
     {
         $command = new PipelineCommandConfigTestCommand($this->context());
@@ -25,7 +35,10 @@ final class PipelineCommandConfigTest extends TestCase
 
         self::assertSame(0, $exitCode);
         self::assertStringContainsString('pipeline=dev', $tester->getDisplay());
-        self::assertStringContainsString('config=vorlagen/karriere/fixtures', $tester->getDisplay());
+        self::assertStringContainsString(
+            'config=inhalt',
+            $tester->getDisplay()
+        );
     }
 
     public function testBuildPhaseCliOverrideIsAccepted(): void
@@ -63,7 +76,7 @@ final class PipelineCommandConfigTest extends TestCase
             'action'      => 'get',
             'arg1'        => 'CAPTCHA_MAX_GET',
             '--phase'     => 'runtime',
-            '--overrides' => json_encode(['CAPTCHA_MAX_GET' => '10']),
+            '--overrides' => json_encode(['CAPTCHA_MAX_GET' => '7']),
         ]);
 
         $exitCode = $tester->execute([
@@ -81,6 +94,8 @@ final class PipelineCommandConfigTest extends TestCase
             ->values('dev', 'runtime');
 
         self::assertSame(0, $exitCode);
+        $default = (string) $configured['CAPTCHA_MAX_GET'];
+        self::assertNotSame('7', $default);
         self::assertSame((string) $configured['CAPTCHA_MAX_GET'], $tester->getDisplay());
     }
 
@@ -92,9 +107,27 @@ final class PipelineCommandConfigTest extends TestCase
         self::assertFalse($definition->hasArgument('args'));
     }
 
+    /**
+     * Temp-Root mit Manifest des Gerüsts und Pipeline-Datei dev der
+     * Testinstanz (CONTENT_PATH: inhalt).
+     */
     private function context(): CliContext
     {
-        return new CliContext(dirname(__DIR__, 2));
+        if ($this->root === '') {
+            $repo = dirname(__DIR__, 2);
+            $this->root = sys_get_temp_dir() . '/pipeline-command-'
+                . bin2hex(random_bytes(6));
+            $filesystem = new Filesystem();
+            $filesystem->mirror(
+                $repo . '/src/resources/pipeline-config',
+                $this->root . '/src/resources/pipeline-config'
+            );
+            $filesystem->copy(
+                $repo . '/tests/instanz/dev.yaml',
+                $this->root . '/pipeline-config/dev.yaml'
+            );
+        }
+        return new CliContext($this->root);
     }
 }
 

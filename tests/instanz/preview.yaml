@@ -1,0 +1,17 @@
+# Werte der Testinstanz für die Pipeline preview (Format
+# pipeline-config/preview.yaml der Instanz). Standardwerte des Manifests
+# fehlen hier absichtlich.
+app:
+  APP_BASE_PATH: "/"
+  TEMPLATE_PATH: vorlage
+  TRUST_PROXY: 1
+  APP_LOG_CHANNEL: stack
+site:
+  SITE_NAME: Testinstanz
+content:
+  CONTENT_PATH: inhalt
+  CONTENT_LANGS: "de,en"
+mail:
+  MAIL_STDOUT: 0
+smtp:
+  SMTP_FROM_NAME: Testinstanz Preview

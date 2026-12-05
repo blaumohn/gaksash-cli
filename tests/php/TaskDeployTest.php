@@ -220,7 +220,7 @@ final class TaskDeployTest extends TestCase
     public function testTaskRunnerProcessesAndDeletesTokenAddTask(): void
     {
         $profile = 'default';
-        file_put_contents($this->dir . '/var/cache/html/cv-private-' . $profile . '.de.html', '<html/>');
+        file_put_contents($this->dir . '/var/cache/html/privat-' . $profile . '.de.html', '<html/>');
         $taskDir = $this->dir . '/var/tasks';
         mkdir($taskDir, 0775, true);
         $taskFile = $taskDir . '/20260505T000000Z-token-add.ini';
@@ -327,7 +327,7 @@ final class TaskDeployTest extends TestCase
         $tokenService = new TokenService($storage, $lockRunner, $writer, $this->dir . '/var/state/tokens');
         $repo = dirname(__DIR__, 2);
         $resolver = new SiteTokenSubjectResolver(
-            SiteDefinition::load($repo . '/vorlagen/karriere', $repo),
+            SiteDefinition::load($repo . '/tests/vorlage', $repo),
             $htmlCache,
             ['de', 'es']
         );

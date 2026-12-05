@@ -16,7 +16,8 @@ use Symfony\Component\Yaml\Yaml;
  * Fehlerseiten über den Befehl aus
  * tests/php/Feature/fixtures/runtime-html/; dessen Schalter lassen eine
  * Datei oder Markierung weg. build site prüft danach Vorliegen und
- * Markierungen.
+ * Markierungen. Formularschema und Kontakt-Meldungen stammen aus der
+ * Testvorlage (tests/vorlage).
  */
 final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
 {
@@ -42,8 +43,8 @@ final class RuntimeHtmlBuildFeatureTest extends FeatureTestCase
             );
         }
         $own = $this->ownRoot();
-        $karriere = ['build/contact-form.yaml', 'contact/contact.yaml'];
-        foreach ($karriere as $rel) {
+        $kontakt = ['build/contact-form.yaml', 'contact/contact.yaml'];
+        foreach ($kontakt as $rel) {
             $this->copyFile(
                 $this->projectTemplateRoot() . '/' . $rel,
                 $own . '/' . $rel

@@ -19,7 +19,7 @@ final class ContactFormTest extends TestCase
 
     public function testExtractKeepsSchemaFieldsTrimmed(): void
     {
-        $form = $this->karriere();
+        $form = $this->testvorlage();
 
         $values = $form->extract([
             'name' => '  Max  ',
@@ -37,7 +37,7 @@ final class ContactFormTest extends TestCase
 
     public function testRequiredFieldEmptyAfterTrimIsInvalid(): void
     {
-        $form = $this->karriere();
+        $form = $this->testvorlage();
         $values = $form->extract([
             'name' => '   ',
             'email' => 'max@example.com',
@@ -51,7 +51,7 @@ final class ContactFormTest extends TestCase
 
     public function testInvalidEmailIsInvalid(): void
     {
-        $form = $this->karriere();
+        $form = $this->testvorlage();
 
         self::assertFalse($form->isValid([
             'name' => 'Max',
@@ -142,10 +142,10 @@ final class ContactFormTest extends TestCase
         }
     }
 
-    private function karriere(): ContactForm
+    private function testvorlage(): ContactForm
     {
         return ContactForm::load(
-            self::projectRoot() . '/vorlagen/karriere',
+            self::projectRoot() . '/tests/vorlage',
             self::projectRoot()
         );
     }

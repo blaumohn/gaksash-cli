@@ -16,9 +16,9 @@ final class ConfigCommandTest extends TestCase
     private const MISSING_SITE_NAME =
         'Fehlende Pflicht-Variable: SITE_NAME';
     private const LOCAL_PROD = '/.local/prod.yaml';
-    private const FIXTURE_SITE =
-        'vorlagen/karriere/fixtures/site/site.yaml';
-    private const DEMO_SITE_NAME = 'Alex B.';
+    private const INSTANCE_DIR = 'tests/instanz';
+    private const INSTANCE_SITE = 'inhalt/site/site.yaml';
+    private const DEMO_SITE_NAME = 'Testinstanz';
 
     /** @var list<string> */
     private array $tempRoots = [];
@@ -138,7 +138,8 @@ final class ConfigCommandTest extends TestCase
     {
         $root = $this->tempRoot();
         $site = Yaml::parseFile(
-            $this->repoRoot() . '/' . self::FIXTURE_SITE
+            $this->repoRoot() . '/' . self::INSTANCE_DIR . '/'
+                . self::INSTANCE_SITE
         );
         self::assertSame(self::DEMO_SITE_NAME, $site['name_kurz']);
         foreach (['dev', 'preview'] as $pipeline) {
@@ -266,16 +267,26 @@ final class ConfigCommandTest extends TestCase
         return $block;
     }
 
-    /** Temp-Root mit Kopie von Manifest und Pipeline-Dateien. */
+    /**
+     * Temp-Root mit Kopie des Manifests und den Pipeline-Dateien dev,
+     * preview und prod der Testinstanz.
+     */
     private function tempRoot(): string
     {
         $root = sys_get_temp_dir() . '/config-command-'
             . bin2hex(random_bytes(6));
         $this->tempRoots[] = $root;
-        foreach ([self::CONFIG_DIR, self::PIPELINE_DIR] as $dir) {
-            (new Filesystem())->mirror(
-                $this->repoRoot() . '/' . $dir,
-                $root . '/' . $dir
+        $filesystem = new Filesystem();
+        $filesystem->mirror(
+            $this->repoRoot() . '/' . self::CONFIG_DIR,
+            $root . '/' . self::CONFIG_DIR
+        );
+        foreach (['dev', 'preview', 'prod'] as $pipeline) {
+            $filesystem->copy(
+                $this->repoRoot() . '/' . self::INSTANCE_DIR
+                    . '/' . $pipeline . '.yaml',
+                $root . '/' . self::PIPELINE_DIR . '/'
+                    . $pipeline . '.yaml'
             );
         }
         return $root;

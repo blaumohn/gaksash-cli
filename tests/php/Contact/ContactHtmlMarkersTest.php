@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Markierungen im fertigen Kontakt-HTML mit dem echten Formularschema
- * der Karriere-Vorlage und dem Formular-HTML der Testdaten.
+ * der Testvorlage und dem Formular-HTML der Testdaten.
  */
 final class ContactHtmlMarkersTest extends TestCase
 {
@@ -273,7 +273,7 @@ final class ContactHtmlMarkersTest extends TestCase
     private function markers(): ContactHtmlMarkers
     {
         return new ContactHtmlMarkers(ContactForm::load(
-            self::projectRoot() . '/vorlagen/karriere',
+            self::projectRoot() . '/tests/vorlage',
             self::projectRoot()
         ));
     }

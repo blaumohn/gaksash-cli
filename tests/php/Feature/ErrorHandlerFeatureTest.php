@@ -341,8 +341,6 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
     public function testAppStartsWithAllLanguagesOfTheTable(): void
     {
         $this->setContentLangs('de,en,es,pt');
-        // Kontakt-Meldungen der Testvorlage gibt es nur für de und en.
-        $this->removeContactModule();
 
         $response = $this->app()->handle(
             (new ServerRequestFactory())

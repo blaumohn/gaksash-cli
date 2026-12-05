@@ -1,0 +1,17 @@
+# Werte der Testinstanz für die Pipeline prod (Format
+# pipeline-config/prod.yaml der Instanz). SITE_NAME fehlt absichtlich:
+# er kommt aus .local/prod.yaml des Betreibers.
+app:
+  APP_BASE_PATH: "/"
+  TEMPLATE_PATH: vorlage
+  TRUST_PROXY: 1
+  APP_LOG_CHANNEL: file
+content:
+  CONTENT_PATH: .local
+  CONTENT_LANGS: "de,en"
+mail:
+  MAIL_STDOUT: 0
+smtp:
+  SMTP_PORT: 587
+  SMTP_ENCRYPTION: tls
+  SMTP_FROM_NAME: Testinstanz

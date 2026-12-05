@@ -26,7 +26,7 @@ final class SampleContentCopierTest extends TestCase
     {
         $copier = new SampleContentCopier(
             $this->root,
-            $this->root . '/vorlagen/karriere'
+            $this->root . '/vorlage'
         );
 
         $target = $copier->copy();
@@ -40,7 +40,7 @@ final class SampleContentCopierTest extends TestCase
     {
         $copier = new SampleContentCopier(
             $this->root,
-            $this->root . '/vorlagen/karriere'
+            $this->root . '/vorlage'
         );
         mkdir($copier->targetPath(), 0775, true);
 
@@ -57,7 +57,7 @@ final class SampleContentCopierTest extends TestCase
             'home/home.yaml'             => "titel: Startseite\n",
         ];
         foreach ($fixtures as $rel => $content) {
-            $path = $this->root . '/vorlagen/karriere/fixtures/' . $rel;
+            $path = $this->root . '/vorlage/fixtures/' . $rel;
             $this->ensureDir(dirname($path));
             file_put_contents($path, $content);
         }

@@ -568,13 +568,13 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
     /**
      * Vorlagenwurzel ohne templates/: Site-Definition mit views und
      * Kontakt im HTML-Modus, Build-Plan mit dem Befehl, Formularschema
-     * und Meldungen aus Karriere.
+     * und Kontakt-Meldungen aus der Testvorlage (tests/vorlage).
      */
     private function createOwnTemplate(): void
     {
         $own = $this->ownRoot();
-        $karriere = ['build/contact-form.yaml', 'contact/contact.yaml'];
-        foreach ($karriere as $rel) {
+        $kontakt = ['build/contact-form.yaml', 'contact/contact.yaml'];
+        foreach ($kontakt as $rel) {
             $this->copyFile(
                 $this->projectTemplateRoot() . '/' . $rel,
                 $own . '/' . $rel
