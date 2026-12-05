@@ -6,6 +6,7 @@ CI-Runner (src/cli/py/ci/runner.py) liest Liste und Site-Ordner
 relativ zur Projektwurzel.
 """
 
+import hashlib
 import os
 import subprocess
 import sys
@@ -346,14 +347,15 @@ class CiTestSiteTest(unittest.TestCase):
         )
 
         self.assertEqual(0, result.returncode, result.stderr)
+        value = "ci-" + hashlib.sha256(b"probe").hexdigest()[:8]
         self.assertEqual(
             [
                 "scripts/site.py vorlagen/x/site publish preview "
-                '--overrides {"SITE_NAME": "ci-publish-probe"}',
+                f'--overrides {{"SITE_NAME": "{value}"}}',
                 "scripts/site.py vorlagen/x/site python preview "
                 "--phase deploy --phase runtime "
                 "tests/ci/publish_smoke.py var/config/config.json "
-                "ci-publish-probe",
+                f"{value}",
                 "scripts/site.py vorlagen/x/site publish preview",
             ],
             result.stdout.strip().splitlines(),

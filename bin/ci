@@ -108,11 +108,22 @@ run_contact_smoke() {
     tests/ci/contact_smoke.py "$deploy_dir/var/config/config.json"
 }
 
+# Kurzer, je Lauf eindeutiger SITE_NAME für den Publish-Smoke: Vorlagen
+# setzen SITE_NAME in den Seitentitel, und qa:html (long-title) begrenzt
+# ihn auf 70 Zeichen. ci- plus die ersten 8 Hex-Zeichen von
+# sha256(Lauf-ID), zusammen 11 Zeichen.
+publish_smoke_site_name() {
+  local run_id="${1:?run_id fehlt}" hash
+  hash="$(printf '%s' "$run_id" | sha256sum)"
+  printf 'ci-%s\n' "${hash:0:8}"
+}
+
 # publish mit eigenem SITE_NAME; die Startseite (Weg / der
 # Site-Definition, erste Sprache) muss ihn lokal und entfernt zeigen.
 # Zum Schluss publish ohne Override.
 run_publish_smoke() {
-  local value="ci-publish-${PIPELINE_RUN_ID}"
+  local value
+  value="$(publish_smoke_site_name "$PIPELINE_RUN_ID")"
 
   pipeline_cli publish "$PIPELINE" \
     --overrides "{\"SITE_NAME\": \"${value}\"}"
