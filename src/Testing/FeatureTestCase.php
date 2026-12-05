@@ -108,7 +108,8 @@ abstract class FeatureTestCase extends TestCase
      * lang="mul", je Sprache ein section mit lang, h1 und p in dieser
      * Reihenfolge.
      * Mit $template steht sie im Grundgerüst der Vorlage, sonst ist
-     * es die Minimalseite des Gerüsts.
+     * es die Minimalseite des Gerüsts; das Grundgerüst prüft
+     * assertTemplateShell der Unterklasse.
      *
      * @param list<string> $langs
      */
@@ -162,27 +163,16 @@ abstract class FeatureTestCase extends TestCase
         return new \DOMXPath($doc);
     }
 
-    /** Grundgerüst der Vorlage: site-shell mit main und Stylesheet. */
-    private function assertTemplateShell(
+    /**
+     * Grundgerüst der Fehlerseite: Die Unterklasse prüft das Markup
+     * ihrer Vorlage ($template) oder dessen Fehlen; das Gerüst kennt
+     * kein Markup einer Vorlage.
+     */
+    protected function assertTemplateShell(
         \DOMXPath $xpath,
         bool $template,
         int $blocks
     ): void {
-        $shell = '//div[@class="site-shell"]/main[@class="site-main"]';
-        $css = '//head/link[@rel="stylesheet"]'
-            . '[substring(@href, string-length(@href) - 11)'
-            . ' = "css/site.css"]';
-        $expected = $template ? 1 : 0;
-        self::assertSame(
-            $expected,
-            $xpath->query($shell)->length,
-            'Grundgerüst der Vorlage'
-        );
-        self::assertSame($expected, $xpath->query($css)->length);
-        self::assertSame(
-            $expected * $blocks,
-            $xpath->query($shell . '//section[@lang]')->length
-        );
     }
 
     private function childText(

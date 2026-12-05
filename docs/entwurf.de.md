@@ -354,7 +354,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `tests/php/Feature/CommandBuilderFeatureTest.php`, ihr Vorliegen im
     Artefakt `tests/py/test_verify_artifact.py`.
     `tests/php/SiteHtmlCacheTest.php` prüft nur den Cache. Ende-zu-Ende-Belege:
-    `tests/php/Feature/CvFeatureTest.php`, `tests/php/Feature/HomeFeatureTest.php`,
+    `vorlagen/karriere/tests/Feature/CvFeatureTest.php`,
+    `vorlagen/karriere/tests/Feature/HomeFeatureTest.php`,
     `vorlagen/karriere/tests/Feature/BlogFeatureTest.php`.
 
 ### V3 Inhalt

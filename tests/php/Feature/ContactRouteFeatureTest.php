@@ -71,14 +71,6 @@ final class ContactRouteFeatureTest extends FeatureTestCase
         self::assertSame('/kontakt', $parser->urlFor('contact.submit'));
     }
 
-    public function testRouteNamesKeepKarrierePath(): void
-    {
-        $parser = $this->app()->getRouteCollector()->getRouteParser();
-
-        self::assertSame('/contact', $parser->urlFor('contact.form'));
-        self::assertSame('/contact', $parser->urlFor('contact.submit'));
-    }
-
     public function testContactPathBelowSlugPage(): void
     {
         $this->buildDemoSite();

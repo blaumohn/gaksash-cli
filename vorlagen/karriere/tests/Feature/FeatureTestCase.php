@@ -50,4 +50,27 @@ abstract class FeatureTestCase extends PackageFeatureTestCase
         (new ErrorRenderer($config, $this->root, $template))
             ->render($output);
     }
+
+    /** Grundgerüst der Vorlage: site-shell mit main und Stylesheet. */
+    protected function assertTemplateShell(
+        \DOMXPath $xpath,
+        bool $template,
+        int $blocks
+    ): void {
+        $shell = '//div[@class="site-shell"]/main[@class="site-main"]';
+        $css = '//head/link[@rel="stylesheet"]'
+            . '[substring(@href, string-length(@href) - 11)'
+            . ' = "css/site.css"]';
+        $expected = $template ? 1 : 0;
+        self::assertSame(
+            $expected,
+            $xpath->query($shell)->length,
+            'Grundgerüst der Vorlage'
+        );
+        self::assertSame($expected, $xpath->query($css)->length);
+        self::assertSame(
+            $expected * $blocks,
+            $xpath->query($shell . '//section[@lang]')->length
+        );
+    }
 }

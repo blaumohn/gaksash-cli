@@ -32,14 +32,6 @@ final class ContactBuildFeatureTest extends FeatureTestCase
         }
     }
 
-    public function testKarriereTemplateIsValid(): void
-    {
-        [$valid, $display] = $this->validate();
-
-        self::assertTrue($valid, $display);
-        self::assertStringContainsString('Kontakt: OK', $display);
-    }
-
     public function testMissingSpanishTextFailsValidation(): void
     {
         $path = $this->templateRoot() . self::MESSAGES_FILE;

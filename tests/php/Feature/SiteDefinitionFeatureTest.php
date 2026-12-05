@@ -195,29 +195,6 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
         }
     }
 
-    public function testKarriereDeclaresTokenPage(): void
-    {
-        $site = SiteDefinition::load(
-            $this->projectTemplateRoot(),
-            $this->projectRoot()
-        );
-
-        self::assertSame(
-            [[
-                'private_artifact' => 'cv-private-{profile}.{lang}.html',
-                'path' => '/cv',
-                'artifact' => 'cv-public.{lang}.html',
-            ]],
-            $site->tokenPages()
-        );
-        $private = array_column($site->pages(), 'private_artifact', 'path');
-        self::assertNull($private['/']);
-        self::assertSame(
-            'cv-private-{profile}.{lang}.html',
-            $private['/cv']
-        );
-    }
-
     /**
      * @param array<string, mixed> $definition
      * @param list<string> $parts
@@ -264,26 +241,6 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
             ['pages' => [$home, $page + ['token_view' => true]]],
             ['pages[1]', 'token_view', 'private_artifact'],
         ];
-    }
-
-    public function testKarriereDeclaresContactPath(): void
-    {
-        $site = SiteDefinition::load(
-            $this->projectTemplateRoot(),
-            $this->projectRoot()
-        );
-
-        self::assertSame('/contact', $site->modulePath('contact'));
-    }
-
-    public function testKarriereKeepsContactInTwig(): void
-    {
-        $site = SiteDefinition::load(
-            $this->projectTemplateRoot(),
-            $this->projectRoot()
-        );
-
-        self::assertNull($site->moduleHtml('contact'));
     }
 
     public function testHtmlModuleDeliversArtifactPaths(): void
@@ -456,16 +413,6 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
         ]);
 
         self::assertSame('/blog/kontakt', $site->modulePath('contact'));
-    }
-
-    public function testKarriereDeclaresNoViews(): void
-    {
-        $site = SiteDefinition::load(
-            $this->projectTemplateRoot(),
-            $this->projectRoot()
-        );
-
-        self::assertNull($site->views());
     }
 
     public function testViewsDeliverArtifactPaths(): void

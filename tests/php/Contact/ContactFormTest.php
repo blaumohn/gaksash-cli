@@ -17,39 +17,6 @@ final class ContactFormTest extends TestCase
         }
     }
 
-    public function testKarriereTemplateDeclaresThreeFields(): void
-    {
-        $form = ContactForm::load(
-            self::projectRoot() . '/vorlagen/karriere',
-            self::projectRoot()
-        );
-
-        self::assertSame(
-            [
-                [
-                    'name' => 'name',
-                    'type' => 'text',
-                    'required' => true,
-                ],
-                [
-                    'name' => 'email',
-                    'type' => 'email',
-                    'required' => true,
-                ],
-                [
-                    'name' => 'message',
-                    'type' => 'textarea',
-                    'required' => true,
-                ],
-            ],
-            $form->fields()
-        );
-        self::assertSame(
-            ['name' => '', 'email' => '', 'message' => ''],
-            $form->emptyValues()
-        );
-    }
-
     public function testExtractKeepsSchemaFieldsTrimmed(): void
     {
         $form = $this->karriere();

@@ -21,43 +21,6 @@ final class ContactMessagesTest extends TestCase
         }
     }
 
-    public function testKarriereTemplateLoadsAllSiteLanguages(): void
-    {
-        $messages = $this->karriere();
-
-        self::assertSame(
-            'Bitte alle Felder korrekt ausfüllen.',
-            $messages->text('invalid', 'de')
-        );
-        self::assertSame('Contacto', $messages->text('title', 'es'));
-        foreach (self::LANGS as $lang) {
-            self::assertNotSame(
-                '',
-                $messages->text('rate_limited_title', $lang)
-            );
-        }
-    }
-
-    public function testMailMatchesPreviousMailByteForByte(): void
-    {
-        $mail = $this->karriere()->mailMessage([
-            'name' => 'Max Mustermann',
-            'email' => 'max@example.com',
-            'message' => "Zeile eins\nZeile zwei",
-        ]);
-
-        self::assertSame('Contact', $mail->module);
-        self::assertSame(
-            'Neue Nachricht von Max Mustermann',
-            $mail->title
-        );
-        self::assertSame(
-            "Name: Max Mustermann\nE-Mail: max@example.com\n\n"
-                . "Nachricht:\nZeile eins\nZeile zwei",
-            $mail->body
-        );
-    }
-
     public function testMailFollowsSchemaOrderAndTypes(): void
     {
         $root = $this->tempRoot();
@@ -130,16 +93,6 @@ final class ContactMessagesTest extends TestCase
 
         ContactMessages::load(
             $root,
-            self::projectRoot(),
-            $this->karriereForm(),
-            self::LANGS
-        );
-    }
-
-    private function karriere(): ContactMessages
-    {
-        return ContactMessages::load(
-            self::karriereRoot(),
             self::projectRoot(),
             $this->karriereForm(),
             self::LANGS
