@@ -8,20 +8,35 @@ use App\Http\Middleware\LangMiddleware;
 use App\Http\Middleware\TokenViewMiddleware;
 use App\Http\Module\ModuleRegistry;
 use Slim\App;
+use Slim\Interfaces\RouteCollectorProxyInterface;
 
 final class Routes
 {
     /**
      * Erklärte Module, dann Seiten, dann /tasks/dispatch (Kern, der
-     * Deploy braucht den Aufgabenkanal immer).
+     * Deploy braucht den Aufgabenkanal immer). Ein Modul der Vorlage
+     * (Klassenname) meldet seine Wege relativ in einer Routengruppe am
+     * erklärten Pfad an; ein Gerüst-Modul meldet sie selbst an.
      */
     public static function register(App $app, AppContext $context): void
     {
         $site = $context->site;
-        $modules = new ModuleRegistry();
-        foreach ($site->modules() as $entry) {
-            $modules->module($entry['module'])
-                ->register($app, $context, $entry);
+        $modules = new ModuleRegistry(templateRoot: $context->templateRoot);
+        foreach ($site->modules() as $index => $entry) {
+            $name = (string) $entry['module'];
+            $module = $modules->module($name, $index);
+            if (!ModuleRegistry::isClassName($name)) {
+                $module->register($app, $context, $entry);
+                continue;
+            }
+            $app->group(
+                (string) $entry['path'],
+                static function (
+                    RouteCollectorProxyInterface $group
+                ) use ($module, $context, $entry): void {
+                    $module->register($group, $context, $entry);
+                }
+            );
         }
 
         $lang = new LangMiddleware($context);

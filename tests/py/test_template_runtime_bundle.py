@@ -1,0 +1,165 @@
+"""Deploy-Bündel der Testvorlage mit Laufzeit-PHP (runtime_php).
+
+Baut tests/vorlage mit den Werten aus tests/instanz in einem eigenen
+App-Root, packt den Slot mit prepare_deploy_dir/verify_artifact aus
+scripts/pipeline_lib.sh und startet ihn mit dem PHP-Server: Das Bündel
+trägt autoload.php und php/Runtime der Vorlage, aber keinen
+Build-Renderer, und beantwortet den Weg des Moduls.
+"""
+
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+TEMPLATE = "vorlage"
+APP_COPY = ["src", "bin", "scripts", "public", "composer.json"]
+SLOT_VAR = [
+    "state/locks", "state/tokens", "tmp/captcha", "tmp/ratelimit",
+    "log", "tasks/results",
+]
+
+
+def run(cmd, cwd, env=None):
+    result = subprocess.run(
+        cmd, cwd=cwd, env=env, capture_output=True, text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise AssertionError(
+            f"{cmd} scheiterte ({result.returncode}):\n"
+            f"{result.stdout}\n{result.stderr}"
+        )
+    return result
+
+
+def copy_app(app):
+    """Gerüst samt Testvorlage und Testinstanz, vendor verlinkt."""
+    app.mkdir()
+    for name in APP_COPY:
+        source = ROOT / name
+        if source.is_dir():
+            shutil.copytree(
+                source, app / name, symlinks=True,
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
+        else:
+            shutil.copy2(source, app / name)
+    (app / "vendor").symlink_to(ROOT / "vendor")
+    shutil.copytree(ROOT / "tests/vorlage", app / TEMPLATE)
+    shutil.copytree(ROOT / "tests/instanz/inhalt", app / "inhalt")
+    (app / ".local").mkdir()
+    shutil.copy2(
+        ROOT / "tests/instanz/dev.yaml", app / ".local/dev.yaml"
+    )
+
+
+def verify(app, slot):
+    return subprocess.run(
+        ["bash", "-c",
+         '. scripts/pipeline_lib.sh; verify_artifact "$1"',
+         "_", str(slot)],
+        cwd=app, capture_output=True, text=True, check=False,
+    )
+
+
+def fetch(url, lang):
+    request = urllib.request.Request(
+        url, headers={"Accept-Language": lang}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return response.status, response.read().decode()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode()
+
+
+class TemplateRuntimeBundleTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="bundle-84532-"))
+        cls.app = cls.tmp / "app"
+        cls.slot = cls.tmp / "deploy" / "app-a"
+        cls.server = None
+        env = {k: v for k, v in os.environ.items()
+               if k != "APP_PROJECT_ROOT"}
+        copy_app(cls.app)
+        run(["php", "bin/cli", "build", "dev"], cls.app, env)
+        script = (
+            'set -e; . scripts/pipeline_lib.sh; '
+            'prepare_deploy_dir "$1"; verify_artifact "$1"'
+        )
+        run(["bash", "-c", script, "_", str(cls.slot)], cls.app)
+        for sub in SLOT_VAR:
+            (cls.slot / "var" / sub).mkdir(parents=True, exist_ok=True)
+        (cls.tmp / "deploy" / "log").mkdir(exist_ok=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def tearDown(self):
+        if self.server is not None:
+            self.server.terminate()
+            self.server.wait(timeout=10)
+            self.server.stderr.close()
+
+    def test_bundle_has_runtime_php_only(self):
+        template = self.slot / TEMPLATE
+        self.assertTrue((template / "autoload.php").is_file())
+        runtime = sorted(
+            p.name for p in (template / "php/Runtime").iterdir()
+        )
+        self.assertEqual(
+            ["EchoModule.php", "EchoTaskHandler.php"], runtime
+        )
+        self.assertEqual(["Runtime"],
+                         [p.name for p in (template / "php").iterdir()])
+        self.assertFalse((template / "php/SeitenRenderer.php").exists())
+        self.assertFalse((template / "bin").exists())
+
+    def test_bundle_answers_echo(self):
+        port = self._start_server()
+
+        for lang in ["de", "en"]:
+            status, body = fetch(f"http://127.0.0.1:{port}/echo", lang)
+
+            self.assertEqual(200, status, body)
+            self.assertEqual(lang, body)
+
+    def test_verify_reports_missing_runtime_php(self):
+        for rel in ["autoload.php", "php/Runtime/EchoModule.php"]:
+            with self.subTest(rel=rel):
+                copy = self.tmp / "verify" / rel.replace("/", "-")
+                shutil.copytree(self.slot, copy, symlinks=True)
+                (copy / TEMPLATE / rel).unlink()
+
+                result = verify(self.app, copy)
+
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("[verify]", result.stderr)
+
+    def _start_server(self):
+        # Port 0: das System wählt einen freien Port; der Server
+        # nennt ihn.
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("APP_PROJECT_ROOT",
+                            "PHP_CLI_SERVER_WORKERS")}
+        self.server = subprocess.Popen(
+            ["php", "-S", "127.0.0.1:0", "-t",
+             str(self.slot / "public")],
+            cwd=self.tmp, env=env, stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE, text=True,
+        )
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            line = self.server.stderr.readline()
+            if "started" in line and "127.0.0.1:" in line:
+                return int(line.split("127.0.0.1:")[1].split(")")[0])
+        raise AssertionError("PHP-Server startet nicht")

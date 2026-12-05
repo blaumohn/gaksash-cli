@@ -10,8 +10,8 @@ use Symfony\Component\Process\Process;
 /**
  * Eigene public/index.php des Verbrauchers: Sie lädt den Bootstrap aus
  * dem installierten Paket, auch mit vendor neben dem Projekt. Geprüft
- * werden die Wege der Testvorlage: Startseite, Token-Seite und
- * Kontaktformular.
+ * werden die Wege der Testvorlage: Startseite, Token-Seite,
+ * Kontaktformular und der Weg ihres Laufzeit-Moduls (/echo).
  */
 final class ConsumerFrontControllerTest extends ConsumerTestCase
 {
@@ -127,6 +127,7 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
             $pages[$lang] = $this->assertHomePage($lang);
             $this->assertTokenPage($lang);
             $this->assertContactForm($lang);
+            $this->assertEchoModule($lang);
         }
         self::assertSame($pages, array_unique($pages));
         $this->assertLangSelect($langs);
@@ -180,6 +181,18 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
         );
         self::assertStringContainsString('data-kontakt', $body);
         self::assertStringContainsString('name="captcha_id"', $body);
+    }
+
+    /** Laufzeit-Modul der Vorlage (php/Runtime): antwortet mit Sprache. */
+    private function assertEchoModule(string $lang): void
+    {
+        [$status, $body] = $this->get(
+            "Accept-Language: {$lang}\r\n",
+            '/echo'
+        );
+
+        self::assertSame(200, $status, "{$lang}: {$body}");
+        self::assertSame($lang, $body);
     }
 
     /** @param list<string> $langs */

@@ -213,7 +213,44 @@ copy_template_runtime() {
   if [[ -d "$template_path/templates" ]]; then
     cp -a "$template_path/templates" "$deploy_dir/$template_path/"
   fi
+  copy_template_php "$deploy_dir" "$template_path" || return 1
   copy_slot_htaccess "src" "$deploy_dir/$template_path/.htaccess"
+}
+
+# Laufzeit-PHP der Vorlage, wenn site.yaml runtime_php erklärt (Pflicht,
+# sobald modules eine Klasse nennt; SiteDefinition): der Einstieg
+# autoload.php und der Ordner runtime_php. Anderes PHP der Vorlage
+# (Build-Renderer, Befehle) bleibt draußen.
+copy_template_php() {
+  local deploy_dir="${1:?deploy_dir fehlt}" template_path="${2:?}" runtime
+  runtime="$(template_runtime_php "$template_path")" || return 1
+  [[ -n "$runtime" ]] || return 0
+  cp -a "$template_path/autoload.php" "$deploy_dir/$template_path/" \
+    || return 1
+  mkdir -p "$(dirname "$deploy_dir/$template_path/$runtime")"
+  cp -a "$template_path/$runtime" \
+    "$deploy_dir/$template_path/$(dirname "$runtime")/" || return 1
+}
+
+# runtime_php aus build/site.yaml der Vorlage oder leer. Liest mit dem
+# YAML-Parser aus vendor/; ohne Schlüssel in der Datei ohne PHP.
+template_runtime_php() {
+  local template_path="${1:?template_path fehlt}" site
+  site="$template_path/build/site.yaml"
+  grep -q '^runtime_php:' "$site" 2>/dev/null || return 0
+  php -r '
+    require "vendor/autoload.php";
+    $data = Symfony\Component\Yaml\Yaml::parseFile($argv[1]);
+    $value = is_array($data) ? ($data["runtime_php"] ?? null) : null;
+    $valid = is_string($value)
+        && preg_match("~^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$~D", $value)
+        && !str_contains($value, "..");
+    if (!$valid) {
+        fwrite(STDERR, "runtime_php ungültig in {$argv[1]}\n");
+        exit(1);
+    }
+    echo $value;
+  ' "$site"
 }
 
 compiled_template_path() {
@@ -259,6 +296,17 @@ verify_artifact() {
       files+=("$deploy_dir/$template_path/$rel")
     fi
   done
+  # Laufzeit-PHP der Vorlage, wenn site.yaml runtime_php erklärt.
+  local runtime
+  runtime="$(template_runtime_php "$template_path")" || return 1
+  if [[ -n "$runtime" ]]; then
+    files+=("$deploy_dir/$template_path/autoload.php")
+    if ! diff -rq "$template_path/$runtime" \
+      "$deploy_dir/$template_path/$runtime" > /dev/null 2>&1; then
+      echo "[verify] $runtime der Vorlage im Artefakt unvollständig" >&2
+      missing=1
+    fi
+  fi
   for f in "${files[@]}"; do
     if [[ ! -f "$f" ]]; then
       echo "[verify] Artefakt fehlt: ${f#"$deploy_dir/"}" >&2

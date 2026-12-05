@@ -1,8 +1,12 @@
 # Site-Definition der Testvorlage des Gerüsts (nur Tests und CI).
 # Schema: src/resources/schemas/site.schema.json
+# PHP der Vorlage zur Laufzeit (Deploy-Bündel); autoload.php lädt es.
+runtime_php: php/Runtime
 modules:
   - module: contact
     path: /kontakt
+  - module: Testvorlage\Runtime\EchoModule
+    path: /echo
 pages:
   - path: /
     artifact: start/{lang}/index.html

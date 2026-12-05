@@ -127,7 +127,7 @@ final class AppContext
                 $subjectResolver,
                 $context->tokenService
             ),
-            (new ModuleRegistry())->taskHandlers(
+            (new ModuleRegistry(templateRoot: $templateRoot))->taskHandlers(
                 $context,
                 $context->site->modules()
             )

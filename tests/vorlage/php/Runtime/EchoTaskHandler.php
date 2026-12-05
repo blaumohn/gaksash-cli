@@ -1,0 +1,29 @@
+<?php
+
+namespace Testvorlage\Runtime;
+
+use App\Http\Task\QueuedTask;
+use App\Http\Task\TaskHandler;
+use App\Http\Task\TaskResult;
+
+/** Aufgabe echo: Ergebnis ist der Wert des Schlüssels argument. */
+final class EchoTaskHandler implements TaskHandler
+{
+    public const TYPE = 'echo';
+    public const ARGUMENT = 'argument';
+
+    public function types(): array
+    {
+        return [self::TYPE];
+    }
+
+    public function canHandle(string $type): bool
+    {
+        return $type === self::TYPE;
+    }
+
+    public function handle(QueuedTask $task, string $appRoot): TaskResult
+    {
+        return TaskResult::ok($task->get(self::ARGUMENT));
+    }
+}

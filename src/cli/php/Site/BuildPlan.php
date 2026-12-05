@@ -3,6 +3,7 @@
 namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
+use App\Http\Module\ModuleRegistry;
 use App\Http\SchemaValidator;
 use App\Http\SiteDefinition;
 use Symfony\Component\Filesystem\Path;
@@ -21,7 +22,7 @@ use Symfony\Component\Yaml\Yaml;
  */
 final class BuildPlan
 {
-    public const AUTOLOAD_FILE = 'autoload.php';
+    public const AUTOLOAD_FILE = ModuleRegistry::AUTOLOAD_FILE;
 
     /** Platzhalter in argv für die aufgelöste Vorlagenwurzel. */
     private const TEMPLATE_PLACEHOLDER = '{template}';

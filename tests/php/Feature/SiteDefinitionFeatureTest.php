@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\SchemaValidator;
 use App\Http\SiteDefinition;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Yaml\Yaml;
@@ -580,6 +581,132 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
         yield 'zusätzlicher Schlüssel' => [
             $ok + ['not_found' => 'x.html'],
         ];
+    }
+
+    /** Modulklasse der Vorlage und runtime_php erlaubt das Schema. */
+    public function testAllowsModuleClassWithRuntimePhp(): void
+    {
+        $class = 'Vorlage\Beispiel\Runtime\EchoModul';
+        $site = $this->loadDefinition([
+            'runtime_php' => 'php/Runtime',
+            'pages' => [['path' => '/', 'artifact' => 'home/{lang}.html']],
+            'modules' => [['module' => $class, 'path' => '/echo']],
+        ]);
+
+        self::assertSame('/echo', $site->modulePath($class));
+        self::assertSame(
+            [['module' => $class, 'path' => '/echo']],
+            $site->modules()
+        );
+    }
+
+    #[DataProvider('invalidRuntimePhp')]
+    public function testRejectsRuntimePhpBySchema(string $runtimePhp): void
+    {
+        try {
+            $this->loadDefinition([
+                'runtime_php' => $runtimePhp,
+                'pages' => [
+                    ['path' => '/', 'artifact' => 'home/{lang}.html'],
+                ],
+            ]);
+            self::fail('RuntimeException erwartet');
+        } catch (RuntimeException $e) {
+            self::assertStringStartsWith(
+                'Site-Definition ungültig (' . $this->root
+                    . self::SITE_FILE . ')',
+                $e->getMessage()
+            );
+            self::assertStringContainsString(
+                'runtime_php',
+                $e->getMessage()
+            );
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function invalidRuntimePhp(): iterable
+    {
+        yield '.. am Anfang' => ['../php'];
+        yield '.. in der Mitte' => ['php/../../x'];
+        yield '.. am Ende' => ['php/..'];
+        yield 'absolut' => ['/srv/php'];
+        yield 'Backslash absolut' => ['\\srv\\php'];
+        yield 'Laufwerk' => ['C:/php'];
+        yield 'leer' => [''];
+    }
+
+    /** Modulklasse ohne runtime_php: Meldung mit Eintrag und Klasse. */
+    public function testRejectsModuleClassWithoutRuntimePhp(): void
+    {
+        $class = 'Vorlage\Beispiel\Runtime\EchoModul';
+        try {
+            $this->loadDefinition([
+                'pages' => [
+                    ['path' => '/', 'artifact' => 'home/{lang}.html'],
+                ],
+                'modules' => [
+                    ['module' => 'contact', 'path' => '/kontakt'],
+                    ['module' => $class, 'path' => '/echo'],
+                ],
+            ]);
+            self::fail('RuntimeException erwartet');
+        } catch (RuntimeException $e) {
+            self::assertSame(
+                "Site-Definition: modules[1] nennt die Klasse {$class}, "
+                    . 'runtime_php fehlt (' . $this->root
+                    . self::SITE_FILE . ')',
+                $e->getMessage()
+            );
+        }
+    }
+
+    /** Dieselbe Pflicht im Schema, soweit ausdrückbar (if/then). */
+    public function testSchemaRequiresRuntimePhpForModuleClass(): void
+    {
+        $validator = new SchemaValidator(
+            $this->projectRoot() . '/src/resources/schemas/site.schema.json'
+        );
+        $site = static fn (array $extra): object => json_decode(
+            (string) json_encode([
+                'pages' => [
+                    ['path' => '/', 'artifact' => 'home/{lang}.html'],
+                ],
+                'modules' => [
+                    ['module' => 'Vorlage\Beispiel\Modul', 'path' => '/m'],
+                ],
+            ] + $extra),
+            false,
+            flags: JSON_THROW_ON_ERROR
+        );
+
+        self::assertNotSame([], $validator->validate($site([])));
+        self::assertSame(
+            [],
+            $validator->validate($site(['runtime_php' => 'php/Runtime']))
+        );
+    }
+
+    #[DataProvider('invalidModuleNames')]
+    public function testRejectsModuleNameBySchema(string $name): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Site-Definition ungültig');
+
+        $this->loadDefinition([
+            'runtime_php' => 'php/Runtime',
+            'pages' => [['path' => '/', 'artifact' => 'home/{lang}.html']],
+            'modules' => [['module' => $name, 'path' => '/m']],
+        ]);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function invalidModuleNames(): iterable
+    {
+        yield 'Klasse ohne Namensraum' => ['EchoModul'];
+        yield 'führender Backslash' => ['\\Vorlage\\EchoModul'];
+        yield 'Backslash am Ende' => ['Vorlage\\'];
+        yield 'Ziffer am Anfang' => ['Vorlage\\1Modul'];
     }
 
     private function loadDefinition(array $definition): SiteDefinition

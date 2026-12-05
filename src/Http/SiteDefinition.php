@@ -10,7 +10,11 @@ use Symfony\Component\Yaml\Yaml;
 
 final class SiteDefinition
 {
-    /** Module des Gerüsts, die eine Vorlage mit Pfad erklären kann. */
+    /**
+     * Module des Gerüsts, die eine Vorlage mit Pfad erklären kann;
+     * daneben nennt ein Eintrag eine Modulklasse der Vorlage mit
+     * Namensraum, die erst der Start auflöst (ModuleRegistry).
+     */
     public const KNOWN_MODULES = ModuleRegistry::NAMES;
 
     /** Feste Wege des Gerüsts; kein Seiten- oder Modulpfad belegt sie. */
@@ -76,6 +80,7 @@ final class SiteDefinition
         }
 
         self::assertPrivateArtifacts($data, $sitePath);
+        self::assertRuntimePhpForModuleClass($data, $sitePath);
         $errors = (new SchemaValidator($schemaPath))->validate($data);
         if ($errors !== []) {
             throw new RuntimeException(
@@ -135,7 +140,9 @@ final class SiteDefinition
             $name = $module->module;
             $path = $module->path;
             $entry = "modules[{$index}]";
-            if (!in_array($name, self::KNOWN_MODULES, true)) {
+            $known = ModuleRegistry::isClassName($name)
+                || in_array($name, self::KNOWN_MODULES, true);
+            if (!$known) {
                 throw new RuntimeException(
                     "Site-Definition: unbekanntes Modul {$name} "
                         . "in {$entry} ({$sitePath})"
@@ -257,6 +264,34 @@ final class SiteDefinition
                     );
                 }
             }
+        }
+    }
+
+    /**
+     * Vor dem Schema: Nennt ein Eintrag in modules eine Modulklasse der
+     * Vorlage, ist runtime_php Pflicht; sonst fehlte dem Deploy-Bündel
+     * ihr PHP. Die Meldung nennt Eintrag und Klasse.
+     */
+    private static function assertRuntimePhpForModuleClass(
+        mixed $data,
+        string $sitePath
+    ): void {
+        if (!is_object($data) || isset($data->runtime_php)) {
+            return;
+        }
+        $modules = $data->modules ?? null;
+        if (!is_array($modules)) {
+            return;
+        }
+        foreach ($modules as $index => $module) {
+            $name = is_object($module) ? ($module->module ?? null) : null;
+            if (!is_string($name) || !ModuleRegistry::isClassName($name)) {
+                continue;
+            }
+            throw new RuntimeException(
+                "Site-Definition: modules[{$index}] nennt die Klasse "
+                    . "{$name}, runtime_php fehlt ({$sitePath})"
+            );
         }
     }
 
