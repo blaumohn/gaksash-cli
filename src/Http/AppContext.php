@@ -13,12 +13,12 @@ use App\Http\SiteHtmlCache;
 use App\Http\Security\IpHashService;
 use App\Http\Security\IpSaltService;
 use App\Http\Security\RateLimiter;
+use App\Http\Security\SiteTokenSubjectResolver;
 use App\Http\Runtime\RuntimeAtomicWriter;
 use App\Http\Runtime\RuntimeLockRunner;
 use App\Http\Lang\LangResolver;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Slim\Psr7\Factory\ResponseFactory;
-use App\Http\Security\CvTokenSubjectResolver;
 use App\Http\Security\TokenIssuanceService;
 use App\Http\Security\TokenService;
 use App\Http\Storage\FileStorage;
@@ -112,11 +112,29 @@ final class AppContext
         $context->ipHashService = new IpHashService($ipSaltService->resolveSalt());
         $context->mailService = new MailService($config);
         $context->ipResolver = new IpResolver();
+        $subjectResolver = new SiteTokenSubjectResolver(
+            $context->site,
+            $context->htmlCache,
+            self::contentLangs($config)
+        );
         $context->taskRunner = self::buildTaskRunner(
-            $writer, $lockRunner, $appRoot, $deployRoot, $config, $context->mailService, $context->htmlCache, $context->tokenService, $context->logger
+            $writer, $lockRunner, $appRoot, $deployRoot, $config, $context->mailService, $subjectResolver, $context->tokenService, $context->logger
         );
 
         return $context;
+    }
+
+    /**
+     * Sprachen aus CONTENT_LANGS, klein geschrieben, ohne Leereinträge.
+     *
+     * @return list<string>
+     */
+    private static function contentLangs(ConfigCompiled $config): array
+    {
+        $raw = strtolower((string) $config->get('CONTENT_LANGS'));
+        return array_values(
+            array_filter(array_map('trim', explode(',', $raw)))
+        );
     }
 
     /** Twig nur mit <Vorlagenwurzel>/templates; sonst null. */
@@ -172,12 +190,12 @@ final class AppContext
         string $deployRoot,
         ConfigCompiled $config,
         MailService $mailService,
-        SiteHtmlCache $htmlCache,
+        SiteTokenSubjectResolver $subjectResolver,
         TokenService $tokenService,
         LoggerInterface $logger,
     ): TaskRunner {
         $switcher = new DeploySwitcher($writer, $lockRunner, $deployRoot);
-        $cvIssuanceService = new TokenIssuanceService(new CvTokenSubjectResolver($htmlCache), $tokenService);
+        $cvIssuanceService = new TokenIssuanceService($subjectResolver, $tokenService);
         $handlers = [
             new DeploySwitchTaskHandler($switcher, $deployRoot),
             new TokenTaskHandler($cvIssuanceService, 'cv'),

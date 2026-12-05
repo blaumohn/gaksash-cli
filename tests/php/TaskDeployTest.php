@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 use App\Http\ConfigCompiled;
+use App\Http\SiteDefinition;
 use App\Http\SiteHtmlCache;
 use App\Http\Mail\MailService;
 use App\Http\Runtime\RuntimeAtomicWriter;
 use App\Http\Runtime\RuntimeLockRunner;
-use App\Http\Security\CvTokenSubjectResolver;
+use App\Http\Security\SiteTokenSubjectResolver;
 use App\Http\Security\TokenIssuanceService;
 use App\Http\Security\TokenService;
 use App\Http\Storage\FileStorage;
@@ -301,7 +302,13 @@ final class TaskDeployTest extends TestCase
         $writer = new RuntimeAtomicWriter();
         $htmlCache = new SiteHtmlCache($storage, $this->dir . '/var/cache/html');
         $tokenService = new TokenService($storage, $lockRunner, $writer, $this->dir . '/var/state/tokens');
-        $issuanceService = new TokenIssuanceService(new CvTokenSubjectResolver($htmlCache), $tokenService);
+        $repo = dirname(__DIR__, 2);
+        $resolver = new SiteTokenSubjectResolver(
+            SiteDefinition::load($repo . '/vorlagen/karriere', $repo),
+            $htmlCache,
+            ['de', 'es']
+        );
+        $issuanceService = new TokenIssuanceService($resolver, $tokenService);
         return new TokenTaskHandler($issuanceService, 'cv');
     }
 

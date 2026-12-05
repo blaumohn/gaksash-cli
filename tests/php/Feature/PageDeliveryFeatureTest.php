@@ -131,14 +131,14 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
         $this->assertArtifactBody('error-not-found.de.html', $response);
     }
 
-    public function testSiteDefinitionControlsRouteAndTokenView(): void
+    public function testSiteDefinitionControlsRouteAndPrivateArtifact(): void
     {
         $path = $this->root . '/vorlagen/karriere/build/site.yaml';
         file_put_contents($path, <<<'YAML'
             pages:
               - path: /profil
                 artifact: profil-{lang}.html
-                token_view: true
+                private_artifact: profil-{profile}-{lang}.html
               - path: /oeffentlich
                 artifact: profil-{lang}.html
             YAML);
@@ -165,6 +165,217 @@ final class PageDeliveryFeatureTest extends FeatureTestCase
         );
         $oldPage = $this->get($app, '/cv?lang=de');
         self::assertSame(404, $oldPage->getStatusCode());
+    }
+
+    public function testDeliversPrivatePageAfterBuild(): void
+    {
+        $this->buildDemoSite();
+        $token = $this->buildTokenService()->add('demo', null);
+        $app = $this->app();
+
+        foreach (['', '&profile=demo'] as $profile) {
+            $url = '/cv?lang=de&token=' . urlencode($token) . $profile;
+            $response = $this->get($app, $url);
+            self::assertSame(200, $response->getStatusCode(), $url);
+            $this->assertArtifactBody('cv-private-demo.de.html', $response);
+        }
+        $public = $this->get($app, '/cv?lang=de');
+        self::assertSame(200, $public->getStatusCode());
+        $this->assertArtifactBody('cv-public.de.html', $public);
+    }
+
+    public function testAcceptsTokenRecordInPreviousFormat(): void
+    {
+        copy(
+            __DIR__ . '/fixtures/tokens/demo.json',
+            $this->root . '/var/state/tokens/demo.json'
+        );
+        $file = 'cv-private-demo.de.html';
+        file_put_contents($this->root . self::CACHE . $file, '<h1>P</h1>');
+        $token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+
+        $response = $this->get(
+            $this->app(),
+            '/cv?lang=de&token=' . $token
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+        $this->assertArtifactBody($file, $response);
+    }
+
+    public function testTemplatePageWithOwnPrivateArtifact(): void
+    {
+        $path = $this->root . '/vorlagen/karriere/build/site.yaml';
+        file_put_contents($path, <<<'YAML'
+            pages:
+              - path: /angebot
+                artifact: angebot/{lang}.html
+                private_artifact: angebot/privat/{profile}.{lang}.html
+            YAML);
+        $dir = $this->root . self::CACHE . 'angebot/privat';
+        mkdir($dir, 0775, true);
+        file_put_contents($dir . '/kunde.de.html', '<h1>Angebot</h1>');
+        $token = $this->buildTokenService()->add('kunde', null);
+
+        $response = $this->get(
+            $this->app(),
+            '/angebot?lang=de&token=' . urlencode($token)
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+        $this->assertArtifactBody('angebot/privat/kunde.de.html', $response);
+        foreach (['src', 'scripts', 'bin'] as $top) {
+            $this->assertNotNamedIn(
+                $this->projectRoot() . '/' . $top,
+                'angebot/privat'
+            );
+        }
+    }
+
+    /** @return iterable<string, array{string, list<string>}> */
+    public static function invalidProfileUrls(): iterable
+    {
+        yield 'Leerzeichen im Profil der Anfrage' => [
+            '&profile=a%20b',
+            ['a b'],
+        ];
+        yield 'Pfad im Profil der Anfrage' => [
+            '&profile=../tokens/demo',
+            ['demo'],
+        ];
+        yield 'Profil aus der Token-Ablage' => ['', ['a b']];
+    }
+
+    /** @param list<string> $records Profile mit Token-Datensatz */
+    #[DataProvider('invalidProfileUrls')]
+    public function testRejectsProfileOutsideNameRule(
+        string $profile,
+        array $records
+    ): void {
+        foreach ($records as $record) {
+            copy(
+                __DIR__ . '/fixtures/tokens/demo.json',
+                $this->root . "/var/state/tokens/{$record}.json"
+            );
+            file_put_contents(
+                $this->root . self::CACHE . "cv-private-{$record}.de.html",
+                '<h1>Privat</h1>'
+            );
+        }
+
+        $response = $this->get(
+            $this->app(),
+            '/cv?lang=de&token=a1b2c3d4e5f60718293a4b5c6d7e8f90' . $profile
+        );
+
+        self::assertSame(403, $response->getStatusCode());
+        $this->assertArtifactBody('error-token-invalid.de.html', $response);
+    }
+
+    public function testProfileWithDotKeepsPrivatePage(): void
+    {
+        $token = $this->buildTokenService()->add('a.b', null);
+        $file = 'cv-private-a.b.de.html';
+        file_put_contents($this->root . self::CACHE . $file, '<h1>P</h1>');
+        $app = $this->app();
+
+        foreach (['', '&profile=a.b'] as $profile) {
+            $url = '/cv?lang=de&token=' . urlencode($token) . $profile;
+            $response = $this->get($app, $url);
+            self::assertSame(200, $response->getStatusCode(), $url);
+            $this->assertArtifactBody($file, $response);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function dottedProfiles(): iterable
+    {
+        yield 'zwei Punkte' => ['a..b'];
+        yield 'Punkt am Ende' => ['max.'];
+    }
+
+    #[DataProvider('dottedProfiles')]
+    public function testDottedProfileKeepsPrivatePage(string $name): void
+    {
+        $token = $this->buildTokenService()->add($name, null);
+        $file = "cv-private-{$name}.de.html";
+        file_put_contents($this->root . self::CACHE . $file, '<h1>P</h1>');
+        $app = $this->app();
+
+        foreach (['', '&profile=' . urlencode($name)] as $profile) {
+            $url = '/cv?lang=de&token=' . urlencode($token) . $profile;
+            $response = $this->get($app, $url);
+            self::assertSame(200, $response->getStatusCode(), $url);
+            $this->assertArtifactBody($file, $response);
+        }
+    }
+
+    /** @return iterable<string, array{string, list<string>}> */
+    public static function rejectedSiteFiles(): iterable
+    {
+        yield 'token_view' => [
+            "    artifact: cv-public.{lang}.html\n    token_view: true\n",
+            ['pages[0]', 'token_view', 'private_artifact'],
+        ];
+        yield 'ohne {profile}' => [
+            "    artifact: cv-public.{lang}.html\n"
+                . "    private_artifact: cv-privat.{lang}.html\n",
+            ['pages[0]', 'private_artifact', '{profile}'],
+        ];
+        yield 'ohne {lang}' => [
+            "    artifact: cv-public.{lang}.html\n"
+                . "    private_artifact: cv-privat-{profile}.html\n",
+            ['pages[0]', 'private_artifact', '{lang}'],
+        ];
+    }
+
+    /** @param list<string> $parts */
+    #[DataProvider('rejectedSiteFiles')]
+    public function testInvalidTokenPageStopsStartAndBuild(
+        string $entry,
+        array $parts
+    ): void {
+        file_put_contents(
+            $this->root . '/vorlagen/karriere/build/site.yaml',
+            "pages:\n  - path: /cv\n" . $entry
+        );
+        try {
+            $this->app();
+            self::fail('Start ohne Abbruch');
+        } catch (RuntimeException $e) {
+            foreach ($parts as $part) {
+                self::assertStringContainsString($part, $e->getMessage());
+            }
+        }
+
+        $tester = new CommandTester(
+            new BuildCommand(new CliContext($this->root))
+        );
+        $exitCode = $tester->execute([
+            'pipeline' => 'dev',
+            'task' => 'site',
+        ]);
+        self::assertNotSame(0, $exitCode);
+        foreach ($parts as $part) {
+            self::assertStringContainsString($part, $tester->getDisplay());
+        }
+    }
+
+    private function assertNotNamedIn(string $dir, string $name): void
+    {
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator(
+                $dir,
+                FilesystemIterator::SKIP_DOTS
+            )
+        );
+        foreach ($files as $file) {
+            self::assertStringNotContainsString(
+                $name,
+                (string) file_get_contents($file->getPathname()),
+                $file->getPathname()
+            );
+        }
     }
 
     private function get(App $app, string $url): ResponseInterface

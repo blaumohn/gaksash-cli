@@ -2,40 +2,67 @@
 
 namespace App\Cli\Token;
 
+use App\Http\SiteDefinition;
 use App\Http\SiteHtmlCache;
 use App\Http\Runtime\RuntimeAtomicWriter;
 use App\Http\Runtime\RuntimeLockRunner;
-use App\Http\Security\CvTokenSubjectResolver;
+use App\Http\Security\SiteTokenSubjectResolver;
 use App\Http\Security\TokenIssuanceService;
 use App\Http\Security\TokenService;
 use App\Http\Storage\FileStorage;
 
 final class LocalTokenCli
 {
-    /** @return non-empty-string Klartext-Token */
-    public function add(string $appRoot, string $profile, ?int $expiresAt, ?string $label = null): string
-    {
-        return $this->buildService($appRoot)->add($profile, $expiresAt, $label);
+    /**
+     * Token-Ausgabe; Vorlagenwurzel, Paketwurzel und Sprachen braucht der
+     * Resolver, der das private Artefakt des Profils sucht.
+     *
+     * @param string $templateRoot aufgelöste Vorlagenwurzel (site.yaml)
+     * @param string $packageRoot Paketwurzel (Schema des Gerüsts)
+     * @param list<string> $langs Sprachen aus CONTENT_LANGS
+     * @return non-empty-string Klartext-Token
+     */
+    public function add(
+        string $appRoot,
+        string $templateRoot,
+        string $packageRoot,
+        array $langs,
+        string $profile,
+        ?int $expiresAt,
+        ?string $label = null
+    ): string {
+        $resolver = new SiteTokenSubjectResolver(
+            SiteDefinition::load($templateRoot, $packageRoot),
+            $this->htmlCache($appRoot),
+            $langs
+        );
+        $service = new TokenIssuanceService(
+            $resolver,
+            $this->tokenService($appRoot)
+        );
+        return $service->add($profile, $expiresAt, $label);
     }
 
     /** @return list<array{hash: string, label: string|null, created_at: int, expires_at: int|null}> */
     public function list(string $appRoot, string $profile): array
     {
-        return $this->buildService($appRoot)->list($profile);
+        return $this->tokenService($appRoot)->list($profile);
     }
 
     public function revoke(string $appRoot, string $profile, string $identifier): int
     {
-        return $this->buildService($appRoot)->revoke($profile, $identifier);
+        return $this->tokenService($appRoot)->revoke($profile, $identifier);
     }
 
-    private function buildService(string $appRoot): TokenIssuanceService
+    private function htmlCache(string $appRoot): SiteHtmlCache
     {
-        $storage = new FileStorage();
+        return new SiteHtmlCache(new FileStorage(), $appRoot . '/var/cache/html');
+    }
+
+    private function tokenService(string $appRoot): TokenService
+    {
         $lockRunner = new RuntimeLockRunner($appRoot . '/var/state/locks');
         $writer = new RuntimeAtomicWriter();
-        $htmlCache = new SiteHtmlCache($storage, $appRoot . '/var/cache/html');
-        $tokenService = new TokenService($storage, $lockRunner, $writer, $appRoot . '/var/state/tokens');
-        return new TokenIssuanceService(new CvTokenSubjectResolver($htmlCache), $tokenService);
+        return new TokenService(new FileStorage(), $lockRunner, $writer, $appRoot . '/var/state/tokens');
     }
 }

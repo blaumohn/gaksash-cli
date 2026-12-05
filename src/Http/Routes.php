@@ -67,8 +67,11 @@ final class Routes
         foreach ($site->pages() as $page) {
             $path = str_replace('{slug}', '{slug:[A-Za-z0-9_-]+}', $page['path']);
             $route = $app->get($path, new PageAction($context, $page['artifact']));
-            if ($page['token_view']) {
-                $route->add(new TokenViewMiddleware($context));
+            if ($page['private_artifact'] !== null) {
+                $route->add(new TokenViewMiddleware(
+                    $context,
+                    $page['private_artifact']
+                ));
             }
             $route->add($lang);
         }

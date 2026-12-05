@@ -256,7 +256,7 @@ final class CvContentRenderer extends BaseContentRenderer
 
     private function loadCvFooter(string $lang): string
     {
-        $html = $this->htmlCache->getCvFooterFragmentForLang($lang);
+        $html = $this->htmlCache->getPageHtml("cv-footer.{$lang}.html");
         if ($html === null) {
             throw new \RuntimeException("CV-Footer-Fragment nicht gefunden für Sprache: {$lang}. SiteFooterRenderer muss zuerst laufen.");
         }
@@ -273,7 +273,10 @@ final class CvContentRenderer extends BaseContentRenderer
     ): void {
         $view = $this->viewBuilder->build($cvForLang);
         $html = $this->renderPrivate($view, $contactForLang, $labelsForLang, $lang, $cvFooter);
-        $this->htmlCache->savePrivateHtmlForLang($profile, $html, $lang);
+        $this->htmlCache->savePageHtml(
+            "cv-private-{$profile}.{$lang}.html",
+            $html
+        );
     }
 
     private function renderPublicProfile(
@@ -296,7 +299,7 @@ final class CvContentRenderer extends BaseContentRenderer
             $siteNameKurz,
             $cvFooter
         );
-        $this->htmlCache->savePublicHtmlForLang($html, $lang);
+        $this->htmlCache->savePageHtml("cv-public.{$lang}.html", $html);
 
         $output->writeln("Öffentliches CV gerendert: Profil {$profile} ({$lang}).");
     }

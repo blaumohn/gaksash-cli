@@ -75,8 +75,8 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
             ['pages' => [$page + ['unexpected' => true]]],
         ];
         yield 'Artefakt fehlt' => [['pages' => [['path' => '/']]]];
-        yield 'Token-Merkmal ist kein Boolean' => [
-            ['pages' => [$page + ['token_view' => 'true']]],
+        yield 'privates Artefakt ist kein Text' => [
+            ['pages' => [$page + ['private_artifact' => true]]],
         ];
         yield 'Pfad doppelt' => [['pages' => [$page, $page]]];
         yield 'ungültiger Pfad' => [
@@ -86,6 +86,7 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
             ['pages' => [['path' => 'blog/{slug}'] + $page]],
         ];
         yield from self::invalidArtifacts($page);
+        yield from self::invalidPrivateArtifacts($page);
         yield from self::invalidModules($page);
         yield from self::invalidHtmlModules($page);
     }
@@ -170,6 +171,98 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
                 ['pages' => [['artifact' => $artifact] + $page]],
             ];
         }
+    }
+
+    /**
+     * @param array<string, string> $page
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    private static function invalidPrivateArtifacts(array $page): iterable
+    {
+        $patterns = [
+            'privat mit {slug}' => 'p/{profile}.{lang}.{slug}.html',
+            'privat mit unbekanntem Platzhalter' =>
+                'p/{profile}.{lang}.{x}.html',
+            'privat absolut' => '/p/{profile}.{lang}.html',
+            'privat mit ..' => 'p/../{profile}.{lang}.html',
+            'privat falsche Endung' => 'p/{profile}.{lang}.txt',
+        ];
+        foreach ($patterns as $case => $private) {
+            yield $case => [
+                ['pages' => [['private_artifact' => $private] + $page]],
+            ];
+        }
+    }
+
+    public function testKarriereDeclaresTokenPage(): void
+    {
+        $site = SiteDefinition::load(
+            $this->projectTemplateRoot(),
+            $this->projectRoot()
+        );
+
+        self::assertSame(
+            [[
+                'private_artifact' => 'cv-private-{profile}.{lang}.html',
+                'path' => '/cv',
+                'artifact' => 'cv-public.{lang}.html',
+            ]],
+            $site->tokenPages()
+        );
+        $private = array_column($site->pages(), 'private_artifact', 'path');
+        self::assertNull($private['/']);
+        self::assertSame(
+            'cv-private-{profile}.{lang}.html',
+            $private['/cv']
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $definition
+     * @param list<string> $parts
+     */
+    #[DataProvider('rejectedPrivateArtifacts')]
+    public function testRejectsPrivateArtifactWithReason(
+        array $definition,
+        array $parts
+    ): void {
+        try {
+            $this->loadDefinition($definition);
+            self::fail('RuntimeException erwartet');
+        } catch (RuntimeException $e) {
+            $parts[] = $this->root . self::SITE_FILE;
+            foreach ($parts as $part) {
+                self::assertStringContainsString(
+                    $part,
+                    $e->getMessage()
+                );
+            }
+        }
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, list<string>}> */
+    public static function rejectedPrivateArtifacts(): iterable
+    {
+        $home = ['path' => '/', 'artifact' => 'home/{lang}.html'];
+        $page = ['path' => '/angebot', 'artifact' => 'angebot/{lang}.html'];
+        yield 'ohne {profile}' => [
+            ['pages' => [
+                $home,
+                $page + ['private_artifact' => 'angebot/privat.{lang}.html'],
+            ]],
+            ['pages[1]', 'private_artifact', '{profile}'],
+        ];
+        yield 'ohne {lang}' => [
+            ['pages' => [
+                $home,
+                $page + ['private_artifact' => 'angebot/{profile}.html'],
+            ]],
+            ['pages[1]', 'private_artifact', '{lang}'],
+        ];
+        yield 'token_view' => [
+            ['pages' => [$home, $page + ['token_view' => true]]],
+            ['pages[1]', 'token_view', 'private_artifact'],
+        ];
     }
 
     public function testKarriereDeclaresContactPath(): void

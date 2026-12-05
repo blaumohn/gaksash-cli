@@ -17,7 +17,7 @@ final class SiteDefinition
 
     /**
      * @param list<array{
-     *     path: string, artifact: string, token_view: bool
+     *     path: string, artifact: string, private_artifact: ?string
      * }> $pages
      * @param array<string, string> $modules Modulname => Pfad
      * @param array<
@@ -71,6 +71,7 @@ final class SiteDefinition
             );
         }
 
+        self::assertPrivateArtifacts($data, $sitePath);
         $errors = (new SchemaValidator($schemaPath))->validate($data);
         if ($errors !== []) {
             throw new RuntimeException(
@@ -100,7 +101,7 @@ final class SiteDefinition
             $pages[$path] = [
                 'path' => $path,
                 'artifact' => $artifact,
-                'token_view' => $page->token_view ?? false,
+                'private_artifact' => $page->private_artifact ?? null,
             ];
         }
 
@@ -197,6 +198,47 @@ final class SiteDefinition
         ];
     }
 
+    /**
+     * Vor dem Schema: token_view ist entfallen (Ersatz private_artifact);
+     * private_artifact braucht {profile} und {lang}. Die Meldung nennt
+     * den Eintrag.
+     */
+    private static function assertPrivateArtifacts(
+        mixed $data,
+        string $sitePath
+    ): void {
+        $pages = is_object($data) ? ($data->pages ?? null) : null;
+        if (!is_array($pages)) {
+            return;
+        }
+        foreach ($pages as $index => $page) {
+            if (!is_object($page)) {
+                continue;
+            }
+            $entry = "pages[{$index}]";
+            if (property_exists($page, 'token_view')) {
+                throw new RuntimeException(
+                    "Site-Definition: token_view in {$entry} entfällt; "
+                        . 'die Seite erklärt ihr privates Artefakt mit '
+                        . "private_artifact ({$sitePath})"
+                );
+            }
+            $private = $page->private_artifact ?? null;
+            if (!is_string($private)) {
+                continue;
+            }
+            foreach (['{profile}', '{lang}'] as $placeholder) {
+                if (!str_contains($private, $placeholder)) {
+                    throw new RuntimeException(
+                        "Site-Definition: private_artifact in {$entry} "
+                            . "ohne {$placeholder}: {$private} "
+                            . "({$sitePath})"
+                    );
+                }
+            }
+        }
+    }
+
     private static function duplicatePath(
         string $path,
         string $entry,
@@ -280,9 +322,35 @@ final class SiteDefinition
         return $this->views;
     }
 
-    /** @return list<array{path: string, artifact: string, token_view: bool}> */
+    /**
+     * Seiten in Dateireihenfolge; private_artifact ist das Muster des
+     * privaten Artefakts ({profile}, {lang}) oder null.
+     *
+     * @return list<array{
+     *     path: string, artifact: string, private_artifact: ?string
+     * }>
+     */
     public function pages(): array
     {
         return $this->pages;
+    }
+
+    /**
+     * Token-Seiten: Seiten mit private_artifact.
+     *
+     * @return list<array{
+     *     path: string, artifact: string, private_artifact: string
+     * }>
+     */
+    public function tokenPages(): array
+    {
+        $pages = [];
+        foreach ($this->pages as $page) {
+            $private = $page['private_artifact'];
+            if ($private !== null) {
+                $pages[] = ['private_artifact' => $private] + $page;
+            }
+        }
+        return $pages;
     }
 }

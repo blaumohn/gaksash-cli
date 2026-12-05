@@ -10,7 +10,7 @@ pages:
     artifact: home/{lang}/index.html
   - path: /cv
     artifact: cv-public.{lang}.html
-    token_view: true
+    private_artifact: cv-private-{profile}.{lang}.html
   - path: /blog
     artifact: blog/{lang}/index.html
   - path: /blog/{slug}

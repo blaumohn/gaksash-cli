@@ -75,6 +75,10 @@ final class TokenCommandTest extends TestCase
         $this->removeDir($root);
 
         self::assertSame(1, $exitCode);
+        self::assertStringContainsString(
+            "Profil 'nichtvorhanden' hat keine Seite.",
+            $tester->getDisplay()
+        );
     }
 
     public function testAddIsAdditiveAcrossInvocations(): void
@@ -103,6 +107,28 @@ final class TokenCommandTest extends TestCase
 
         self::assertSame(0, $exitCode);
         self::assertStringContainsString('Keine Freigaben', $tester->getDisplay());
+    }
+
+    public function testListAndRevokeRunWithoutTemplate(): void
+    {
+        $root = $this->makeTempRoot();
+        $this->removeDir($root . '/vorlagen');
+
+        $list = $this->testerForRoot($root);
+        $listCode = $list->execute(['pipeline' => 'dev', 'action' => 'list', 'profile' => 'default']);
+        $revoke = $this->testerForRoot($root);
+        $revokeCode = $revoke->execute([
+            'pipeline' => 'dev',
+            'action'   => 'revoke',
+            'profile'  => 'default',
+            'value'    => 'firma-x',
+        ]);
+        $this->removeDir($root);
+
+        self::assertSame(0, $listCode, $list->getDisplay());
+        self::assertStringContainsString('Keine Freigaben', $list->getDisplay());
+        self::assertSame(1, $revokeCode);
+        self::assertStringContainsString('Keine passende Freigabe', $revoke->getDisplay());
     }
 
     public function testRevokeByLabelRemovesShare(): void
@@ -172,6 +198,12 @@ final class TokenCommandTest extends TestCase
         }
         foreach (['/var/cache/html', '/var/state/tokens', '/var/state/locks'] as $dir) {
             mkdir($root . $dir, 0775, true);
+        }
+        foreach (['/vorlagen/karriere/build/site.yaml', '/src/resources/schemas/site.schema.json'] as $file) {
+            if (!is_dir(dirname($root . $file))) {
+                mkdir(dirname($root . $file), 0775, true);
+            }
+            copy(dirname(__DIR__, 2) . $file, $root . $file);
         }
         return $root;
     }

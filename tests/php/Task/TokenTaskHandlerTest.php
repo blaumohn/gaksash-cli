@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Task;
 
+use App\Http\SiteDefinition;
 use App\Http\SiteHtmlCache;
 use App\Http\Runtime\RuntimeAtomicWriter;
 use App\Http\Runtime\RuntimeLockRunner;
-use App\Http\Security\CvTokenSubjectResolver;
+use App\Http\Security\SiteTokenSubjectResolver;
 use App\Http\Security\TokenIssuanceService;
 use App\Http\Security\TokenService;
 use App\Http\Storage\FileStorage;
@@ -97,7 +98,13 @@ final class TokenTaskHandlerTest extends TestCase
         $writer = new RuntimeAtomicWriter();
         $htmlCache = new SiteHtmlCache($storage, $this->root . '/var/cache/html');
         $tokenService = new TokenService($storage, $lockRunner, $writer, $this->root . '/var/state/tokens');
-        $issuanceService = new TokenIssuanceService(new CvTokenSubjectResolver($htmlCache), $tokenService);
+        $repo = dirname(__DIR__, 3);
+        $resolver = new SiteTokenSubjectResolver(
+            SiteDefinition::load($repo . '/vorlagen/karriere', $repo),
+            $htmlCache,
+            ['de', 'es']
+        );
+        $issuanceService = new TokenIssuanceService($resolver, $tokenService);
         return new TokenTaskHandler($issuanceService, 'cv');
     }
 

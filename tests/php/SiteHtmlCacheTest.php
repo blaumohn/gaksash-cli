@@ -21,19 +21,51 @@ final class SiteHtmlCacheTest extends TestCase
         $this->removeDir($this->tempDir);
     }
 
-    public function testHasPrivateReturnsTrueWhenFileExists(): void
+    public function testSavePageHtmlWritesNestedArtifact(): void
     {
-        $storage = new SiteHtmlCache(new FileStorage(), $this->tempDir);
-        file_put_contents($this->tempDir . '/cv-private-test.de.html', '<h1>Test</h1>');
+        $cache = new SiteHtmlCache(new FileStorage(), $this->tempDir);
+        $cache->savePageHtml('angebot/privat/kunde.de.html', '<h1>A</h1>');
 
-        $this->assertTrue($storage->hasPrivate('test'));
+        $this->assertStringEqualsFile(
+            $this->tempDir . '/angebot/privat/kunde.de.html',
+            '<h1>A</h1>'
+        );
+        $this->assertSame(
+            '<h1>A</h1>',
+            $cache->getPageHtml('angebot/privat/kunde.de.html')
+        );
+        $this->assertNull($cache->getPageHtml('angebot/privat/x.de.html'));
     }
 
-    public function testHasPrivateReturnsFalseWhenFileMissing(): void
+    /** @return iterable<string, array{string}> */
+    public static function pathsOutsideCache(): iterable
     {
-        $storage = new SiteHtmlCache(new FileStorage(), $this->tempDir);
+        yield 'führendes ..' => ['../ausserhalb.html'];
+        yield '.. mit Schrägstrich' => ['a/../../ausserhalb.html'];
+        yield '.. mit Backslash' => ['a\\..\\ausserhalb.html'];
+        yield 'absolut' => ['/tmp/ausserhalb.html'];
+    }
 
-        $this->assertFalse($storage->hasPrivate('nicht-vorhanden'));
+    #[\PHPUnit\Framework\Attributes\DataProvider('pathsOutsideCache')]
+    public function testSavePageHtmlRejectsPathOutsideCache(string $path): void
+    {
+        $cache = new SiteHtmlCache(new FileStorage(), $this->tempDir);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Ungültiger Artefaktpfad');
+
+        $cache->savePageHtml($path, '<h1>X</h1>');
+    }
+
+    public function testDotsInsideNamesAreNoPathSegment(): void
+    {
+        $cache = new SiteHtmlCache(new FileStorage(), $this->tempDir);
+        foreach (['cv-private-a..b.de.html', 'cv-private-max..de.html'] as $file) {
+            $cache->savePageHtml($file, '<h1>' . $file . '</h1>');
+
+            $this->assertFileExists($this->tempDir . '/' . $file);
+            $this->assertSame('<h1>' . $file . '</h1>', $cache->getPageHtml($file));
+        }
     }
 
     private function removeDir(string $dir): void

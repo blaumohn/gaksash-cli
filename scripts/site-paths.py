@@ -13,8 +13,9 @@ Paketwurzel) und gibt JSON auf stdout aus:
     {"pages": [...], "contact": WEG oder null}
 
 pages enthält die Wege der Seiten in Dateireihenfolge ohne Wege mit
-Platzhalter (ein Segment {…}); Seiten mit token_view bleiben, weil sie
-ohne Token öffentlich antworten. contact ist der Weg des Moduls contact.
+Platzhalter (ein Segment {…}); Seiten mit private_artifact bleiben,
+weil sie ohne Token öffentlich antworten. contact ist der Weg des
+Moduls contact.
 Fehler: Exit 1, Meldung mit Pfad auf stderr.
 """
 

@@ -324,8 +324,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     libxml teilen beide Marker-Klassen in `src/Http/View/HtmlDom.php`.
   - Außerhalb des Builds schreibt nur
     `src/Http/Task/Cv/CvPublishTaskHandler.php` nach var/cache/html.
-    `src/cli/php/Token/LocalTokenCli.php` liest nur: Es reicht SiteHtmlCache
-    an CvTokenSubjectResolver::hasPrivate weiter.
+    `src/cli/php/Token/LocalTokenCli.php` liest nur: SiteTokenSubjectResolver
+    prüft die privaten Artefakte der Token-Seiten (private_artifact).
   - Test: `tests/php/Feature/BuildArtifactContractFeatureTest.php` baut die
     Demo-Inhalte mit build site und vergleicht die Dateien unter
     var/cache/html und var/cache/templates mit der Liste
@@ -377,7 +377,10 @@ die CI-Geheimnisse und das Deploy-Ziel.
 
 - Regelt: Welche Renderer und Seiten eine Site hat und welche Dev-Beobachter
   je Seitentyp laufen. Die Site-Definition legt für jede Seite Pfad,
-  Artefakt und optional `token_view` fest. Der optionale Eintrag modules
+  Artefakt und optional `private_artifact` fest. Eine Seite mit
+  `private_artifact` (Muster mit {profile} und {lang}, ohne {slug}) ist
+  eine Token-Seite; `token_view` ist entfallen und bricht das Laden ab.
+  Der optionale Eintrag modules
   erklärt, unter welchem Pfad ein Modul des Gerüsts erreichbar ist
   (bekannt ist nur contact); fehlt er, hat die Site keinen Kontakt-Weg.
   Unbekannte oder doppelte Module, doppelte Pfade und Pfade auf den festen

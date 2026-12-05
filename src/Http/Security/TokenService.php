@@ -92,7 +92,7 @@ final class TokenService
      */
     public function add(string $profile, ?int $expiresAt, ?string $label = null): string
     {
-        if (!$this->isValidProfileName($profile)) {
+        if (!self::isValidProfile($profile)) {
             throw new \InvalidArgumentException("Profilname ungültig: '{$profile}'.");
         }
 
@@ -217,7 +217,11 @@ final class TokenService
         return Path::join($this->dir, $profile . '.json');
     }
 
-    private function isValidProfileName(string $profile): bool
+    /**
+     * Namensregel für Token-Profile, gemeinsam für Ausgabe und Laufzeit:
+     * A-Z, a-z, 0-9, _, . und -.
+     */
+    public static function isValidProfile(string $profile): bool
     {
         return $profile !== '' && (bool) preg_match('/^[A-Za-z0-9_.-]+$/', $profile);
     }

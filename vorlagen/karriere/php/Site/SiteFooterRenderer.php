@@ -33,7 +33,7 @@ final class SiteFooterRenderer extends BaseContentRenderer
             $cvVars['cv_mode'] = true;
             $cvHtml = $twig->render('components/site/footer.html.twig', $cvVars);
             $storage->saveFooterFragmentForLang($lang, $siteHtml);
-            $storage->saveCvFooterFragmentForLang($lang, $cvHtml);
+            $storage->savePageHtml("cv-footer.{$lang}.html", $cvHtml);
             $output->writeln("Footer-Fragment generiert ({$lang}).");
         }
     }

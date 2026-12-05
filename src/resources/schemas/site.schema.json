@@ -23,7 +23,13 @@
               "pattern": "^(?:[/\\\\]|[A-Za-z]:|[A-Za-z][A-Za-z0-9+.-]*://)|\\.\\."
             }
           },
-          "token_view": { "type": "boolean" }
+          "private_artifact": {
+            "type": "string",
+            "pattern": "^(?=[\\s\\S]*\\{lang\\})(?=[\\s\\S]*\\{profile\\})(?:[^{}\\x00]|\\{(?:lang|profile)\\})*\\.html(?![\\s\\S])",
+            "not": {
+              "pattern": "^(?:[/\\\\]|[A-Za-z]:|[A-Za-z][A-Za-z0-9+.-]*://)|\\.\\."
+            }
+          }
         }
       }
     },

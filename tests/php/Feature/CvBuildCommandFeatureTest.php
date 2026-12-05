@@ -98,6 +98,30 @@ final class CvBuildCommandFeatureTest extends FeatureTestCase
         $this->assertBuiltLangs(['es', 'pt'], ['de']);
     }
 
+    public function testBuildWritesPrivatePagesForDottedProfiles(): void
+    {
+        $this->prepareCustomContentRoot('custom-content');
+        $data = $this->root . '/custom-content/lebenslauf';
+        foreach (['a..b', 'max.'] as $profile) {
+            $yaml = (string) file_get_contents($data . '/daten-sonderpfad.yaml');
+            file_put_contents(
+                "{$data}/daten-{$profile}.yaml",
+                str_replace('oeffentlich: true', 'oeffentlich: false', $yaml)
+            );
+        }
+
+        $tester = new CommandTester(new BuildCommand(new CliContext($this->root)));
+        $exitCode = $tester->execute([
+            'pipeline'    => 'dev',
+            'task'        => 'site',
+            '--overrides' => json_encode(['CONTENT_PATH' => 'custom-content']),
+        ]);
+
+        self::assertSame(0, $exitCode, $tester->getDisplay());
+        self::assertFileExists($this->root . '/var/cache/html/cv-private-a..b.de.html');
+        self::assertFileExists($this->root . '/var/cache/html/cv-private-max..de.html');
+    }
+
     private function prepareCustomContentRoot(string $name): void
     {
         $root = $this->root . '/' . $name;

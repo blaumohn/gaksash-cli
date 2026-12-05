@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Http\SiteDefinition;
 use App\Http\SiteHtmlCache;
 use App\Http\Runtime\RuntimeAtomicWriter;
 use App\Http\Runtime\RuntimeLockRunner;
-use App\Http\Security\CvTokenSubjectResolver;
+use App\Http\Security\SiteTokenSubjectResolver;
 use App\Http\Security\TokenIssuanceService;
 use App\Http\Security\TokenService;
 use App\Http\Storage\FileStorage;
@@ -40,8 +41,8 @@ final class TokenIssuanceServiceTest extends TestCase
 
     public function testRejectsInvalidProfileName(): void
     {
-        // Profilname besteht die hasPrivate()-Prüfung (glob matcht Leerzeichen
-        // literal), muss aber an TokenServices Namensvalidierung scheitern.
+        // Die Namensprüfung kommt vor der Frage, ob eine Seite besteht:
+        // auch mit vorhandener Datei scheitert der Name.
         file_put_contents($this->tempDir . '/html/cv-private-invalid profile.de.html', '<h1>Test</h1>');
         $service = $this->service();
 
@@ -49,6 +50,28 @@ final class TokenIssuanceServiceTest extends TestCase
         $this->expectExceptionMessage('Profilname ungültig');
 
         $service->add('invalid profile', null);
+    }
+
+    public function testProfileWithDotGetsToken(): void
+    {
+        file_put_contents($this->tempDir . '/html/cv-private-a.b.de.html', '<h1>Test</h1>');
+        $tokenService = $this->tokenService();
+
+        $token = $this->serviceWith($tokenService)->add('a.b', null);
+
+        $this->assertTrue($tokenService->verify('a.b', $token));
+    }
+
+    public function testDottedProfilesWithPageGetToken(): void
+    {
+        $tokenService = $this->tokenService();
+        foreach (['a..b', 'max.'] as $profile) {
+            file_put_contents($this->tempDir . "/html/cv-private-{$profile}.de.html", '<h1>Test</h1>');
+
+            $token = $this->serviceWith($tokenService)->add($profile, null);
+
+            $this->assertTrue($tokenService->verify($profile, $token), $profile);
+        }
     }
 
     public function testAddIssuesTokenForExistingProfile(): void
@@ -95,7 +118,13 @@ final class TokenIssuanceServiceTest extends TestCase
     private function serviceWith(TokenService $tokenService): TokenIssuanceService
     {
         $htmlCache = new SiteHtmlCache(new FileStorage(), $this->tempDir . '/html');
-        return new TokenIssuanceService(new CvTokenSubjectResolver($htmlCache), $tokenService);
+        $root = dirname(__DIR__, 2);
+        $resolver = new SiteTokenSubjectResolver(
+            SiteDefinition::load($root . '/vorlagen/karriere', $root),
+            $htmlCache,
+            ['de', 'es']
+        );
+        return new TokenIssuanceService($resolver, $tokenService);
     }
 
     private function tokenService(): TokenService

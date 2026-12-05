@@ -3,6 +3,7 @@
 namespace App\Cli\Command;
 
 use App\Cli\Token\LocalTokenCli;
+use App\Http\TemplateRoot;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -74,7 +75,27 @@ final class TokenCommand extends BasePipelineCommand
         $expiresAt = $ttlDays !== null ? time() + $ttlDays * 86400 : null;
         $label = $this->resolveLabel($input);
 
-        $token = $cli->add($this->projectRoot(), $profile, $expiresAt, $label);
+        $config = $this->resolvePipelineConfig('runtime', $output);
+        if ($config === null) {
+            return Command::FAILURE;
+        }
+        $templateRoot = TemplateRoot::resolve(
+            $this->projectRoot(),
+            $config->get(TemplateRoot::KEY)
+        );
+        $raw = strtolower($config->get('CONTENT_LANGS'));
+        $langs = array_values(
+            array_filter(array_map('trim', explode(',', $raw)))
+        );
+        $token = $cli->add(
+            $this->projectRoot(),
+            $templateRoot,
+            $this->packageRoot(),
+            $langs,
+            $profile,
+            $expiresAt,
+            $label
+        );
         $output->writeln($token);
         return Command::SUCCESS;
     }
