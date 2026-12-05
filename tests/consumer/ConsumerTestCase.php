@@ -25,8 +25,12 @@ abstract class ConsumerTestCase extends TestCase
         'time',
         'version_normalized',
     ];
-    /** Vorlagenpfad relativ zur Projektwurzel, kein Standardwert. */
-    protected const TEMPLATE_PATH = 'vorlagen/eigene';
+    /**
+     * Vorlagen- und Inhaltspfad relativ zur Projektwurzel, wie in
+     * tests/instanz/dev.yaml; kein Standardwert.
+     */
+    protected const TEMPLATE_PATH = 'vorlage';
+    protected const CONTENT_PATH = 'inhalt';
 
     protected string $base;
     protected string $package;
@@ -98,9 +102,10 @@ abstract class ConsumerTestCase extends TestCase
     }
 
     /**
-     * Projekt mit Vorlage samt fixtures, .local/dev.yaml und
-     * Node-Werkzeug. Das Ziel des Symlinks muss node_modules heißen,
-     * sonst findet Node die Module nicht.
+     * Projekt mit der Testvorlage des Gerüsts (tests/vorlage), den
+     * Inhalten und Werten der Testinstanz (tests/instanz) als
+     * .local/dev.yaml und Node-Werkzeug. Das Ziel des Symlinks muss
+     * node_modules heißen, sonst findet Node die Module nicht.
      *
      * @param array<string, mixed> $data composer.json des Repos
      * @param list<array<string, mixed>>|null $packages Pakete für den
@@ -134,8 +139,12 @@ abstract class ConsumerTestCase extends TestCase
             ],
         ]);
         $fs->mirror(
-            $repo . '/vorlagen/karriere',
+            $repo . '/tests/vorlage',
             $this->consumer . '/' . self::TEMPLATE_PATH
+        );
+        $fs->mirror(
+            $repo . '/tests/instanz/inhalt',
+            $this->consumer . '/' . self::CONTENT_PATH
         );
         $fs->symlink(
             $repo . '/node_modules',
@@ -145,13 +154,9 @@ abstract class ConsumerTestCase extends TestCase
             $repo . '/postcss.config.cjs',
             $this->consumer . '/postcss.config.cjs'
         );
-        $fs->dumpFile(
-            $this->consumer . '/.local/dev.yaml',
-            "app:\n"
-                . '  TEMPLATE_PATH: ' . self::TEMPLATE_PATH . "\n"
-                . "content:\n"
-                . '  CONTENT_PATH: ' . self::TEMPLATE_PATH
-                . "/fixtures\n"
+        $fs->copy(
+            $repo . '/tests/instanz/dev.yaml',
+            $this->consumer . '/.local/dev.yaml'
         );
     }
 

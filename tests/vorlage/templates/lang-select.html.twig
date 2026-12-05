@@ -1,0 +1,9 @@
+{% extends 'base.html.twig' %}
+{% block content %}
+  {{ message_html|raw }}
+  <ul>
+    {% for item in lang_items %}
+      <li><a href="{{ item.href }}">{{ item.code }}</a></li>
+    {% endfor %}
+  </ul>
+{% endblock %}

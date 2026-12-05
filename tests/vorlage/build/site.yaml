@@ -1,0 +1,13 @@
+# Site-Definition der Testvorlage des Gerüsts (nur Tests und CI).
+# Schema: src/resources/schemas/site.schema.json
+modules:
+  - module: contact
+    path: /kontakt
+pages:
+  - path: /
+    artifact: start/{lang}/index.html
+  - path: /notizen/{slug}
+    artifact: notizen/{lang}/{slug}.html
+  - path: /privat
+    artifact: privat/{lang}/index.html
+    private_artifact: privat-{profile}.{lang}.html

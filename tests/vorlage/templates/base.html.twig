@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="{{ lang is defined and lang ? lang : 'mul' }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ title }}</title>
+</head>
+<body>
+  {{ site_header|raw }}
+  <main>{% block content %}{% endblock %}</main>
+  {{ site_footer|raw }}
+</body>
+</html>

@@ -191,12 +191,16 @@ final class ConsumerCliTest extends ConsumerTestCase
             $config['values']['TEMPLATE_PATH']
         );
         $html = $this->consumer . '/var/cache/html';
-        foreach (['de', 'es'] as $lang) {
-            self::assertFileExists("{$html}/home/{$lang}/index.html");
+        foreach (['de', 'en'] as $lang) {
+            self::assertFileExists("{$html}/start/{$lang}/index.html");
+            self::assertFileExists("{$html}/privat-demo.{$lang}.html");
             self::assertFileExists(
-                "{$html}/cv-private-demo.{$lang}.html"
+                "{$html}/notizen/{$lang}/erste.html"
             );
         }
+        self::assertFileExists(
+            $this->consumer . '/public/notizen-media/punkt.svg'
+        );
         self::assertSame($before, $this->snapshot($installed));
         self::assertSame([], $this->filesIn($this->foreign));
     }

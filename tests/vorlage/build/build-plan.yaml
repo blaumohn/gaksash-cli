@@ -1,0 +1,15 @@
+# Build-Plan der Testvorlage: ein Renderer (PHP) für Rahmen,
+# Laufzeitseiten, Start-, Token- und Kontaktseite, ein Befehl für die
+# Notizen samt public-Ausgabe.
+# Schema: src/resources/schemas/build-plan.schema.json
+builders:
+  - renderer: Testvorlage\SeitenRenderer
+  - command:
+      argv: [php, "{template}/bin/notizen.php"]
+      outputs:
+        - "notizen/{lang}/erste.html"
+        - "notizen/{lang}/zweite.html"
+      public: ["notizen-media/"]
+      schemas:
+        - schema: notizen.schema.json
+          content: notizen.yaml

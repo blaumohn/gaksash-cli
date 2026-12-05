@@ -1,0 +1,8 @@
+{
+  "files": [
+    {
+      "input": "build/assets/static/robots.txt",
+      "output": "public/robots.txt"
+    }
+  ]
+}

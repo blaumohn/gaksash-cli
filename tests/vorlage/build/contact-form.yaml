@@ -1,0 +1,9 @@
+# Formularschema der Testvorlage.
+# Schema: src/resources/schemas/contact-form.schema.json
+fields:
+  - name: name
+    type: text
+    required: true
+  - name: message
+    type: textarea
+    required: true

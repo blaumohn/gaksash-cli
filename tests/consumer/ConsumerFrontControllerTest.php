@@ -9,7 +9,9 @@ use Symfony\Component\Process\Process;
 
 /**
  * Eigene public/index.php des Verbrauchers: Sie lädt den Bootstrap aus
- * dem installierten Paket, auch mit vendor neben dem Projekt.
+ * dem installierten Paket, auch mit vendor neben dem Projekt. Geprüft
+ * werden die Wege der Testvorlage: Startseite, Token-Seite und
+ * Kontaktformular.
  */
 final class ConsumerFrontControllerTest extends ConsumerTestCase
 {
@@ -27,8 +29,11 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
         'src/cli/py/deploy/sftp_deploy_uploader.py';
     private const VENDOR_SLOT = 'vendor-a';
     private const TIMEOUT = 60;
+    /** Token-Profil mit privater Seite in der Testinstanz. */
+    private const PROFILE = 'demo';
 
     private ?Process $server = null;
+    private string $token = '';
 
     protected function tearDown(): void
     {
@@ -41,6 +46,7 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
         $this->createConsumer($this->repoComposerData(), false);
         $this->install();
         $this->build();
+        $this->token = $this->addToken();
         self::assertDirectoryDoesNotExist($this->consumer . '/src');
         $repoIndex = $this->repoIndex();
         $index = $this->replaceOnce(
@@ -107,7 +113,10 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
         ];
     }
 
-    /** Jede Sprache liefert ihre Startseite, sonst die Auswahl. */
+    /**
+     * Jede Sprache liefert ihre Startseite, Token-Seite und ihr
+     * Kontaktformular; ohne Sprache kommt die Auswahl.
+     */
     private function assertPages(string $index): void
     {
         $langs = $this->contentLangs();
@@ -116,6 +125,8 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
         $pages = [];
         foreach ($langs as $lang) {
             $pages[$lang] = $this->assertHomePage($lang);
+            $this->assertTokenPage($lang);
+            $this->assertContactForm($lang);
         }
         self::assertSame($pages, array_unique($pages));
         $this->assertLangSelect($langs);
@@ -129,7 +140,7 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
         self::assertSame(200, $status, "{$lang}: {$body}");
         self::assertStringEqualsFile(
             $this->consumer
-                . "/var/cache/html/home/{$lang}/index.html",
+                . "/var/cache/html/start/{$lang}/index.html",
             $body
         );
         self::assertStringContainsString(
@@ -137,6 +148,38 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
             $body
         );
         return $body;
+    }
+
+    /** Mit gültigem Token die private Seite des Profils. */
+    private function assertTokenPage(string $lang): void
+    {
+        [$status, $body] = $this->get(
+            "Accept-Language: {$lang}\r\n",
+            '/privat?token=' . rawurlencode($this->token)
+        );
+
+        self::assertSame(200, $status, "{$lang}: {$body}");
+        self::assertStringEqualsFile(
+            $this->consumer . '/var/cache/html/privat-'
+                . self::PROFILE . ".{$lang}.html",
+            $body
+        );
+    }
+
+    private function assertContactForm(string $lang): void
+    {
+        [$status, $body] = $this->get(
+            "Accept-Language: {$lang}\r\n",
+            '/kontakt'
+        );
+
+        self::assertSame(200, $status, "{$lang}: {$body}");
+        self::assertStringContainsString(
+            "<html lang=\"{$lang}\"",
+            $body
+        );
+        self::assertStringContainsString('data-kontakt', $body);
+        self::assertStringContainsString('name="captcha_id"', $body);
     }
 
     /** @param list<string> $langs */
@@ -164,6 +207,22 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
             $missing,
             (string) file_get_contents($logDir . '/error.log')
         );
+    }
+
+    /** Token für das Profil mit privater Seite, ohne Ablauf. */
+    private function addToken(): string
+    {
+        $add = $this->vendorCli([
+            'token',
+            'dev',
+            'add',
+            self::PROFILE,
+            '--no-expiry',
+        ]);
+        self::assertSame(0, $add->getExitCode(), $this->outputOf($add));
+        $token = trim($add->getOutput());
+        self::assertNotSame('', $token);
+        return $token;
     }
 
     private function build(): void
@@ -274,8 +333,8 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
             : null;
     }
 
-    /** @return array{int, string} Status und Text der Antwort auf / */
-    private function get(string $header = ''): array
+    /** @return array{int, string} Status und Text der Antwort */
+    private function get(string $header = '', string $path = '/'): array
     {
         $output = (string) $this->server?->getErrorOutput();
         $port = $this->portIn($output);
@@ -286,7 +345,7 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
             'timeout' => self::TIMEOUT,
         ]]);
         $body = file_get_contents(
-            "http://127.0.0.1:{$port}/",
+            "http://127.0.0.1:{$port}{$path}",
             false,
             $context
         );

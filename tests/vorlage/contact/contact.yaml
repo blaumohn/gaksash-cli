@@ -1,0 +1,14 @@
+# Meldungen des Kontakt-Moduls und Mail an den Betreiber.
+# Schema des Gerüsts: src/resources/schemas/contact-messages.schema.json
+messages:
+  title: { de: Kontakt, en: Contact }
+  invalid: { de: Felder ausfüllen., en: Fill in all fields. }
+  session_expired: { de: Erneut absenden., en: Submit again. }
+  send_failed: { de: Versand fehlgeschlagen., en: Sending failed. }
+  rate_limited_title: { de: Zu viele Anfragen, en: Too many requests }
+  rate_limited_text: { de: Bitte später erneut., en: Please try later. }
+mail:
+  subject: Testnachricht von {name}
+  labels:
+    name: Name
+    message: Nachricht

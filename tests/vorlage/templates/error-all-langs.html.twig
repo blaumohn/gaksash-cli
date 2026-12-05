@@ -1,0 +1,12 @@
+{% extends 'base.html.twig' %}
+{% block content %}
+  {% for block in blocks %}
+    <section lang="{{ block.lang }}">
+      <h1>{{ block.title }}</h1>
+      <p>{{ block.message }}</p>
+    </section>
+  {% endfor %}
+  {% if detail is not empty %}
+    <p data-error-detail>{{ detail }}</p>
+  {% endif %}
+{% endblock %}

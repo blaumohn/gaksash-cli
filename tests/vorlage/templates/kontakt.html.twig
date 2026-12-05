@@ -1,0 +1,19 @@
+{% extends 'base.html.twig' %}
+{% block content %}
+  <h1>{{ title }}</h1>
+  {% if form.show_error %}
+    <p class="form-error">{{ form.error_text }}</p>
+  {% endif %}
+  <form method="post" action="{{ path('/kontakt') }}" data-kontakt>
+    <input type="text" name="name" required
+      value="{{ form.values.name ?? '' }}">
+    <textarea name="message" required>
+      {{- form.values.message ?? '' -}}
+    </textarea>
+    <input type="text" name="captcha_answer" required>
+    <input type="hidden" name="captcha_id"
+      value="{{ form.captcha_id }}">
+    <img src="{{ form.captcha_url }}" alt="CAPTCHA">
+    <button type="submit">OK</button>
+  </form>
+{% endblock %}

@@ -1,0 +1,9 @@
+# Werte der Testinstanz für die Pipeline dev (Format .local/dev.yaml).
+# Pfade relativ zur Projektwurzel des Verbrauchers.
+app:
+  TEMPLATE_PATH: vorlage
+site:
+  SITE_NAME: Testinstanz
+content:
+  CONTENT_PATH: inhalt
+  CONTENT_LANGS: "de,en"
