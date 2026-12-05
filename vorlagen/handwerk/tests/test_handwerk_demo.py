@@ -26,11 +26,14 @@ from pathlib import Path
 
 import yaml
 
-from tests.py.template_app import make_app
-from tests.py.template_deps import require_template_deps
-from tests.py.test_site_wrapper import PREVIEW
+ROOT = Path(__file__).resolve().parents[3]
+# Testhelfer des Gerüsts (tests/py) aus der Wurzel des Monorepos.
+sys.path.insert(0, str(ROOT))
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.py.template_app import make_app  # noqa: E402
+from tests.py.template_deps import require_template_deps  # noqa: E402
+from tests.py.test_site_wrapper import PREVIEW  # noqa: E402
+
 HANDWERK = "vorlagen/handwerk"
 DEMO = f"{HANDWERK}/demo-site"
 NODE_MODULES = ROOT / HANDWERK / "node_modules"
@@ -189,7 +192,7 @@ class HandwerkDemoTest(unittest.TestCase):
             f"einmal vorab: {SETUP}",
         )
         cls._base = tempfile.TemporaryDirectory()
-        cls.app = make_app(cls._base.name, "vorlagen/karriere")
+        cls.app = make_app(cls._base.name, "vorlage")
         template = cls.app / HANDWERK
         shutil.copytree(
             ROOT / HANDWERK,

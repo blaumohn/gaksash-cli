@@ -17,8 +17,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
-LIST = ROOT / "tests/ci/demo-sites.txt"
-HANDWERK_DEMO = "vorlagen/handwerk/demo-site"
+# Standardort der Liste relativ zur Projektwurzel.
+LIST = "pipeline-config/demo-sites.txt"
+# Site-Ordner, den nur das Paket (dieses Repo) hat, nicht das Projekt.
+PACKAGE_SITE = "tests/py/fixtures/site-wahl"
 
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -50,13 +52,6 @@ class DemoSitesListTest(unittest.TestCase):
         path = Path(base.name) / "sites.txt"
         path.write_text(text, encoding="utf-8")
         return str(path)
-
-    def test_versionierte_liste_nennt_handwerk_demo(self):
-        result = bash(LIB + "demo_sites\n")
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn(HANDWERK_DEMO, result.stdout.splitlines())
-        self.assertTrue(LIST.is_file())
 
     def test_kommentar_und_leerzeilen_zaehlen_nicht(self):
         path = self.list_file(
@@ -120,8 +115,22 @@ class DemoSitesListTest(unittest.TestCase):
         self.assertIn(f"{site}/dev.yaml", result.stderr)
 
 
+def demo_site_list(case, pipeline="dev"):
+    """Liste mit einem Site-Ordner (Site-Datei der Pipeline) in einem
+    temporären Ordner; liefert (Liste, Site-Ordner)."""
+    base = tempfile.TemporaryDirectory()
+    case.addCleanup(base.cleanup)
+    site = Path(base.name) / "demo/site"
+    site.mkdir(parents=True)
+    (site / f"{pipeline}.yaml").write_text("SITE_NAME: Probe\n")
+    path = Path(base.name) / "sites.txt"
+    path.write_text(f"# Probe\n{site}\n", encoding="utf-8")
+    return str(path), str(site)
+
+
 class DevPipelineTest(unittest.TestCase):
     def test_dev_lauf_richtet_ein_baut_und_prueft_jede_demo_site(self):
+        path, site = demo_site_list(self)
         result = bash(
             LIB
             + r"""
@@ -129,7 +138,8 @@ class DevPipelineTest(unittest.TestCase):
             write_pipeline_config_from_stdin() { :; }
             run_step() { printf '%s|%s\n' "$1" "${*:2}"; }
             run_pipeline
-            """
+            """,
+            env={"CI_DEMO_SITES_FILE": path},
         )
 
         self.assertEqual(0, result.returncode, result.stderr)
@@ -137,13 +147,14 @@ class DevPipelineTest(unittest.TestCase):
             line.split("|", 1) for line in result.stdout.splitlines()
         ]
         labels = [label for label, _ in steps]
-        site = HANDWERK_DEMO
         self.assertEqual(
             [
                 "Setup (dev)",
                 f"Setup {site} (dev)",
                 "Build (dev)",
-                "Tests",
+                "Tests Gerüst PHP",
+                "Tests Gerüst Python",
+                "Tests Vorlagen",
                 "Verbraucher-Test",
                 "QA-Tooling-Selbsttest",
                 "HTTP-Smoke lokal",
@@ -164,8 +175,15 @@ class DevPipelineTest(unittest.TestCase):
             commands[f"Build {site} (dev)"],
         )
         self.assertEqual(
-            "env CI_REQUIRE_TEMPLATE_DEPS=1 composer test",
-            commands["Tests"],
+            "composer test:php", commands["Tests Gerüst PHP"]
+        )
+        self.assertEqual(
+            "env CI_REQUIRE_TEMPLATE_DEPS=1 composer test:python",
+            commands["Tests Gerüst Python"],
+        )
+        self.assertEqual(
+            "env CI_REQUIRE_TEMPLATE_DEPS=1 composer test:vorlagen",
+            commands["Tests Vorlagen"],
         )
         self.assertEqual(
             "composer test:consumer", commands["Verbraucher-Test"]
@@ -436,7 +454,7 @@ class RunnerProjectRootTest(unittest.TestCase):
         site = self.project / "vorlagen/probe/site"
         site.mkdir(parents=True)
         (site / "dev.yaml").write_text("SITE_NAME: Probe\n")
-        lists = self.project / "tests/ci"
+        lists = self.project / "pipeline-config"
         lists.mkdir(parents=True)
         (lists / "demo-sites.txt").write_text(
             "# Probe\nvorlagen/probe/site\n"
@@ -455,7 +473,7 @@ class RunnerProjectRootTest(unittest.TestCase):
     def test_liste_und_site_ordner_aus_der_projektwurzel(self):
         with self.env():
             self.assertEqual(
-                self.project / "tests/ci/demo-sites.txt",
+                self.project / LIST,
                 runner.demo_sites_file(),
             )
             self.assertEqual(
@@ -476,9 +494,8 @@ class RunnerProjectRootTest(unittest.TestCase):
             )
 
     def test_site_ordner_nur_im_paket_fehlt_im_projekt(self):
-        (self.project / "tests/ci/demo-sites.txt").write_text(
-            f"{HANDWERK_DEMO}\n"
-        )
+        self.assertTrue((ROOT / PACKAGE_SITE).is_dir())
+        (self.project / LIST).write_text(f"{PACKAGE_SITE}\n")
 
         with (
             self.env(),

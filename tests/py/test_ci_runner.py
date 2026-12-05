@@ -141,19 +141,6 @@ class CiRunnerDemoSitesTest(unittest.TestCase):
             if f"CI_TEST_CASE={runner.CI_SITE_TEST_CASE}" in args
         ]
 
-    def test_versionierte_liste_ergibt_testfall_test_site(self):
-        sites = self.run_tests_with(runner.demo_sites_file())
-        expected = [
-            line.strip()
-            for line in runner.demo_sites_file()
-            .read_text()
-            .splitlines()
-            if line.strip() and not line.startswith("#")
-        ]
-
-        self.assertTrue(expected)
-        self.assertEqual(expected, sites)
-
     def test_zwei_eintraege_ergeben_zwei_testfaelle(self):
         first = self.site_dir("eins")
         second = self.site_dir("zwei")

@@ -2,4 +2,4 @@
 # und eigener Anzeigename. Keine Geheimnisse, keine Deploy-Werte.
 TEMPLATE_PATH: vorlagen/andere-wurzel
 SITE_NAME: "Site-Wahl Demo"
-CONTENT_PATH: vorlagen/andere-wurzel/fixtures
+CONTENT_PATH: inhalt

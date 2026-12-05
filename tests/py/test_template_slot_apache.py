@@ -40,8 +40,10 @@ PROBE = "probe-84448.txt"
 PROBE_BYTES = b"Gegenprobe 84448: nicht gesperrt\n"
 APP_COPY = [
     "src", "bin", "scripts", "public", "composer.json",
-    "pipeline-config",
 ]
+# Testvorlage und Testinstanz des Gerüsts.
+TEST_TEMPLATE = ROOT / "tests" / "vorlage"
+INSTANCE = ROOT / "tests" / "instanz"
 
 
 def fetch(url):
@@ -68,6 +70,10 @@ def copy_app(app):
         else:
             shutil.copy2(source, target)
     (app / "vendor").symlink_to(ROOT / "vendor")
+    # Pipeline-Dateien der Testinstanz (TEMPLATE_PATH dort: vorlage).
+    (app / "pipeline-config").mkdir()
+    for pipeline in ("dev", "preview", "prod"):
+        shutil.copy2(INSTANCE / f"{pipeline}.yaml", app / "pipeline-config")
 
 
 def run(cmd, cwd):
@@ -113,7 +119,8 @@ class PackedSlotApacheTest(unittest.TestCase):
     @classmethod
     def _prepare_app(cls):
         copy_app(cls.app)
-        shutil.copytree(ROOT / "vorlagen" / "karriere", cls.app / TEMPLATE)
+        shutil.copytree(TEST_TEMPLATE, cls.app / TEMPLATE)
+        shutil.copytree(INSTANCE / "inhalt", cls.app / "inhalt")
         for sub in ["cache/html", "cache/templates", "config", "log"]:
             (cls.app / "var" / sub).mkdir(parents=True, exist_ok=True)
 
@@ -121,7 +128,7 @@ class PackedSlotApacheTest(unittest.TestCase):
     def _build_and_pack(cls):
         overrides = json.dumps({
             "TEMPLATE_PATH": TEMPLATE,
-            "CONTENT_PATH": f"{TEMPLATE}/fixtures",
+            "CONTENT_PATH": "inhalt",
         })
         run(["php", "bin/cli", "build", "dev", "site",
              "--overrides", overrides], cls.app)
@@ -202,7 +209,8 @@ DirectoryIndex index.php
         self.assertTrue(
             (self.slot / TEMPLATE / "templates/base.html.twig").is_file()
         )
-        self.assertFalse((self.slot / "vorlagen" / "karriere").exists())
+        # Die Vorlage der Pipeline-Datei (vorlage) kommt nicht mit.
+        self.assertFalse((self.slot / "vorlage").exists())
         self.assertTrue((self.slot / TEMPLATE / "templates").is_dir())
         self.assertTrue((self.slot / "var/cache/templates").is_dir())
 
@@ -217,20 +225,20 @@ DirectoryIndex index.php
                 )
 
     def test_contact_form_is_served_from_packed_slot(self):
-        status, body = self._site("/contact?lang=es")
+        status, body = self._site("/kontakt?lang=en")
         self.assertEqual(200, status, body[-2000:])
-        self.assertIn(b"<title>Contacto</title>", body)
+        self.assertIn(b"<title>Contact</title>", body)
 
     def test_site_route_is_served_from_packed_slot(self):
         status, body = self._site("/?lang=de")
         self.assertEqual(200, status, body[-2000:])
-        expected = (self.app / "var/cache/html/home/de/index.html")
+        expected = (self.app / "var/cache/html/start/de/index.html")
         self.assertEqual(expected.read_bytes(), body)
 
-    def test_static_js_from_template_list_is_served(self):
-        status, body = self._site("/js/cv/tag-breite.js")
+    def test_static_file_from_template_list_is_served(self):
+        status, body = self._site("/robots.txt")
         self.assertEqual(200, status)
-        source = self.app / TEMPLATE / "build/assets/js/cv/tag-breite.js"
+        source = self.app / TEMPLATE / "build/assets/static/robots.txt"
         self.assertEqual(source.read_bytes(), body)
 
     def test_template_files_are_denied_in_slot(self):
@@ -255,7 +263,7 @@ class PackedSlotWithoutTwigTest(unittest.TestCase):
     Die Vorlagenwurzel entsteht aus
     tests/php/Feature/fixtures/runtime-html/:
     Site-Definition mit views, Build-Plan mit dem Befehl
-    write-runtime-html.php, Formularschema und Meldungen aus Karriere.
+    write-runtime-html.php, Formularschema und Meldungen der Testvorlage.
     """
 
     TEMPLATE = "vorlagen/ohne-twig"
@@ -273,6 +281,8 @@ class PackedSlotWithoutTwigTest(unittest.TestCase):
         overrides = json.dumps({
             "TEMPLATE_PATH": cls.TEMPLATE,
             "CONTENT_PATH": f"{cls.TEMPLATE}/inhalt",
+            # Sprachen der Fixture runtime-html.
+            "CONTENT_LANGS": "de,es",
         })
         run(["php", "bin/cli", "build", "dev", "site",
              "--overrides", overrides], cls.app)
@@ -294,10 +304,9 @@ class PackedSlotWithoutTwigTest(unittest.TestCase):
                 cls.app / cls.FIXTURES / name,
             )
         root = cls.app / cls.TEMPLATE
-        karriere = ROOT / "vorlagen" / "karriere"
         for rel in ["build/contact-form.yaml", "contact/contact.yaml"]:
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(karriere / rel, root / rel)
+            shutil.copy2(TEST_TEMPLATE / rel, root / rel)
         (root / "inhalt").mkdir()
         runtime = f"{cls.FIXTURES}/runtime-html"
         site = {

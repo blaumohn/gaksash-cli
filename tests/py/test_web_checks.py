@@ -19,8 +19,30 @@ def run_web_check(
     )
 
 
+def write_template(base, name, pages, contact):
+    """Vorlage unter base/name mit Seiten und Kontaktweg in der
+    Site-Definition; liefert den Pfad."""
+    template = Path(base) / name
+    (template / "build").mkdir(parents=True)
+    lines = ["modules:", "  - module: contact", f"    path: {contact}"]
+    lines.append("pages:")
+    for number, page in enumerate(pages):
+        lines += [f"  - path: {page}", f"    artifact: s{number}.html"]
+    (template / "build/site.yaml").write_text("\n".join(lines) + "\n")
+    return str(template)
+
+
 class WebChecksTest(unittest.TestCase):
-    def config(self, template="vorlagen/handwerk", langs="de,en"):
+    def template(self, name, pages, contact):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        return write_template(base.name, name, pages, contact)
+
+    def config(self, template=None, langs="de,en"):
+        if template is None:
+            template = self.template(
+                "vorlage", ["/", "/leistungen"], "/kontakt"
+            )
         base = tempfile.TemporaryDirectory()
         self.addCleanup(base.cleanup)
         path = Path(base.name) / "config.json"
@@ -52,15 +74,12 @@ class WebChecksTest(unittest.TestCase):
         )
 
     def test_smoke_checks_lesen_site_und_sprachen_aus_config(self):
-        for template, pages, contact in [
-            (
-                "vorlagen/handwerk",
-                ["/", "/leistungen", "/werkstuecke"],
-                "/kontakt",
-            ),
-            ("vorlagen/karriere", ["/", "/cv", "/blog"], "/contact"),
+        for name, pages, contact in [
+            ("erste", ["/", "/leistungen", "/werkstuecke"], "/kontakt"),
+            ("zweite", ["/", "/cv", "/blog"], "/contact"),
         ]:
-            with self.subTest(template=template):
+            template = self.template(name, pages, contact)
+            with self.subTest(template=name):
                 result = run_web_check(
                     r"""
                     . scripts/web_checks.sh
@@ -99,7 +118,7 @@ class WebChecksTest(unittest.TestCase):
             }
             run_accessibility_checks "$1" http://example.test
             """,
-            self.config("vorlagen/handwerk", "de"),
+            self.config(langs="de"),
         )
 
         self.assertEqual(0, result.returncode, result.stderr)

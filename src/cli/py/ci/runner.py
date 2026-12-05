@@ -30,7 +30,7 @@ CI_TEST_CASES = (
 # zählen nicht); je Eintrag ein Testfall CI_SITE_TEST_CASE mit
 # CI_SITE=<Eintrag>. Eine relative Liste gilt ebenfalls relativ zur
 # Projektwurzel.
-DEMO_SITES_FILE = "tests/ci/demo-sites.txt"
+DEMO_SITES_FILE = "pipeline-config/demo-sites.txt"
 DEMO_SITES_ENV = "CI_DEMO_SITES_FILE"
 CI_SITE_TEST_CASE = "test-site"
 

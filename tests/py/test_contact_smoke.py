@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTACT_SMOKE_PATH = REPO_ROOT / "tests" / "ci" / "contact_smoke.py"
+TEST_TEMPLATE = REPO_ROOT / "tests" / "vorlage"
 sys.path.insert(0, str(REPO_ROOT / "src"))
 sys.path.insert(0, str(REPO_ROOT / "tests" / "ci"))
 sys.modules.setdefault(
@@ -171,9 +172,9 @@ class SiteContactPathTest(unittest.TestCase):
         )
         return str(path)
 
-    def test_kontaktweg_der_handwerk_vorlage(self):
+    def test_kontaktweg_der_testvorlage(self):
         path = contact_smoke.site_contact_path(
-            self.config("vorlagen/handwerk")
+            self.config(str(TEST_TEMPLATE))
         )
 
         self.assertEqual("/kontakt", path)

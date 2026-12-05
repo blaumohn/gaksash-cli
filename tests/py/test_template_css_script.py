@@ -166,7 +166,7 @@ class BuildCssTest(CssTestCase):
             dev = cli(app, "build", "dev", "css")
             self.assertEqual(1, dev.returncode)
             self.assertIn(
-                template_root_error(app, "vorlagen/karriere"),
+                template_root_error(app, "vorlage"),
                 dev.stdout + dev.stderr,
             )
             self.assertFalse((app / "public" / "css").exists())

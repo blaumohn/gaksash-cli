@@ -39,7 +39,12 @@ run_pipeline() {
   # run_step "Tests" run_unit_and_feature_tests
 
   if [[ $is_dev ]]; then
-    run_step "Tests" env CI_REQUIRE_TEMPLATE_DEPS=1 composer test
+    # Gerüst-Suite (PHP, Python) und Suiten der Vorlagen (PHP, Python).
+    run_step "Tests Gerüst PHP" composer test:php
+    run_step "Tests Gerüst Python" \
+      env CI_REQUIRE_TEMPLATE_DEPS=1 composer test:python
+    run_step "Tests Vorlagen" \
+      env CI_REQUIRE_TEMPLATE_DEPS=1 composer test:vorlagen
     run_step "Verbraucher-Test" composer test:consumer
     run_step "QA-Tooling-Selbsttest" package_npm run qa:tooling
     run_step "HTTP-Smoke lokal" with_dev_server "public" run_smoke_checks \
@@ -67,7 +72,7 @@ run_pipeline() {
 # ein Site-Ordner relativ zum App-Root; Leerzeilen und Zeilen mit # am
 # Anfang zählen nicht. Pfad über CI_DEMO_SITES_FILE.
 demo_sites_file() {
-  printf '%s\n' "${CI_DEMO_SITES_FILE:-tests/ci/demo-sites.txt}"
+  printf '%s\n' "${CI_DEMO_SITES_FILE:-pipeline-config/demo-sites.txt}"
 }
 
 demo_sites() {

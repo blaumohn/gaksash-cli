@@ -663,7 +663,7 @@ ein Ausblick.
   `src/cli/php/Site/BuildPlan.php`,
   `src/cli/php/Site/CommandBuilder.php`; Test:
   `tests/php/Feature/BuildPlanFeatureTest.php`,
-  `tests/py/test_site_wrapper.py`, `tests/py/test_handwerk_demo.py`
+  `tests/py/test_site_wrapper.py`, `vorlagen/handwerk/tests/test_handwerk_demo.py`
 
 ### Lokale Vorschau
 
@@ -691,7 +691,7 @@ ein Ausblick.
   Vorlagen, ein eigener Testbefehl je Site entfällt.
 - Die Tests der Handwerk-Vorlage mit echtem Build
   (`vorlagen/handwerk/tests/Feature/HandwerkRuntimeFeatureTest.php`,
-  `tests/py/test_handwerk_demo.py`) brauchen
+  `vorlagen/handwerk/tests/test_handwerk_demo.py`) brauchen
   vorlagen/handwerk/node_modules aus dem Einrichten der Demo-Site.
   Fehlt der Ordner, werden sie lokal mit Grund übersprungen; mit
   CI_REQUIRE_TEMPLATE_DEPS=1, das der Dev-Lauf der CI setzt, schlagen
@@ -706,7 +706,7 @@ ein Ausblick.
   `src/cli/py/ci/runner.py` startet `bin/ci` im Container.
 - Demo-Site: derselbe Lauf php bin/cli ci dev bzw. php bin/cli ci
   preview; die Demo-Site läuft mit, weil die Liste
-  `tests/ci/demo-sites.txt` ihren Site-Ordner
+  `pipeline-config/demo-sites.txt` ihren Site-Ordner
   vorlagen/handwerk/demo-site nennt. Eine neue Demo-Site wird nur dort
   eingetragen.
 - Der Dev-Lauf richtet die Instanz und jede Demo-Site der Liste ein,
@@ -748,7 +748,7 @@ build/assets/static.json, bei Kontakt build/contact-form.yaml mit
 contact/contact.yaml, ihre Schemas und Demo-Inhalt sowie bei
 Node-Abhängigkeiten package.json mit package-lock.json. Für eine
 Demo-Site kommen ein Site-Ordner mit <PIPELINE>.yaml je Pipeline (dev,
-für die CI auch preview) und ein Eintrag in `tests/ci/demo-sites.txt`
+für die CI auch preview) und ein Eintrag in `pipeline-config/demo-sites.txt`
 hinzu. Eine neue Vorlage ändert keine Datei des Gerüsts;
 `tests/py/test_template_boundary.py` prüft, dass das Gerüst keine
 konkrete Vorlage nennt.

@@ -1,5 +1,5 @@
-"""Ausführbares Gerüst nennt weder die Vorlagen-Wurzeln (Karriere,
-Handwerk) noch den Ordner einer Demo-Site noch abgelöste Quellorte.
+"""Ausführbares Gerüst nennt weder eine Vorlagen-Wurzel unter
+vorlagen/ noch den Ordner einer Demo-Site noch abgelöste Quellorte.
 
 Geprüft werden PHP, Python, Shell, JS (auch unter public/) und
 Befehle in Paketdateien, auch wenn ein Pfad aus Segmenten
@@ -7,8 +7,8 @@ zusammengesetzt ist ('src', 'resources', 'templates' oder
 'src' . '/resources'). Zulässig sind Konfiguration, Vorlage, Doku
 und Tests. Die öffentliche JS-Ausgabe ist keine Quellreferenz.
 
-Welche Demo-Sites die CI baut, steht in tests/ci/demo-sites.txt; der
-Listenname ist zulässig, der Ordnername demo-site nicht.
+Welche Demo-Sites die CI baut, steht in pipeline-config/demo-sites.txt;
+der Listenname ist zulässig, der Ordnername demo-site nicht.
 
 Den Kontakt-Pfad erklärt die Vorlage in ihrer Site-Definition; das
 Gerüst nennt ihn nicht als Zeichenkette. Der Modulname contact bleibt
@@ -22,8 +22,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-TEMPLATE_ROOT = "vorlagen/karriere"
-TEMPLATE_ROOTS = [TEMPLATE_ROOT, "vorlagen/handwerk"]
+# Jede Wurzel unter vorlagen/, ohne Namen einer bestimmten Vorlage.
+TEMPLATE_ROOT = r"vorlagen/[A-Za-z0-9_.-]+"
+# Beispielwurzel für die Proben des Musters.
+SAMPLE_ROOT = "vorlagen/beispiel"
 # Ordnername einer Demo-Site, nicht der Listenname demo-sites.txt.
 DEMO_SITE = r"demo-site(?:[^s]|$)"
 REPLACED_SOURCES = [
@@ -65,8 +67,7 @@ CONTACT_PATH = re.compile(r"""["']/contact(?=["'/?\s]|$)""")
 
 
 def boundary_pattern():
-    parts = [re.escape(root) for root in TEMPLATE_ROOTS]
-    parts.append(DEMO_SITE)
+    parts = [TEMPLATE_ROOT, DEMO_SITE]
     for source in REPLACED_SOURCES:
         # Ohne führendes src/: auch 'resources', 'templates' trifft.
         tail = source.split("/", 1)[1]
@@ -122,7 +123,7 @@ class ScaffoldBoundaryTest(unittest.TestCase):
     def test_pattern_finds_literal_and_joined(self):
         pattern = boundary_pattern()
         samples = [
-            "cp -r " + TEMPLATE_ROOT + "/fixtures .",
+            "cp -r " + SAMPLE_ROOT + "/fixtures .",
             "Path::join($r, 'src', 'resources', 'templates')",
             "$r . '/src' . '/resources/nav.yaml'",
             'os.path.join(root, "src", "resources", "build", "assets")',
@@ -133,11 +134,11 @@ class ScaffoldBoundaryTest(unittest.TestCase):
                 self.assertTrue(pattern.search(joined_segments(sample)))
         self.assertIsNone(pattern.search("public/js/cv/tag-breite.js"))
 
-    def test_pattern_finds_handwerk_and_demo_site_folder(self):
+    def test_pattern_finds_template_root_and_demo_site_folder(self):
         pattern = boundary_pattern()
         samples = [
-            "site.py vorlagen/handwerk/demo-site build dev",
-            "os.path.join(root, 'vorlagen', 'handwerk')",
+            f"site.py {SAMPLE_ROOT}/demo-site build dev",
+            "os.path.join(root, 'vorlagen', 'beispiel')",
             "SITE=demo-site",
             "cd demo-site/",
         ]
@@ -145,7 +146,9 @@ class ScaffoldBoundaryTest(unittest.TestCase):
             with self.subTest(sample=sample):
                 self.assertTrue(first_match(pattern, sample))
         self.assertIsNone(
-            first_match(pattern, 'list="tests/ci/demo-sites.txt"')
+            first_match(
+                pattern, 'list="pipeline-config/demo-sites.txt"'
+            )
         )
         self.assertIsNone(
             pattern.search(joined_segments("'resources', 'schemas'"))

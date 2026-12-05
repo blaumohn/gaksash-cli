@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.py.template_app import make_app
+from tests.py.template_app import CONTENT, make_app
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "tests/py/fixtures/site-wahl"
@@ -23,7 +23,7 @@ HEADER = Path("var/cache/html/site-header.de.html")
 SITE_FILE = (
     f"TEMPLATE_PATH: {TEMPLATE}\n"
     "SITE_NAME: Site-Wahl Demo\n"
-    f"CONTENT_PATH: {TEMPLATE}/fixtures\n"
+    f"CONTENT_PATH: {CONTENT}\n"
 )
 # Pflichtwerte von preview ohne Wert in der Site-Datei (Vorbild
 # previewOverrides() in SiteHeaderPipelineFeatureTest.php).
@@ -138,8 +138,8 @@ class SiteBuildTest(AppCase):
         )
         self.assertEqual(TEMPLATE, self.compiled()["TEMPLATE_PATH"])
         header = (self.app / HEADER).read_text(encoding="utf-8")
-        self.assertIn('class="site-name">Site-Wahl Demo<', header)
-        self.assertNotIn("Alex B.", header)
+        self.assertIn(">Site-Wahl Demo<", header)
+        self.assertNotIn("Testinstanz", header)
 
 
 class SiteValueTest(AppCase):
@@ -351,7 +351,7 @@ class SiteStartTest(unittest.TestCase):
             values = {
                 "TEMPLATE_PATH": TEMPLATE,
                 "SITE_NAME": "Aufruf",
-                "CONTENT_PATH": f"{TEMPLATE}/fixtures",
+                "CONTENT_PATH": CONTENT,
             }
             self.assertEqual(
                 [

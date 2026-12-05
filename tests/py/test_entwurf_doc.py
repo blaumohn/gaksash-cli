@@ -14,6 +14,10 @@ EXCLUDED_PREFIXES = (
     "node_modules/",
     ".local/",
 )
+# Ordner außerhalb des Gerüsts: Pfade darunter prüft der Test nur,
+# wenn der Ordner im Repo liegt (Monorepo); sonst gehören sie nicht
+# zur Gerüst-Suite.
+EXTERNAL_PREFIXES = ("vorlagen/",)
 PATH_SUFFIXES = (".php", ".py", ".yaml", ".json", ".md")
 
 HEADING_RE = re.compile(r"^(#{2,3}) (.+?)\s*$", re.MULTILINE)
@@ -122,6 +126,11 @@ def check_path(path, heading, root):
             f"ausgeschlossenen Präfix {EXCLUDED_PREFIXES}"
         ]
     target = root / path
+    external = next(
+        (p for p in EXTERNAL_PREFIXES if path.startswith(p)), None
+    )
+    if external and not (root / external).is_dir():
+        return []
     if path.endswith("/"):
         if not target.is_dir():
             return [f"{heading}: Verzeichnis {path} existiert nicht"]

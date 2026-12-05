@@ -1,6 +1,8 @@
-"""Temporärer App-Root mit der echten Karriere-Vorlage.
+"""Temporärer App-Root mit der Testvorlage des Gerüsts.
 
-Die Vorlage liegt nur unter einer abweichenden Wurzel.
+Testvorlage (tests/vorlage) nur unter einer abweichenden Wurzel,
+Inhalte der Testinstanz (tests/instanz/inhalt) unter inhalt/ und deren
+Pipeline-Dateien unter pipeline-config/ (TEMPLATE_PATH dort: vorlage).
 
 Hilfsmodul für Tests, die echte Befehle (bin/cli, pipeline_lib.sh,
 Dev-Server) gegen eine per TEMPLATE_PATH gewählte Wurzel ausführen.
@@ -11,9 +13,12 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+TEST_TEMPLATE = ROOT / "tests" / "vorlage"
+INSTANCE = ROOT / "tests" / "instanz"
+CONTENT = "inhalt"
+PIPELINES = ("dev", "preview", "prod")
 APP_COPY = [
     "src",
-    "pipeline-config",
     "bin",
     "scripts",
     "public",
@@ -23,7 +28,9 @@ APP_COPY = [
     "stylelint.config.cjs",
 ]
 LINKS = ["vendor", "node_modules", ".venv"]
-PROJECT_LINKS = ["node_modules", ".venv"]
+# vendor: der Notizen-Befehl der Testvorlage lädt vendor/autoload.php
+# der Projektwurzel (wie in tests/php/Feature/SeparateRootsFeatureTest).
+PROJECT_LINKS = ["vendor", "node_modules", ".venv"]
 PROBE_NAME = "dev-probe.txt"
 PROBE_TEXT = "Probe aus der Projektwurzel\n"
 VAR_DIRS = [
@@ -64,14 +71,13 @@ def make_project(base, template, local_yaml):
     """Projektwurzel ohne Code unter base/projekt.
 
     Nur Daten und Werkzeug: Vorlage unter template, var-Ordner,
-    pipeline-config/ des Repos, .local/dev.yaml, public/ mit
-    Probedatei, postcss.config.cjs und Symlinks auf .venv und
-    node_modules des Repos.
+    Inhalte und pipeline-config/ der Testinstanz, .local/dev.yaml,
+    public/ mit Probedatei, postcss.config.cjs und Symlinks auf
+    vendor, .venv und node_modules des Repos.
     """
     project = Path(base) / "projekt"
     project.mkdir()
     _copy_dir("public", project)
-    _copy_dir("pipeline-config", project)
     probe = project / "public" / PROBE_NAME
     probe.write_text(PROBE_TEXT, encoding="utf-8")
     shutil.copy2(ROOT / "postcss.config.cjs", project)
@@ -98,8 +104,14 @@ def _copy_dir(name, root):
 
 
 def _add_data(root, template):
-    """Karriere-Vorlage unter template und die var-Ordner."""
-    shutil.copytree(ROOT / "vorlagen" / "karriere", root / template)
+    """Testvorlage unter template, Inhalte und Pipeline-Dateien der
+    Testinstanz und die var-Ordner."""
+    shutil.copytree(TEST_TEMPLATE, root / template)
+    shutil.copytree(INSTANCE / CONTENT, root / CONTENT)
+    config = root / "pipeline-config"
+    config.mkdir()
+    for pipeline in PIPELINES:
+        shutil.copy2(INSTANCE / f"{pipeline}.yaml", config)
     for sub in VAR_DIRS:
         (root / "var" / sub).mkdir(parents=True, exist_ok=True)
 
