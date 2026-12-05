@@ -102,10 +102,10 @@ abstract class ConsumerTestCase extends TestCase
     }
 
     /**
-     * Projekt mit der Testvorlage des Gerüsts (tests/vorlage), den
+     * Projekt mit der Testvorlage des Gerüsts (tests/vorlage) und den
      * Inhalten und Werten der Testinstanz (tests/instanz) als
-     * .local/dev.yaml und Node-Werkzeug. Das Ziel des Symlinks muss
-     * node_modules heißen, sonst findet Node die Module nicht.
+     * .local/dev.yaml. Das Node-Werkzeug liegt nicht im Projekt,
+     * sondern kommt aus dem installierten Paket (install()).
      *
      * @param array<string, mixed> $data composer.json des Repos
      * @param list<array<string, mixed>>|null $packages Pakete für den
@@ -145,14 +145,6 @@ abstract class ConsumerTestCase extends TestCase
         $fs->mirror(
             $repo . '/tests/instanz/inhalt',
             $this->consumer . '/' . self::CONTENT_PATH
-        );
-        $fs->symlink(
-            $repo . '/node_modules',
-            $this->consumer . '/node_modules'
-        );
-        $fs->copy(
-            $repo . '/postcss.config.cjs',
-            $this->consumer . '/postcss.config.cjs'
         );
         $fs->copy(
             $repo . '/tests/instanz/dev.yaml',
@@ -255,6 +247,23 @@ abstract class ConsumerTestCase extends TestCase
             "composer install beim Verbraucher:\n"
                 . $this->outputOf($install)
         );
+        $this->linkPackageNodeModules();
+    }
+
+    /**
+     * node_modules des Repos in der Paketwurzel des installierten
+     * Pakets, ohne Netz statt npm ci. Das Ziel des Symlinks muss
+     * node_modules heißen, sonst findet Node die Module nicht.
+     */
+    private function linkPackageNodeModules(): void
+    {
+        $link = $this->installedPackage() . '/node_modules';
+        if (!file_exists($link)) {
+            (new Filesystem())->symlink(
+                $this->repoRoot() . '/node_modules',
+                $link
+            );
+        }
     }
 
     /**

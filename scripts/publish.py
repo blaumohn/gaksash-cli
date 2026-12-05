@@ -22,6 +22,11 @@ from cli.py.pipeline_cfg import PipelineCfg
 from cli.py.task.dispatch import TaskDispatch
 from cli.py.task.task import Task
 from cli.py.util.log import Logger
+from cli.py.util.roots import (
+    PROJECT_ROOT_ENV,
+    package_root,
+    project_root,
+)
 
 _LOCAL_HTML_PATH = Path("var/cache/html")
 _LOCAL_PUBLIC_PATH = Path("public")
@@ -45,9 +50,23 @@ def main(argv=None) -> None:
     _accessibility_check(cfg, smoke_cfg, log)
 
 
+def _npm_run(script, env=None) -> None:
+    """npm-Skript des Gerüsts aus der Paketwurzel.
+
+    Die Projektwurzel geht über APP_PROJECT_ROOT an das Skript.
+    """
+    env = dict(os.environ if env is None else env)
+    env[PROJECT_ROOT_ENV] = str(project_root())
+    subprocess.run(
+        ["npm", "--prefix", str(package_root()), "run", script],
+        check=True,
+        env=env,
+    )
+
+
 def _html_quality_check(log) -> None:
     log("Prüfe lokalen HTML-Cache")
-    subprocess.run(["npm", "run", "qa:html"], check=True)
+    _npm_run("qa:html")
 
 
 def _upload_and_dispatch(cfg, log, public_targets=()) -> None:
@@ -115,8 +134,8 @@ def _accessibility_check(cfg, smoke_cfg, log) -> None:
     except RuntimeError as exc:
         raise RuntimeError(f"A11y-QA fehlgeschlagen — {exc}") from exc
     log(f"Prüfe A11y: {env['PLAYWRIGHT_BASE_URL']}")
-    subprocess.run(["npm", "run", "qa:a11y:ensure-browser"], check=True, env=env)
-    subprocess.run(["npm", "run", "qa:a11y"], check=True, env=env)
+    _npm_run("qa:a11y:ensure-browser", env)
+    _npm_run("qa:a11y", env)
 
 
 def _format_target(cfg) -> str:

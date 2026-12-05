@@ -27,6 +27,7 @@ from cli.py.deploy.token_migrator import (  # noqa: E402
     RuntimeTokenMigrator,
 )
 from cli.py.deploy.sftp_deploy_uploader import SftpDeployUploader  # noqa: E402
+from cli.py.util.roots import package_root, project_root  # noqa: E402
 
 class FakeLogger:
     def __call__(self, _): pass
@@ -453,8 +454,12 @@ class SmokeCheckTest(unittest.TestCase):
 
         self.assertEqual(len(npm_calls), 1)
         args, kwargs = npm_calls[0]
-        self.assertEqual(args, ["npm", "run", "qa:smoke"])
+        self.assertEqual(
+            args,
+            ["npm", "--prefix", str(package_root()), "run", "qa:smoke"],
+        )
         env = kwargs["env"]
+        self.assertEqual(env["APP_PROJECT_ROOT"], str(project_root()))
         self.assertEqual(
             env["PLAYWRIGHT_BASE_URL"], "http://example.com"
         )

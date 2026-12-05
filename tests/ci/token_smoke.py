@@ -199,7 +199,10 @@ class TokenSmoke:
             "CI_TOKEN_PROFILE": profile,
             "CONTENT_LANGS": self.runtime_cfg["CONTENT_LANGS"],
         }
-        local["npm"].with_env(**env)["run", "qa:smoke:token"] & FG
+        # npm-Skript des Gerüsts aus der Paketwurzel (APP_ROOT).
+        env.setdefault("APP_PROJECT_ROOT", os.getcwd())
+        npm = local["npm"].with_env(**env)
+        npm["--prefix", str(APP_ROOT), "run", "qa:smoke:token"] & FG
 
 
 def assert_token_subject(subject: str) -> None:

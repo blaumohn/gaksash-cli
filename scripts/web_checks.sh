@@ -1,3 +1,15 @@
+# Paketwurzel (Ordner über scripts/): Jeder npm-Aufruf des Gerüsts
+# läuft mit --prefix dorthin; die Projektwurzel geht über
+# APP_PROJECT_ROOT an die Skripte, ohne Wert der Arbeitsordner.
+WEB_CHECKS_PACKAGE_ROOT="$(
+  cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd
+)"
+
+package_npm() {
+  APP_PROJECT_ROOT="${APP_PROJECT_ROOT:-$PWD}" \
+    npm --prefix "$WEB_CHECKS_PACKAGE_ROOT" "$@"
+}
+
 smoke_http_page_contains() {
   local url="$1" needle="$2" body
 
@@ -25,7 +37,7 @@ run_smoke_checks() {
   site="$(site_paths_json "$config")" || return 1
   content_langs="$(compiled_config_value CONTENT_LANGS "$config")" || return 1
   PLAYWRIGHT_BASE_URL="$base" SMOKE_SITE="$site" \
-    CONTENT_LANGS="$content_langs" npm run qa:smoke
+    CONTENT_LANGS="$content_langs" package_npm run qa:smoke
 }
 
 run_artifact_html_accessibility_checks() {
@@ -39,7 +51,9 @@ run_artifact_html_accessibility_checks() {
 run_html_quality_checks() {
   local html_dir="${1:?html_dir fehlt}"
 
-  npx html-validate --config htmlvalidate.config.cjs "$html_dir"
+  html_dir="$(cd "$html_dir" && pwd)" || return 1
+  package_npm exec -- html-validate --config \
+    "$WEB_CHECKS_PACKAGE_ROOT/htmlvalidate.config.cjs" "$html_dir"
 }
 
 run_accessibility_checks() {
@@ -48,7 +62,7 @@ run_accessibility_checks() {
   site="$(site_paths_json "$config")" || return 1
   content_langs="$(compiled_config_value CONTENT_LANGS "$config")" || return 1
   PLAYWRIGHT_BASE_URL="$base" SMOKE_SITE="$site" \
-    CONTENT_LANGS="$content_langs" npm run qa:a11y
+    CONTENT_LANGS="$content_langs" package_npm run qa:a11y
 }
 
 # Wege der Site als JSON (scripts/site-paths.py).
@@ -76,13 +90,13 @@ compiled_config_value() {
 run_link_checks() {
   local base="${1%/}"
 
-  PLAYWRIGHT_BASE_URL="$base" npm run qa:links
+  PLAYWRIGHT_BASE_URL="$base" package_npm run qa:links
 }
 
 run_external_link_check() {
   local base="${1%/}"
 
-  PLAYWRIGHT_BASE_URL="$base" npm run qa:links:external
+  PLAYWRIGHT_BASE_URL="$base" package_npm run qa:links:external
 }
 
 with_dev_server() {

@@ -46,6 +46,7 @@ final class SetupTemplateNodeFeatureTest extends TestCase
             $this->root . '/package.json',
             '{"scripts": {"qa:a11y:ensure-browser": "node x.mjs"}}'
         );
+        file_put_contents($this->root . '/package-lock.json', '{}');
         $this->installNpmStub();
     }
 
@@ -89,11 +90,12 @@ final class SetupTemplateNodeFeatureTest extends TestCase
         self::assertDirectoryExists($this->root . '/.venv');
         self::assertSame(
             [
-                $this->root . '|install --loglevel=error --cache '
+                $this->root . '|ci --loglevel=error --cache '
                     . $cache,
                 $this->templateDir() . '|ci --loglevel=error --cache '
                     . $cache,
-                $this->root . '|run qa:a11y:ensure-browser',
+                $this->root . '|--prefix ' . $this->root
+                    . ' run qa:a11y:ensure-browser',
             ],
             $this->logLines()
         );
@@ -103,13 +105,15 @@ final class SetupTemplateNodeFeatureTest extends TestCase
     {
         $this->copyManifestAndLock();
         touch($this->failMarker);
+        // Aktuelles node_modules der Paketwurzel: nur npm ci der
+        // Vorlage läuft und scheitert.
+        mkdir($this->root . '/node_modules');
 
         $tester = $this->runSetup();
 
         self::assertSame(1, $tester->getStatusCode());
         self::assertSame(
             [
-                $this->root . '|install --loglevel=error',
                 $this->templateDir() . '|ci --loglevel=error',
             ],
             $this->logLines()
@@ -127,8 +131,9 @@ final class SetupTemplateNodeFeatureTest extends TestCase
         );
         self::assertSame(
             [
-                $this->root . '|install --loglevel=error',
-                $this->root . '|run qa:a11y:ensure-browser',
+                $this->root . '|ci --loglevel=error',
+                $this->root . '|--prefix ' . $this->root
+                    . ' run qa:a11y:ensure-browser',
             ],
             $this->logLines()
         );

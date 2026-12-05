@@ -1,7 +1,8 @@
 import logging
 import os
-import shutil
 import subprocess
+
+from cli.py.util.roots import package_root
 
 logger = logging.getLogger(__name__)
 
@@ -9,12 +10,15 @@ CSS_DIR = os.path.join("build", "assets", "css")
 
 
 def resolve_postcss_cmd():
-    local = os.path.join(os.getcwd(), "node_modules", ".bin", "postcss")
-    if os.path.exists(local):
-        return [local]
-    if shutil.which("postcss"):
-        return ["postcss"]
-    return ["npx", "postcss"]
+    """postcss und seine Konfiguration aus der Paketwurzel.
+
+    Eingaben und Ausgaben bleiben relativ zum Arbeitsordner
+    (Projektwurzel); das Projekt braucht weder node_modules noch eine
+    eigene postcss-Konfiguration.
+    """
+    root = str(package_root())
+    postcss = os.path.join(root, "node_modules", ".bin", "postcss")
+    return [postcss, "--config", root]
 
 
 def commands(entries):

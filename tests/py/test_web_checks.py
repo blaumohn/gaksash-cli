@@ -83,7 +83,9 @@ class WebChecksTest(unittest.TestCase):
                 self.assertEqual(pages, site["pages"])
                 self.assertEqual(contact, site["contact"])
                 self.assertEqual("de,es", env["CONTENT_LANGS"])
-                self.assertEqual("run qa:smoke", env["SCRIPT"])
+                self.assertEqual(
+                    f"--prefix {REPO_ROOT} run qa:smoke", env["SCRIPT"]
+                )
                 self.assertNotIn("cli aufgerufen", result.stderr)
 
     def test_a11y_checks_lesen_site_aus_kompilierter_config(self):
@@ -106,7 +108,9 @@ class WebChecksTest(unittest.TestCase):
             "/kontakt", json.loads(env["SMOKE_SITE"])["contact"]
         )
         self.assertEqual("de", env["CONTENT_LANGS"])
-        self.assertEqual("run qa:a11y", env["SCRIPT"])
+        self.assertEqual(
+            f"--prefix {REPO_ROOT} run qa:a11y", env["SCRIPT"]
+        )
 
     def test_smoke_checks_ohne_site_definition_bricht_ab(self):
         result = run_web_check(

@@ -1,1 +1,8 @@
-{"entries": []}
+{
+  "entries": [
+    {
+      "input": "build/assets/css/site.css",
+      "output": "public/css/site.css"
+    }
+  ]
+}

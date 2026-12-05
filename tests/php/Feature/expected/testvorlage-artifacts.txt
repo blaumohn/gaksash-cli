@@ -1,3 +1,4 @@
+public/css/site.css
 public/notizen-media/punkt.svg
 public/robots.txt
 var/cache/html/error-not-found.de.html

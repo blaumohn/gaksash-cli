@@ -27,6 +27,7 @@ publish = load_module()
 
 from cli.py.deploy import site_paths  # noqa: E402
 from cli.py.task.dispatch import TASK_SCHEMAS  # noqa: E402
+from cli.py.util.roots import package_root, project_root  # noqa: E402
 
 SITE_YAML = """\
 pages:
@@ -233,11 +234,21 @@ class SmokeCheckTest(unittest.TestCase):
                 )
 
 
+def npm_args(script):
+    return ["npm", "--prefix", str(package_root()), "run", script]
+
+
 class QualityCheckTest(unittest.TestCase):
     def test_html_qa_prueft_lokalen_cache(self):
         with patch.object(publish.subprocess, "run") as mock_run:
             publish._html_quality_check(lambda m: None)
-        mock_run.assert_called_once_with(["npm", "run", "qa:html"], check=True)
+        mock_run.assert_called_once()
+        args, kwargs = mock_run.call_args
+        self.assertEqual(args[0], npm_args("qa:html"))
+        self.assertTrue(kwargs["check"])
+        self.assertEqual(
+            kwargs["env"]["APP_PROJECT_ROOT"], str(project_root())
+        )
 
     def setUp(self):
         base = tempfile.TemporaryDirectory()
@@ -287,7 +298,7 @@ class QualityCheckTest(unittest.TestCase):
             {"CONTENT_LANGS": "de,es"},
         )
         args, kwargs = npm_calls[-1]
-        self.assertEqual(args, ["npm", "run", "qa:a11y"])
+        self.assertEqual(args, npm_args("qa:a11y"))
         self.assertTrue(kwargs["check"])
         self.assertEqual(
             kwargs["env"]["PLAYWRIGHT_BASE_URL"], "http://example.com"
@@ -300,7 +311,7 @@ class QualityCheckTest(unittest.TestCase):
             {"CONTENT_LANGS": "de"},
         )
         args, kwargs = npm_calls[-1]
-        self.assertEqual(args, ["npm", "run", "qa:a11y"])
+        self.assertEqual(args, npm_args("qa:a11y"))
         self.assertEqual(
             json.loads(kwargs["env"]["SMOKE_SITE"]),
             {"pages": ["/", "/blog"], "contact": "/kontakt"},

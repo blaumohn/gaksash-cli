@@ -5,14 +5,21 @@
 // <PIPELINE> lint-css) mit App\Http\TemplateRoot aus TEMPLATE_PATH
 // der Pipeline aufgelöst hat.
 // Das Skript löst selbst keine Konfiguration auf und startet kein PHP.
+// Werkzeuge (postcss, stylelint) und ihre Konfiguration kommen aus der
+// Paketwurzel (Ordner über scripts/); Eingaben liegen in der Vorlage,
+// Ausgaben gelten relativ zum Arbeitsordner (Projektwurzel).
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
 const USAGE = 'Aufruf: node scripts/template-css.mjs build|lint WURZEL';
 const CSS_DIR = path.join('build', 'assets', 'css');
 const ENTRIES_FILE = path.join(CSS_DIR, 'entries.json');
+const PACKAGE_ROOT = path.dirname(
+  path.dirname(fileURLToPath(import.meta.url))
+);
 
 function readEntries(templateRoot) {
   const file = path.join(templateRoot, ENTRIES_FILE);
@@ -30,7 +37,7 @@ function readEntries(templateRoot) {
 }
 
 function bin(name) {
-  return path.join('node_modules', '.bin', name);
+  return path.join(PACKAGE_ROOT, 'node_modules', '.bin', name);
 }
 
 function run(command, args) {
@@ -44,7 +51,8 @@ function run(command, args) {
 function build(templateRoot) {
   for (const entry of readEntries(templateRoot)) {
     const status = run(
-      bin('postcss'), [entry.input, '-o', entry.output]
+      bin('postcss'),
+      [entry.input, '-o', entry.output, '--config', PACKAGE_ROOT]
     );
     if (status !== 0) {
       return status;
@@ -55,7 +63,8 @@ function build(templateRoot) {
 
 function lint(templateRoot) {
   const glob = path.join(templateRoot, CSS_DIR, '**', '*.css');
-  return run(bin('stylelint'), [glob]);
+  const config = path.join(PACKAGE_ROOT, 'stylelint.config.cjs');
+  return run(bin('stylelint'), [glob, '--config', config]);
 }
 
 const tasks = { build, lint };

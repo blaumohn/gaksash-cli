@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Process\Process;
 
 /** Gerüst beim Verbraucher: vendor/bin/cli des installierten Pakets. */
 final class ConsumerCliTest extends ConsumerTestCase
@@ -31,6 +32,7 @@ final class ConsumerCliTest extends ConsumerTestCase
         self::assertDirectoryDoesNotExist($installed . '/vendor');
 
         $this->assertBuildKeepsPackage($installed);
+        $this->assertHtmlQaFindsError($installed);
         $this->assertHelp();
         $this->assertTemplateRoot($installed);
         $this->assertOtherProjectRoot();
@@ -201,8 +203,69 @@ final class ConsumerCliTest extends ConsumerTestCase
         self::assertFileExists(
             $this->consumer . '/public/notizen-media/punkt.svg'
         );
+        $this->assertCssFromPackage();
         self::assertSame($before, $this->snapshot($installed));
         self::assertSame([], $this->filesIn($this->foreign));
+    }
+
+    /**
+     * CSS der Testvorlage mit postcss und dessen Konfiguration aus dem
+     * Paket: Der Import ist aufgelöst, im Projekt liegt kein
+     * Node-Werkzeug.
+     */
+    private function assertCssFromPackage(): void
+    {
+        $css = $this->consumer . '/public/css/site.css';
+        self::assertFileExists($css);
+        $content = (string) file_get_contents($css);
+        self::assertStringContainsString(
+            '.testvorlage-basis',
+            $content
+        );
+        self::assertStringNotContainsString('@import', $content);
+        self::assertFileDoesNotExist($this->consumer . '/node_modules');
+        foreach (['/postcss.config.*', '/package*.json'] as $pattern) {
+            self::assertSame([], glob($this->consumer . $pattern));
+        }
+    }
+
+    /**
+     * qa:html des Pakets prüft var/cache/html des Verbrauchers: erst
+     * ohne Befund, dann mit einem eingebauten Fehler.
+     */
+    private function assertHtmlQaFindsError(string $installed): void
+    {
+        $clean = $this->htmlQa($installed);
+        self::assertSame(
+            0,
+            $clean->getExitCode(),
+            $this->outputOf($clean)
+        );
+
+        $page = $this->consumer . '/var/cache/html/start/de/index.html';
+        $html = (string) file_get_contents($page);
+        self::assertStringContainsString('</body>', $html);
+        file_put_contents(
+            $page,
+            str_replace('</body>', '<p></div></body>', $html)
+        );
+
+        $broken = $this->htmlQa($installed);
+        self::assertNotSame(0, $broken->getExitCode());
+        self::assertStringContainsString(
+            'start/de/index.html',
+            $this->outputOf($broken)
+        );
+        file_put_contents($page, $html);
+    }
+
+    private function htmlQa(string $installed): Process
+    {
+        return $this->runProcess(
+            ['npm', '--prefix', $installed, 'run', 'qa:html'],
+            $this->consumer,
+            ['APP_PROJECT_ROOT' => $this->consumer]
+        );
     }
 
     private function assertHelp(): void

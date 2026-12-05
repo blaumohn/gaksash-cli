@@ -155,8 +155,10 @@ class A11yWebServerTest(unittest.TestCase):
         (docroot / "scripts").mkdir()
         shutil.copy2(ROOT / "scripts/php-dev-server-router.php",
                      docroot / "scripts")
+        # var/config und public gelten gegen APP_PROJECT_ROOT.
+        env = {**os.environ, "APP_PROJECT_ROOT": str(docroot)}
         proc = subprocess.Popen(
-            ["node", str(WEB_SERVER), *args], cwd=docroot,
+            ["node", str(WEB_SERVER), *args], cwd=docroot, env=env,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             start_new_session=True,
         )

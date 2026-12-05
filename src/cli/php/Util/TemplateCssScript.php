@@ -10,9 +10,9 @@ use Symfony\Component\Process\Process;
  * Startet scripts/template-css.mjs mit einer bereits aufgelösten
  * Vorlagenwurzel. Die Wurzel kommt vom aufrufenden Befehl
  * (App\Http\TemplateRoot::resolve); das Skript löst nichts selbst auf.
- * Das Skript kommt aus der Paketwurzel, der Arbeitsordner ist die
- * Projektwurzel: CSS-Ausgaben und node_modules/.bin gelten relativ zu
- * ihr.
+ * Das Skript, postcss, stylelint und deren Konfiguration kommen aus
+ * der Paketwurzel; der Arbeitsordner ist die Projektwurzel, gegen die
+ * die CSS-Ausgaben gelten.
  */
 final class TemplateCssScript
 {

@@ -19,7 +19,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = "vorlage"
-APP_COPY = ["src", "bin", "scripts", "public", "composer.json"]
+APP_COPY = [
+    "src", "bin", "scripts", "public", "composer.json",
+    "postcss.config.cjs",
+]
 SLOT_VAR = [
     "state/locks", "state/tokens", "tmp/captcha", "tmp/ratelimit",
     "log", "tasks/results",
@@ -40,7 +43,10 @@ def run(cmd, cwd, env=None):
 
 
 def copy_app(app):
-    """Gerüst samt Testvorlage und Testinstanz, vendor verlinkt."""
+    """Gerüst samt Testvorlage und Testinstanz.
+
+    vendor und node_modules sind verlinkt.
+    """
     app.mkdir()
     for name in APP_COPY:
         source = ROOT / name
@@ -52,6 +58,8 @@ def copy_app(app):
         else:
             shutil.copy2(source, app / name)
     (app / "vendor").symlink_to(ROOT / "vendor")
+    # Node-Werkzeug der Paketwurzel für den CSS-Build, ohne npm ci.
+    (app / "node_modules").symlink_to(ROOT / "node_modules")
     shutil.copytree(ROOT / "tests/vorlage", app / TEMPLATE)
     shutil.copytree(ROOT / "tests/instanz/inhalt", app / "inhalt")
     (app / ".local").mkdir()

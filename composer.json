@@ -88,11 +88,11 @@
     "lint:structured": "python3 tools/lint-structured-files.py",
     "lint:line-length": ".venv/bin/python tools/lint-line-length.py",
     "lint:css": "php bin/cli template dev lint-css",
-    "lint:html": "npm run lint:html",
-    "lint:js": "npm run lint:js",
-    "qa": "npm run qa",
-    "qa:a11y": "npm run qa:a11y",
-    "qa:tooling": "npm run qa:tooling",
+    "lint:html": "npm --prefix . run lint:html",
+    "lint:js": "npm --prefix . run lint:js",
+    "qa": "npm --prefix . run qa",
+    "qa:a11y": "npm --prefix . run qa:a11y",
+    "qa:tooling": "npm --prefix . run qa:tooling",
     "test": [
       "@test:php",
       "@test:python"

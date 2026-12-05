@@ -22,6 +22,11 @@ from cli.py.task.dispatch import TaskDispatch
 from cli.py.task.task import Task
 from cli.py.util.envvar import env
 from cli.py.util.log import Logger
+from cli.py.util.roots import (
+    PROJECT_ROOT_ENV,
+    package_root,
+    project_root,
+)
 
 
 def format_target(cfg):
@@ -51,9 +56,12 @@ def smoke_check(cfg, smoke_cfg, log, config: Path) -> None:
         proc_env["SMOKE_SITE"] = site_paths_json(config)
     except RuntimeError as exc:
         raise RuntimeError(f"Smoke fehlgeschlagen — {exc}") from exc
+    # npm-Skript des Gerüsts aus der Paketwurzel; die Projektwurzel
+    # geht über APP_PROJECT_ROOT an das Skript.
+    proc_env[PROJECT_ROOT_ENV] = str(project_root())
     silent = os.environ.get("LOG_FORMAT") == "json"
     result = subprocess.run(
-        ["npm", "run", "qa:smoke"],
+        ["npm", "--prefix", str(package_root()), "run", "qa:smoke"],
         env=proc_env,
         capture_output=silent,
     )

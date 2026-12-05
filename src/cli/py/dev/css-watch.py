@@ -42,8 +42,8 @@ def main():
     signal.signal(signal.SIGINT, handle_signal)
     signal.signal(signal.SIGTERM, handle_signal)
 
-    # Wie dev.py: Ausgaben und node_modules/.bin relativ zur
-    # Projektwurzel.
+    # Wie dev.py: Ausgaben relativ zur Projektwurzel; postcss und
+    # seine Konfiguration kommen aus der Paketwurzel (watchers/css.py).
     project = str(project_root())
     os.chdir(project)
     root = template_root.resolve(project)

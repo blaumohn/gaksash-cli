@@ -13,8 +13,10 @@ use Symfony\Component\Process\Process;
 /**
  * cli setup mit getrennten Wurzeln: requirements.txt kommt aus der
  * Paketwurzel, .venv wird in der Projektwurzel gesucht und angelegt,
- * npm läuft in der Projektwurzel. Eine npm-Attrappe vorn im PATH
- * protokolliert Arbeitsordner und Argumente.
+ * npm ci läuft in der Paketwurzel, jeder andere npm-Aufruf mit
+ * --prefix der Paketwurzel. Eine npm-Attrappe vorn im PATH
+ * protokolliert Arbeitsordner und Argumente und legt bei ci
+ * node_modules an.
  */
 final class SetupRootsTest extends TestCase
 {
@@ -73,8 +75,9 @@ final class SetupRootsTest extends TestCase
                 $this->project . '|' . $python
                     . ' -m pip install -q -r '
                     . $this->package . '/requirements.txt',
-                $this->project . '|npm install --loglevel=error',
-                $this->project . '|npm run qa:a11y:ensure-browser',
+                $this->package . '|npm ci --loglevel=error',
+                $this->project . '|npm --prefix ' . $this->package
+                    . ' run qa:a11y:ensure-browser',
             ],
             $this->logLines()
         );
@@ -118,9 +121,75 @@ final class SetupRootsTest extends TestCase
             $display
         );
         self::assertSame(
-            [$this->project . '|npm install --loglevel=error'],
+            $manifest === null
+                ? []
+                : [$this->package . '|npm ci --loglevel=error'],
             $this->logLines()
         );
+    }
+
+    public function testSecondSetupSkipsNpmCi(): void
+    {
+        $first = $this->runSetup();
+        self::assertSame(
+            0,
+            $first->getStatusCode(),
+            $first->getDisplay()
+        );
+        self::assertDirectoryExists($this->package . '/node_modules');
+        self::assertDirectoryDoesNotExist(
+            $this->project . '/node_modules'
+        );
+
+        $second = $this->runSetup();
+
+        self::assertSame(
+            0,
+            $second->getStatusCode(),
+            $second->getDisplay()
+        );
+        $ci = array_filter(
+            $this->logLines(),
+            static fn (string $line): bool
+                => str_contains($line, 'npm ci')
+        );
+        self::assertSame(
+            [$this->package . '|npm ci --loglevel=error'],
+            array_values($ci)
+        );
+    }
+
+    public function testNewerLockFileRunsNpmCiAgain(): void
+    {
+        mkdir($this->package . '/node_modules');
+        touch($this->package . '/node_modules', time() - 60);
+
+        $tester = $this->runSetup();
+
+        self::assertSame(
+            0,
+            $tester->getStatusCode(),
+            $tester->getDisplay()
+        );
+        self::assertContains(
+            $this->package . '|npm ci --loglevel=error',
+            $this->logLines()
+        );
+    }
+
+    public function testMissingNodeFailsBeforeFirstStep(): void
+    {
+        $this->setPath($this->base . '/bin');
+
+        $tester = $this->runSetup();
+
+        self::assertNotSame(0, $tester->getStatusCode());
+        self::assertStringContainsString(
+            'node fehlt in PATH',
+            $tester->getDisplay()
+        );
+        self::assertSame([], $this->logLines());
+        self::assertDirectoryDoesNotExist($this->project . '/.venv');
     }
 
     /** @return iterable<string, array{string}> */
@@ -140,22 +209,28 @@ final class SetupRootsTest extends TestCase
 
         self::assertSame(1, $tester->getStatusCode());
         self::assertStringContainsString(
-            'Kein gültiges JSON: ' . $this->project . '/package.json',
+            'Kein gültiges JSON: ' . $this->package . '/package.json',
             $tester->getDisplay()
         );
         self::assertSame([], $this->logLines());
         self::assertDirectoryDoesNotExist($this->project . '/.venv');
     }
 
-    /** Schreibt package.json der Projektwurzel; null entfernt sie. */
+    /**
+     * Schreibt package.json der Paketwurzel mit Lockdatei; null
+     * entfernt beide.
+     */
     private function writeManifest(?string $json): void
     {
-        $path = $this->project . '/package.json';
+        $path = $this->package . '/package.json';
+        $lock = $this->package . '/package-lock.json';
         if ($json === null) {
             unlink($path);
+            unlink($lock);
             return;
         }
         file_put_contents($path, $json);
+        file_put_contents($lock, '{}');
     }
 
     private function runSetup(): CommandTester
@@ -199,19 +274,27 @@ final class SetupRootsTest extends TestCase
             "#!/bin/sh\n"
                 . 'printf \'%s|npm %s\n\' "$(pwd -P)" "$*" >> '
                 . escapeshellarg($this->log) . "\n"
+                . 'if [ "$1" = ci ]; then mkdir -p node_modules; fi'
+                . "\n"
         );
         chmod($bin . '/npm', 0755);
 
         $this->path = getenv('PATH');
-        $path = $bin . ':' . ($this->path === false ? '' : $this->path);
-        putenv('PATH=' . $path);
-        if (array_key_exists('PATH', $_ENV)) {
-            $_ENV['PATH'] = $path;
-        }
+        $this->setPath(
+            $bin . ':' . ($this->path === false ? '' : $this->path)
+        );
 
         $probe = new Process(['sh', '-c', 'command -v npm']);
         $probe->run();
         self::assertSame($bin . '/npm', trim($probe->getOutput()));
+    }
+
+    private function setPath(string $path): void
+    {
+        putenv('PATH=' . $path);
+        if (array_key_exists('PATH', $_ENV)) {
+            $_ENV['PATH'] = $path;
+        }
     }
 
     private function restorePath(): void

@@ -3,6 +3,7 @@
 namespace App\Cli\Command;
 
 use App\Cli\PythonResolver;
+use App\Cli\Setup\PackageNodeDependencies;
 use App\Cli\Setup\SampleContentCopier;
 use App\Cli\Setup\TemplateNodeDependencies;
 use App\Http\TemplateRoot;
@@ -58,6 +59,13 @@ final class SetupCommand extends BasePipelinePhaseCommand
     private function runSetupSteps(InputInterface $input, OutputInterface $output): bool
     {
         try {
+            PackageNodeDependencies::requireNode();
+            $package = new PackageNodeDependencies(
+                $this->packageRoot()
+            );
+            $packageCommand = $package->command(
+                $this->npmCacheDir($input)
+            );
             $template = new TemplateNodeDependencies(
                 $this->templateRoot()
             );
@@ -78,8 +86,16 @@ final class SetupCommand extends BasePipelinePhaseCommand
         if (!$this->installPythonDeps($input, $output)) {
             return false;
         }
-        if (!$this->installNodeDependencies($input, $output)) {
-            return false;
+        if ($packageCommand !== null) {
+            $installed = $this->runCommand(
+                $packageCommand,
+                $output,
+                $input->isInteractive(),
+                $package->workingDir()
+            );
+            if (!$installed) {
+                return false;
+            }
         }
         if ($templateCommand !== null) {
             $installed = $this->runCommand(
@@ -95,7 +111,7 @@ final class SetupCommand extends BasePipelinePhaseCommand
         if (!$hasA11yScript) {
             $output->writeln(
                 'Hinweis: Skript ' . self::A11Y_BROWSER_SCRIPT
-                    . ' fehlt in der package.json der Projektwurzel; '
+                    . ' fehlt in der package.json der Paketwurzel; '
                     . 'Schritt übersprungen.'
             );
             return true;
@@ -187,34 +203,29 @@ final class SetupCommand extends BasePipelinePhaseCommand
         return null;
     }
 
-    private function installNodeDependencies(InputInterface $input, OutputInterface $output): bool
-    {
-        $command = ['npm', 'install', '--loglevel=error'];
-        $cacheDir = $this->npmCacheDir($input);
-        if ($cacheDir !== null) {
-            $command[] = '--cache';
-            $command[] = $cacheDir;
-        }
-        return $this->runCommand($command, $output, $input->isInteractive());
-    }
-
     private function ensureA11yBrowser(InputInterface $input, OutputInterface $output): bool
     {
         return $this->runCommand(
-            ['npm', 'run', self::A11Y_BROWSER_SCRIPT],
+            [
+                'npm',
+                '--prefix',
+                $this->packageRoot(),
+                'run',
+                self::A11Y_BROWSER_SCRIPT,
+            ],
             $output,
             $input->isInteractive()
         );
     }
 
     /**
-     * Nennt die package.json der Projektwurzel das QA-Skript?
+     * Nennt die package.json der Paketwurzel das QA-Skript?
      *
      * @throws \RuntimeException wenn sie kein gültiges JSON ist
      */
     private function hasA11yBrowserScript(): bool
     {
-        $manifest = Path::join($this->projectRoot(), 'package.json');
+        $manifest = Path::join($this->packageRoot(), 'package.json');
         if (!is_file($manifest)) {
             return false;
         }
