@@ -323,7 +323,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/Http/Contact/ContactHtmlMarkers.php`. Laden und Speichern über
     libxml teilen beide Marker-Klassen in `src/Http/View/HtmlDom.php`.
   - Außerhalb des Builds schreibt nur
-    `src/Http/Task/Cv/CvPublishTaskHandler.php` nach var/cache/html.
+    `src/Http/Task/Publish/PublishTaskHandler.php` nach var/cache/html.
     `src/cli/php/Token/LocalTokenCli.php` liest nur: SiteTokenSubjectResolver
     prüft die privaten Artefakte der Token-Seiten (private_artifact).
   - Test: `tests/php/Feature/BuildArtifactContractFeatureTest.php` baut die
@@ -600,13 +600,13 @@ die CI-Geheimnisse und das Deploy-Ziel.
   löst sie per HTTP aus; die Runtime führt sie über Handler aus und legt das
   Ergebnis unter var/tasks/results ab.
 - Stand: gebaut; Token-Aufgaben token_add, token_list und
-  token_revoke; trägt noch Lebenslauf-Namen (cv_publish in
-  `src/cli/py/task/dispatch.py`; `src/Http/Task/Cv/`).
+  token_revoke; publish übernimmt var/tmp/publish/html nach
+  var/cache/html und var/tmp/publish/public nach public.
 - Beleg:
   - Code: `src/Http/Task/`, `src/Http/Actions/TaskAction.php`,
     `src/cli/py/task/dispatch.py`
   - Test: `tests/py/test_task_dispatch.py`,
-    `tests/php/Task/CvPublishTaskHandlerTest.php`,
+    `tests/php/Task/PublishTaskHandlerTest.php`,
     `tests/php/Task/TokenTaskHandlerTest.php`
 
 ## Ablauf je Vorlage

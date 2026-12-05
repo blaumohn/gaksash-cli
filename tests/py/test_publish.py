@@ -26,6 +26,7 @@ def load_module():
 publish = load_module()
 
 from cli.py.deploy import site_paths  # noqa: E402
+from cli.py.task.dispatch import TASK_SCHEMAS  # noqa: E402
 
 SITE_YAML = """\
 pages:
@@ -57,28 +58,109 @@ def _ok_response():
     return resp
 
 
-class UploadAndDispatchTest(unittest.TestCase):
-    def test_laedt_html_in_staging_pfad_hoch(self):
-        uploader = MagicMock()
-        with patch.object(publish, "SftpClient", return_value=_make_sftp_ctx()), \
-             patch.object(publish, "SlotStore") as MockSlot, \
-             patch.object(publish, "SftpTreeUploader", return_value=uploader), \
-             patch.object(publish, "TaskDispatch"):
-            MockSlot.return_value.current_slot_map.return_value = _make_slot()
-            publish._upload_and_dispatch({}, lambda m: None)
-        _, staging = uploader.upload_dir.call_args.args
-        self.assertIn("html-publish", staging)
+STAGING = "app-a/var/tmp/publish"
 
-    def test_reicht_cv_publish_task_ein(self):
+
+class FakeSftpClient:
+    """Nachgestellter SFTP-Client: hält Zielpfade der Uploads fest."""
+
+    def __init__(self):
+        self.files = {}
+        self.dirs = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def mkdir_p(self, path):
+        self.dirs.append(path)
+        return True
+
+    def ensure_dir(self, path):
+        self.dirs.append(path)
+
+    def put_file(self, local_path, remote_path):
+        self.files[remote_path] = Path(local_path).read_bytes()
+
+
+class UploadAndDispatchTest(unittest.TestCase):
+    def in_tmp_project(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        cwd = os.getcwd()
+        self.addCleanup(os.chdir, cwd)
+        os.chdir(base.name)
+        return Path(base.name)
+
+    def write(self, root, rel, content=b"x"):
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+
+    def upload(self, public_targets, client=None):
+        client = client or FakeSftpClient()
         task_dispatch = MagicMock()
-        with patch.object(publish, "SftpClient", return_value=_make_sftp_ctx()), \
+        with patch.object(publish, "SftpClient", return_value=client), \
              patch.object(publish, "SlotStore") as MockSlot, \
-             patch.object(publish, "SftpTreeUploader"), \
              patch.object(publish, "TaskDispatch", return_value=task_dispatch):
             MockSlot.return_value.current_slot_map.return_value = _make_slot()
-            publish._upload_and_dispatch({}, lambda m: None)
+            publish._upload_and_dispatch(
+                {}, lambda _: None, public_targets
+            )
+        return client, task_dispatch
+
+    def test_laedt_html_und_public_ziele_in_staging_hoch(self):
+        root = self.in_tmp_project()
+        self.write(root, "var/cache/html/home/de/index.html", b"<a/>")
+        self.write(root, "public/_astro/app.abc.js", b"js")
+        self.write(root, "public/media/bild.png", b"\x89PNG")
+        self.write(root, "public/favicon.svg", b"<svg/>")
+        self.write(root, "public/nicht-erklaert.html", b"alt")
+        self.write(root, "public/index.php", b"<?php")
+
+        client, _ = self.upload(["_astro/", "media/", "favicon.svg"])
+
+        self.assertEqual(
+            {
+                f"{STAGING}/html/home/de/index.html": b"<a/>",
+                f"{STAGING}/public/_astro/app.abc.js": b"js",
+                f"{STAGING}/public/media/bild.png": b"\x89PNG",
+                f"{STAGING}/public/favicon.svg": b"<svg/>",
+            },
+            client.files,
+        )
+
+    def test_ohne_public_ziele_nur_html(self):
+        root = self.in_tmp_project()
+        self.write(root, "var/cache/html/index.html", b"<html/>")
+        self.write(root, "public/a.css", b"a")
+
+        client, _ = self.upload([])
+
+        self.assertEqual(
+            [f"{STAGING}/html/index.html"], list(client.files)
+        )
+
+    def test_fehlendes_public_ziel_bricht_vor_upload_ab(self):
+        root = self.in_tmp_project()
+        self.write(root, "var/cache/html/index.html", b"<html/>")
+        client = FakeSftpClient()
+
+        with self.assertRaisesRegex(RuntimeError, "public/_astro"):
+            self.upload(["_astro/"], client)
+        self.assertEqual({}, client.files)
+
+    def test_reicht_publish_task_ein(self):
+        root = self.in_tmp_project()
+        self.write(root, "var/cache/html/index.html", b"<html/>")
+
+        _, task_dispatch = self.upload([])
+
         submitted = task_dispatch.submit.call_args.args[0]
-        self.assertEqual(submitted.type, "cv_publish")
+        self.assertEqual(submitted.type, "publish")
+        self.assertIn("publish", TASK_SCHEMAS)
 
     def test_wirft_fehler_wenn_kein_aktiver_slot(self):
         with patch.object(publish, "SftpClient", return_value=_make_sftp_ctx()), \
@@ -292,8 +374,21 @@ class MainTest(unittest.TestCase):
              patch.object(publish, "_upload_and_dispatch", side_effect=lambda *a: order.append("upload")), \
              patch.object(publish, "_smoke_check", side_effect=lambda *a: order.append("smoke")), \
              patch.object(publish, "_accessibility_check", side_effect=lambda *a: order.append("a11y")):
-            publish.main()
+            publish.main([])
         self.assertEqual(order, ["html", "upload", "smoke", "a11y"])
+
+    def test_reicht_argumente_als_public_ziele_weiter(self):
+        upload = MagicMock()
+        cfgs = [MagicMock(), MagicMock()]
+        targets = ["_astro/", "media/"]
+        with patch.object(publish, "PipelineCfg", side_effect=cfgs), \
+             patch.object(publish, "Logger", return_value=print), \
+             patch.object(publish, "_html_quality_check"), \
+             patch.object(publish, "_upload_and_dispatch", upload), \
+             patch.object(publish, "_smoke_check"), \
+             patch.object(publish, "_accessibility_check"):
+            publish.main(targets)
+        self.assertEqual(targets, upload.call_args.args[2])
 
 
 if __name__ == "__main__":

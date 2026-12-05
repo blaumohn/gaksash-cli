@@ -21,7 +21,7 @@ TASK_SCHEMAS = {
     "token_list": {"profile": "default"},
     "token_revoke": {"profile": "default", "identifier": ""},
     "deploy_switch": {"app": "", "vendor": "", "run_id": ""},
-    "cv_publish": {},
+    "publish": {},
 }
 
 _logger = logging.getLogger(__name__)

@@ -5,7 +5,7 @@ namespace App\Http;
 use App\Http\Task\TaskRunner;
 use App\Http\Task\Deploy\DeploySwitcher;
 use App\Http\Task\Deploy\DeploySwitchTaskHandler;
-use App\Http\Task\Cv\CvPublishTaskHandler;
+use App\Http\Task\Publish\PublishTaskHandler;
 use App\Http\Task\Token\TokenTaskHandler;
 use App\Http\Captcha\CaptchaService;
 use App\Http\Mail\MailService;
@@ -199,7 +199,7 @@ final class AppContext
         $handlers = [
             new DeploySwitchTaskHandler($switcher, $deployRoot),
             new TokenTaskHandler($issuanceService),
-            new CvPublishTaskHandler($writer),
+            new PublishTaskHandler($writer),
         ];
         return new TaskRunner($handlers, $appRoot, $mailService, $logger, $writer);
     }

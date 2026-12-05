@@ -324,22 +324,47 @@ class CiTestSiteTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         return result.stdout.split()
 
-    def test_mit_ci_site_ohne_publish_smoke(self):
-        self.assertEqual(
-            ["SMTP-Smoke", "Contact-Smoke", "Token-Smoke"],
-            self.post_deploy_steps("vorlagen/x/site"),
+    def test_publish_smoke_fuer_jede_site(self):
+        steps = [
+            "SMTP-Smoke",
+            "Contact-Smoke",
+            "Token-Smoke",
+            "Publish-Smoke",
+        ]
+        site = "vorlagen/x/site"
+        self.assertEqual(steps, self.post_deploy_steps(site))
+        self.assertEqual(steps, self.post_deploy_steps(""))
+
+    def test_publish_smoke_mit_override_und_schluss(self):
+        result = self.run_ci(
+            r"""
+            cli() { printf 'cli %s\n' "$*"; }
+            site_python() { printf 'echo\n'; }
+            run_publish_smoke
+            """,
+            "vorlagen/x/site",
         )
 
-    def test_ohne_ci_site_auch_token_und_publish_smoke(self):
+        self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(
             [
-                "SMTP-Smoke",
-                "Contact-Smoke",
-                "Token-Smoke",
-                "Publish-Smoke",
+                "scripts/site.py vorlagen/x/site publish preview "
+                '--overrides {"SITE_NAME": "ci-publish-probe"}',
+                "scripts/site.py vorlagen/x/site python preview "
+                "--phase deploy --phase runtime "
+                "tests/ci/publish_smoke.py var/config/config.json "
+                "ci-publish-probe",
+                "scripts/site.py vorlagen/x/site publish preview",
             ],
-            self.post_deploy_steps(""),
+            result.stdout.strip().splitlines(),
         )
+
+    def test_publish_smoke_ohne_blog_und_inhaltstyp(self):
+        text = (ROOT / "bin/ci").read_text(encoding="utf-8")
+        start = text.index("run_publish_smoke() {")
+        begin = text.rindex("\n\n", 0, start)
+        body = text[begin:text.index("\n}\n", start)].lower()
+        self.assertNotRegex(body, r"blog|yaml|content_path|slug")
 
     def test_contact_smoke_mit_site_und_artefakt_konfiguration(self):
         result = self.run_ci(

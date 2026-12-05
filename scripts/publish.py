@@ -1,5 +1,14 @@
+"""Veröffentlicht den gebauten Inhalt einer Vorlage ohne Deploy.
+
+Aufruf über bin/cli publish; Argumente sind die public-Ziele des
+Build-Plans relativ zu public/ (Datei oder Ordner). Lädt
+var/cache/html nach <app>/var/tmp/publish/html und jedes public-Ziel
+nach <app>/var/tmp/publish/public/<ziel> und sendet den Task publish.
+"""
+
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import requests
@@ -15,20 +24,23 @@ from cli.py.task.task import Task
 from cli.py.util.log import Logger
 
 _LOCAL_HTML_PATH = Path("var/cache/html")
-_STAGING_SUBPATH = "var/tmp/html-publish"
+_LOCAL_PUBLIC_PATH = Path("public")
+_STAGING_SUBPATH = "var/tmp/publish"
+PUBLISH_TASK = "publish"
 # Kompilierte Konfiguration des Builds unter der Projektwurzel (cwd
 # des Python-Runners); aus ihr stammt TEMPLATE_PATH der
 # veröffentlichten Site.
 _BUILD_CONFIG_PATH = Path("var/config/config.json")
 
 
-def main() -> None:
+def main(argv=None) -> None:
+    public_targets = sys.argv[1:] if argv is None else list(argv)
     log = Logger("publish")
     cfg = PipelineCfg("deploy")
     smoke_cfg = PipelineCfg("runtime")
     log(f"Verbinde zu {_format_target(cfg)}")
     _html_quality_check(log)
-    _upload_and_dispatch(cfg, log)
+    _upload_and_dispatch(cfg, log, public_targets)
     _smoke_check(cfg, smoke_cfg, log)
     _accessibility_check(cfg, smoke_cfg, log)
 
@@ -38,15 +50,41 @@ def _html_quality_check(log) -> None:
     subprocess.run(["npm", "run", "qa:html"], check=True)
 
 
-def _upload_and_dispatch(cfg, log) -> None:
+def _upload_and_dispatch(cfg, log, public_targets=()) -> None:
+    sources = _public_sources(public_targets)
     with SftpClient(cfg) as client:
         slot = SlotStore(client).current_slot_map()
         if slot is None:
             raise RuntimeError("Kein aktiver Slot — publish nicht möglich")
         staging = f"{slot.app.dir}/{_STAGING_SUBPATH}"
-        log(f"Lade HTML-Cache nach {staging}")
-        SftpTreeUploader(client, log).upload_dir(_LOCAL_HTML_PATH, staging)
-        TaskDispatch(cfg, log).submit(Task("cv_publish", {}))
+        uploader = SftpTreeUploader(client, log)
+        log(f"Lade HTML-Cache nach {staging}/html")
+        uploader.upload_dir(_LOCAL_HTML_PATH, f"{staging}/html")
+        for target, source in sources:
+            remote = f"{staging}/public/{target}"
+            log(f"Lade public-Ziel {target} nach {remote}")
+            if source.is_dir():
+                uploader.upload_dir(source, remote)
+            else:
+                uploader.upload_file(source, remote)
+        TaskDispatch(cfg, log).submit(Task(PUBLISH_TASK, {}))
+
+
+def _public_sources(public_targets) -> list[tuple[str, Path]]:
+    """(Ziel ohne abschließendes /, lokaler Pfad unter public/).
+
+    Ein fehlendes Ziel ist ein Fehler, bevor etwas hochgeladen wird.
+    """
+    sources = []
+    for raw in public_targets:
+        target = raw.strip("/")
+        source = _LOCAL_PUBLIC_PATH / target
+        if not target or not source.exists():
+            raise RuntimeError(
+                f"public-Ziel des Build-Plans fehlt lokal: {source}"
+            )
+        sources.append((target, source))
+    return sources
 
 
 def _smoke_check(cfg, smoke_cfg, log) -> None:

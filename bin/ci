@@ -58,8 +58,6 @@ run_post_deploy_checks() {
   run_step "SMTP-Smoke"    run_smtp_smoke
   run_step "Contact-Smoke" run_contact_smoke "$deploy_dir"
   run_step "Token-Smoke"   run_token_smoke "$deploy_dir"
-  # Demo-Site (CI_SITE): Blog nicht garantiert.
-  [[ -n "${CI_SITE:-}" ]] && return
   run_step "Publish-Smoke" run_publish_smoke
 }
 
@@ -110,42 +108,17 @@ run_contact_smoke() {
     tests/ci/contact_smoke.py "$deploy_dir/var/config/config.json"
 }
 
+# publish mit eigenem SITE_NAME; die Startseite (Weg / der
+# Site-Definition, erste Sprache) muss ihn lokal und entfernt zeigen.
+# Zum Schluss publish ohne Override.
 run_publish_smoke() {
-  local blog_dir content_path content_langs lang root_url sentinel
+  local value="ci-publish-${PIPELINE_RUN_ID}"
 
-  content_path="$(content_base_path)"
-  content_langs="$(pipeline_cli config "$PIPELINE" get CONTENT_LANGS --phase build)"
-  lang="${content_langs%%,*}"
-  blog_dir="${content_path%/}/blog"
-  sentinel="ci-publish-blog-${PIPELINE_RUN_ID}"
-  mkdir -p "$blog_dir"
-  write_publish_smoke_blog_post "$blog_dir/ci-publish-smoke.yaml" "$sentinel"
-
+  pipeline_cli publish "$PIPELINE" \
+    --overrides "{\"SITE_NAME\": \"${value}\"}"
+  pipeline_cli python "$PIPELINE" --phase deploy --phase runtime \
+    tests/ci/publish_smoke.py var/config/config.json "$value"
   pipeline_cli publish "$PIPELINE"
-
-  root_url="$(pipeline_cli config "$PIPELINE" get APP_ROOT_URL --phase deploy)"
-  smoke_http_page_contains "${root_url%/}/blog?lang=${lang}" "$sentinel"
-  smoke_http_page_contains "${root_url%/}/blog/ci-publish-smoke?lang=${lang}" "$sentinel"
-}
-
-write_publish_smoke_blog_post() {
-  local path="$1" sentinel="$2"
-
-  cat > "$path" <<YAML
-slug: ci-publish-smoke
-datum: "2026-06-29"
-status: published
-
-titel: "CI Publish Smoke"
-
-zusammenfassung: "$sentinel"
-
-inhalt: |
-  $sentinel
-
-tags:
-  - ci
-YAML
 }
 
 # Token-Seite aus der Site-Definition des Deploy-Artefakts; ohne
