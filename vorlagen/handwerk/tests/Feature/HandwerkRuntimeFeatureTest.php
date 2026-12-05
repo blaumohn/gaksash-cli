@@ -311,6 +311,59 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
         );
     }
 
+    public function testMissingAllLangsPageShowsMinimalPage(): void
+    {
+        self::assertTrue(unlink($this->html('fehler.html')));
+
+        $response = $this->get('/gibt-es-nicht');
+
+        $this->assertMinimalNotFoundPage(
+            $response,
+            'Laufzeitseite fehlt: fehler.html'
+        );
+    }
+
+    #[DataProvider('brokenAllLangsPages')]
+    public function testBrokenAllLangsPageShowsMinimalPage(
+        string $blockLangs,
+        string $problem
+    ): void {
+        $blocks = '';
+        foreach (array_filter(explode(' ', $blockLangs)) as $lang) {
+            $blocks .= "<section data-error-lang=\"{$lang}\">"
+                . '<h1 data-error-title></h1>'
+                . '<p data-error-message></p></section>';
+        }
+        $page = '<!DOCTYPE html><html lang="mul">'
+            . '<head><title>kaputt</title></head>'
+            . "<body>{$blocks}<p data-error-detail></p></body></html>";
+        self::assertFileExists($this->html('fehler.html'));
+        file_put_contents($this->html('fehler.html'), $page);
+
+        $response = $this->get('/gibt-es-nicht');
+
+        $this->assertMinimalNotFoundPage($response, $problem);
+    }
+
+    /**
+     * Sprachen der Blöcke und die erwartete Problemzeile im Log. Ein
+     * zusätzlicher Block fremder Sprache allein ist kein Fehler, die
+     * Runtime entfernt ihn; hier fehlt jeweils ein Pflichtblock.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function brokenAllLangsPages(): iterable
+    {
+        yield 'ohne Sprachblöcke' => [
+            '',
+            '[data-error-lang="de"] fehlt',
+        ];
+        yield 'unbekannte Sprache statt en' => [
+            'de fr',
+            '[data-error-lang="en"] fehlt',
+        ];
+    }
+
     #[DataProvider('details')]
     public function testServerErrorWithoutLangShowsAllLangsPage(
         bool $details
@@ -462,6 +515,51 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
             $this->text($xpath, '//*[@data-error-detail]')
         );
         self::assertSame(0, $xpath->query('//main//b')->length);
+    }
+
+    /**
+     * 404 mit der festen Minimalseite des ErrorHandlers statt der
+     * Seite der Vorlage: html mit lang="mul", je Sprache ein section
+     * mit lang, Titel und Meldung aus ErrorTexts; im Log der Instanz
+     * der Rückfall mit seiner Ursache.
+     */
+    private function assertMinimalNotFoundPage(
+        ResponseInterface $response,
+        string $cause
+    ): void {
+        self::assertSame(404, $response->getStatusCode());
+        $xpath = $this->xpath($response);
+        self::assertSame('mul', $this->attr($xpath, '//html', 'lang'));
+        $langs = [];
+        foreach ($xpath->query('//body/section') ?: [] as $section) {
+            self::assertInstanceOf(DOMElement::class, $section);
+            $langs[] = $section->getAttribute('lang');
+        }
+        self::assertSame(self::LANGS, $langs);
+        foreach (self::LANGS as $lang) {
+            $base = "//body/section[@lang=\"{$lang}\"]";
+            self::assertSame(
+                ErrorTexts::text('not_found_title', $lang),
+                $this->text($xpath, "{$base}/h1")
+            );
+            self::assertSame(
+                ErrorTexts::text('not_found', $lang),
+                $this->text($xpath, "{$base}/p")
+            );
+        }
+        $foreign = '//*[@data-error-lang or @data-site-name] | //nav';
+        self::assertSame(0, $xpath->query($foreign)->length);
+
+        $logFile = $this->root . '/var/log/error.log';
+        self::assertFileExists($logFile);
+        $log = (string) file_get_contents($logFile);
+        self::assertStringContainsString(
+            'Fehlerseite nicht darstellbar, feste Minimalseite',
+            $log
+        );
+        // Monolog schreibt den Kontext als JSON; die Meldung selbst
+        // steht unmaskiert in der Zeile.
+        self::assertStringContainsString($cause, $log);
     }
 
     private function handleError(
