@@ -138,7 +138,7 @@ class SiteBuildTest(AppCase):
         )
         self.assertEqual(TEMPLATE, self.compiled()["TEMPLATE_PATH"])
         header = (self.app / HEADER).read_text(encoding="utf-8")
-        self.assertIn(">Site-Wahl Demo<", header)
+        self.assertIn('class="site-name">Site-Wahl Demo<', header)
         self.assertNotIn("Testinstanz", header)
 
 

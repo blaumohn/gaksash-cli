@@ -209,7 +209,11 @@ DirectoryIndex index.php
         self.assertTrue(
             (self.slot / TEMPLATE / "templates/base.html.twig").is_file()
         )
-        # Die Vorlage der Pipeline-Datei (vorlage) kommt nicht mit.
+        # Die Quellwurzel der Vorlage (tests/vorlage) und die Vorlage
+        # der Pipeline-Datei (vorlage) kommen nicht mit.
+        self.assertFalse(
+            (self.slot / TEST_TEMPLATE.relative_to(ROOT)).exists()
+        )
         self.assertFalse((self.slot / "vorlage").exists())
         self.assertTrue((self.slot / TEMPLATE / "templates").is_dir())
         self.assertTrue((self.slot / "var/cache/templates").is_dir())

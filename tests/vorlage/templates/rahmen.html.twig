@@ -1,6 +1,6 @@
 {% if teil == 'kopf' %}
 <header>
-  <a href="{{ path('/') }}?lang={{ lang }}">{{ site_name }}</a>
+  <a href="{{ path('/') }}?lang={{ lang }}" class="site-name">{{ site_name }}</a>
   <a href="{{ path('/kontakt') }}?lang={{ lang }}">{{ kontakt }}</a>
 </header>
 {% else %}
