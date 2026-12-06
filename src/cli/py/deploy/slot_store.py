@@ -1,6 +1,8 @@
 import configparser
+import functools
 import json
 import re
+import subprocess
 from pathlib import Path
 
 from cli.py.deploy.exceptions import DeployConflictError
@@ -10,18 +12,39 @@ from cli.py.deploy.vendor_sentinel import VendorSentinel
 HTACCESS_FILE = ".htaccess"
 INDEX_PHP_PATH = "public/index.php"
 
-_PATTERNS_FILE = (
-    Path(__file__).parent.parent.parent.parent
-    / "resources/slot-patterns.json"
-)
+# bin/cli des Pakets, zu dem dieses Modul gehört (src/cli/py/deploy).
+_CLI = Path(__file__).resolve().parents[4] / "bin" / "cli"
+PATTERNS_IN_RUNTIME = "src/resources/slot-patterns.json"
 
 
-def _load_slot_patterns():
-    data = json.loads(_PATTERNS_FILE.read_text())
+@functools.cache
+def runtime_root() -> Path:
+    """Paketwurzel der Laufzeit; bin/cli runtime path fragt Composer."""
+    result = subprocess.run(
+        ["php", str(_CLI), "runtime", "path"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            "Paketwurzel der Laufzeit nicht lesbar"
+            " (bin/cli runtime path): "
+            + (result.stderr.strip() or result.stdout.strip())
+        )
+    return Path(result.stdout.strip())
+
+
+def patterns_file() -> Path:
+    """slot-patterns.json aus dem Laufzeit-Paket."""
+    return runtime_root() / PATTERNS_IN_RUNTIME
+
+
+@functools.cache
+def slot_patterns() -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """Regex für App-Slot (.htaccess) und Vendor-Slot (index.php)."""
+    data = json.loads(patterns_file().read_text())
     return re.compile(data["app"]), re.compile(data["vendor"])
-
-
-_APP_SLOT_RE, _VENDOR_SLOT_RE = _load_slot_patterns()
 
 
 # deploy: Format von generate() kommt aus SlotSwitchCommand.php.
@@ -29,7 +52,7 @@ _APP_SLOT_RE, _VENDOR_SLOT_RE = _load_slot_patterns()
 class HtaccessSlotFile:
     @staticmethod
     def read_slot(content):
-        match = _APP_SLOT_RE.search(content)
+        match = slot_patterns()[0].search(content)
         if not match:
             raise ValueError(
                 "Kein aktiver app-a/app-b-Slot in .htaccess gefunden"
@@ -105,7 +128,7 @@ class SlotStore:
         )
         if not content:
             return None
-        match = _VENDOR_SLOT_RE.search(content)
+        match = slot_patterns()[1].search(content)
         return match.group(1) if match else None
 
     def run_id_for_app_slot(self, app_slot: str) -> str:

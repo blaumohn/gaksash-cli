@@ -130,13 +130,13 @@ final class StaticAssetCopierTest extends TestCase
     {
         $this->writeList([[
             'source' => 'scaffold',
-            'input' => '../schemas/site.schema.json',
+            'input' => '../schemas/build-plan.schema.json',
             'output' => 'public/js/x.js',
         ]]);
 
         $this->expectFailure(
             'Statische Dateiliste, Eintrag 1: Pfad ungültig: '
-                . '../schemas/site.schema.json'
+                . '../schemas/build-plan.schema.json'
         );
     }
 

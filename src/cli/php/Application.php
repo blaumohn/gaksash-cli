@@ -8,6 +8,7 @@ use App\Cli\Command\CiCommand;
 use App\Cli\Command\ConfigCommand;
 use App\Cli\Command\IpHashCommand;
 use App\Cli\Command\PublishCommand;
+use App\Cli\Command\RuntimeCommand;
 use App\Cli\Command\StartCommand;
 use App\Cli\Command\SetupCommand;
 use App\Cli\Command\TemplateCommand;
@@ -37,5 +38,6 @@ final class Application extends SymfonyApplication
         $this->addCommand(new ConfigCommand($this->context));
         $this->addCommand(new IpHashCommand($this->context));
         $this->addCommand(new PublishCommand($this->context));
+        $this->addCommand(new RuntimeCommand($this->context));
     }
 }

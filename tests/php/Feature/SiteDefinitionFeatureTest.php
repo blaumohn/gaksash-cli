@@ -15,7 +15,7 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
     {
         $pages = SiteDefinition::load(
             $this->projectTemplateRoot(),
-            $this->projectRoot()
+            $this->runtimeRoot()
         )->pages();
         $artifacts = file(
             __DIR__ . '/expected/testvorlage-artifacts.txt',
@@ -62,7 +62,10 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage($path);
-        SiteDefinition::load($this->templateRoot(), $this->root);
+        SiteDefinition::load(
+            $this->templateRoot(),
+            $this->runtimeRoot()
+        );
     }
 
     public static function invalidDefinitions(): iterable
@@ -613,7 +616,8 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
     public function testSchemaRequiresRuntimePhpForModuleClass(): void
     {
         $validator = new SchemaValidator(
-            $this->projectRoot() . '/src/resources/schemas/site.schema.json'
+            $this->runtimeRoot()
+                . '/src/resources/schemas/site.schema.json'
         );
         $site = static fn (array $extra): object => json_decode(
             (string) json_encode([
@@ -663,7 +667,10 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
             $this->root . self::SITE_FILE,
             Yaml::dump($definition, 4, flags: Yaml::DUMP_OBJECT_AS_MAP)
         );
-        return SiteDefinition::load($this->templateRoot(), $this->root);
+        return SiteDefinition::load(
+            $this->templateRoot(),
+            $this->runtimeRoot()
+        );
     }
 
     public function testRejectsMalformedYaml(): void
@@ -673,7 +680,10 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage($path);
-        SiteDefinition::load($this->templateRoot(), $this->root);
+        SiteDefinition::load(
+            $this->templateRoot(),
+            $this->runtimeRoot()
+        );
     }
 
     public function testRejectsMissingFile(): void
@@ -683,6 +693,9 @@ final class SiteDefinitionFeatureTest extends FeatureTestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage($path);
-        SiteDefinition::load($this->templateRoot(), $this->root);
+        SiteDefinition::load(
+            $this->templateRoot(),
+            $this->runtimeRoot()
+        );
     }
 }

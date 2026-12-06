@@ -3,6 +3,7 @@
 namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
+use App\Cli\RuntimePackage;
 use App\Http\SiteDefinition;
 use App\Http\TemplateRoot;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -20,7 +21,10 @@ final class SiteValidateService
     }
 
     /**
-     * @param string $packageRoot Paketwurzel (Schemas des Gerüsts)
+     * Schemas der Site und des Kontakt-Moduls kommen aus dem
+     * Laufzeit-Paket (RuntimePackage).
+     *
+     * @param string $packageRoot Paketwurzel (Build-Plan-Schema)
      * @param string $projectRoot Projektwurzel (TEMPLATE_PATH, Inhalte)
      */
     public static function create(
@@ -44,10 +48,11 @@ final class SiteValidateService
                 $templateRoot
             );
         }
-        if (self::hasContactModule($templateRoot, $packageRoot)) {
+        $runtimeRoot = RuntimePackage::root();
+        if (self::hasContactModule($templateRoot, $runtimeRoot)) {
             $validators[] = new ContactModuleValidator(
                 $config,
-                $packageRoot,
+                $runtimeRoot,
                 $templateRoot
             );
         }
@@ -60,13 +65,13 @@ final class SiteValidateService
      */
     private static function hasContactModule(
         string $templateRoot,
-        string $packageRoot
+        string $runtimeRoot
     ): bool {
         $sitePath = Path::join($templateRoot, 'build', 'site.yaml');
         if (!is_file($sitePath)) {
             return false;
         }
-        return SiteDefinition::load($templateRoot, $packageRoot)
+        return SiteDefinition::load($templateRoot, $runtimeRoot)
             ->modulePath('contact') !== null;
     }
 

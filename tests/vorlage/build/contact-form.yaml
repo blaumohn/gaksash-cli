@@ -1,5 +1,6 @@
 # Formularschema der Testvorlage.
-# Schema: src/resources/schemas/contact-form.schema.json
+# Schema: contact-form.schema.json im Laufzeit-Paket
+# blaumohn/gaksash-runtime (src/resources/schemas)
 fields:
   - name: name
     type: text

@@ -70,6 +70,14 @@ function main(): int
         ?? project_autoload($projectRoot, $packageRoot)
         ?? __DIR__ . '/../vendor/autoload.php';
 
+    // Vor dem Laden von App\Http: ohne Laufzeit endet die CLI hier.
+    try {
+        App\Cli\RuntimePackage::root();
+    } catch (RuntimeException $e) {
+        fwrite(STDERR, $e->getMessage() . "\n");
+        return 1;
+    }
+
     $projectRoot ??= default_project_root($proxyAutoload, $packageRoot);
     $context = new App\Cli\CliContext($packageRoot, $projectRoot);
     $app = new App\Cli\Application($context);

@@ -90,7 +90,7 @@ final class TokenCommand extends BasePipelineCommand
         $token = $cli->add(
             $this->projectRoot(),
             $templateRoot,
-            $this->packageRoot(),
+            $this->runtimeRoot(),
             $langs,
             $profile,
             $expiresAt,

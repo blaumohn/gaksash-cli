@@ -309,10 +309,13 @@ final class ContactHtmlFeatureTest extends FeatureTestCase
 
     private function messages(): ContactMessages
     {
-        $form = ContactForm::load($this->templateRoot(), $this->root);
+        $form = ContactForm::load(
+            $this->templateRoot(),
+            $this->runtimeRoot()
+        );
         return ContactMessages::load(
             $this->templateRoot(),
-            $this->root,
+            $this->runtimeRoot(),
             $form,
             self::LANGS
         );

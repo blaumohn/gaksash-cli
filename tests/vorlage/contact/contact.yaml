@@ -1,5 +1,6 @@
 # Meldungen des Kontakt-Moduls und Mail an den Betreiber.
-# Schema des Gerüsts: src/resources/schemas/contact-messages.schema.json
+# Schema: contact-messages.schema.json im Laufzeit-Paket
+# blaumohn/gaksash-runtime (src/resources/schemas)
 messages:
   title: { de: Kontakt, en: Contact, es: Contacto, pt: Contato }
   invalid:

@@ -215,7 +215,8 @@ final class TokenCommandTest extends TestCase
 
     /**
      * Temp-Root mit Manifest des Gerüsts, Pipeline-Datei dev der
-     * Testinstanz und Site-Definition der Testvorlage unter vorlage/.
+     * Testinstanz und Site-Definition der Testvorlage unter vorlage/;
+     * das Site-Schema liefert das Laufzeit-Paket.
      */
     private function makeTempRoot(): string
     {
@@ -231,7 +232,6 @@ final class TokenCommandTest extends TestCase
         $dirs = [
             '/pipeline-config',
             '/vorlage/build',
-            '/src/resources/schemas',
             '/var/cache/html',
             '/var/state/tokens',
             '/var/state/locks',
@@ -239,11 +239,9 @@ final class TokenCommandTest extends TestCase
         foreach ($dirs as $dir) {
             mkdir($root . $dir, 0775, true);
         }
-        $schema = '/src/resources/schemas/site.schema.json';
         $files = [
             '/tests/instanz/dev.yaml' => '/pipeline-config/dev.yaml',
             '/tests/vorlage/build/site.yaml' => '/vorlage/build/site.yaml',
-            $schema => $schema,
         ];
         foreach ($files as $source => $target) {
             copy($repo . $source, $root . $target);

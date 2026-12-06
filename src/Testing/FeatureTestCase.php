@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Testing;
 
 use App\Cli\Command\BasePipelineCommand;
+use App\Cli\RuntimePackage;
 use App\Http\Captcha\CaptchaService;
 use App\Http\Security\IpHashService;
 use App\Http\Security\IpSaltService;
@@ -20,9 +21,9 @@ use RuntimeException;
 use Slim\App;
 
 /**
- * Test-Root mit Manifest, Pipeline-Dateien, Schemas und Assets des
- * Pakets und einer Kopie der Vorlage. Welche Vorlage, legt die
- * Unterklasse fest: Quelle (templateSource) und Ort im Test-Root
+ * Test-Root mit Manifest, Pipeline-Dateien, Build-Plan-Schema und
+ * Assets des Pakets und einer Kopie der Vorlage. Welche Vorlage, legt
+ * die Unterklasse fest: Quelle (templateSource) und Ort im Test-Root
  * (templatePath, wie TEMPLATE_PATH).
  */
 abstract class FeatureTestCase extends TestCase
@@ -53,19 +54,13 @@ abstract class FeatureTestCase extends TestCase
             $this->root . '/' . self::PIPELINE_DIR
         );
         $this->installTemplate();
-        $schemas = [
-            'build-plan.schema.json',
-            'site.schema.json',
-            'contact-form.schema.json',
-            'contact-messages.schema.json',
-        ];
-        foreach ($schemas as $schema) {
-            $rel = '/src/resources/schemas/' . $schema;
-            $this->copyFile(
-                $this->projectRoot() . $rel,
-                $this->root . $rel
-            );
-        }
+        // Schemas der Site und des Kontakt-Moduls liefert das
+        // Laufzeit-Paket (runtimeRoot), nicht der Test-Root.
+        $rel = '/src/resources/schemas/build-plan.schema.json';
+        $this->copyFile(
+            $this->projectRoot() . $rel,
+            $this->root . $rel
+        );
         $this->copyDir(
             $this->projectRoot() . '/src/resources/assets',
             $this->root . '/src/resources/assets'
@@ -195,8 +190,15 @@ abstract class FeatureTestCase extends TestCase
         return AppBuilder::build(
             $config,
             $this->root,
-            dirname($this->root)
+            dirname($this->root),
+            $this->runtimeRoot()
         );
+    }
+
+    /** Wurzel des Laufzeit-Pakets: Schemas der Site, des Kontakts. */
+    protected function runtimeRoot(): string
+    {
+        return RuntimePackage::root();
     }
 
     /** Wurzel des Pakets: Manifest, Schemas, Assets. */

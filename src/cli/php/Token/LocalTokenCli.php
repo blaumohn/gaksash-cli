@@ -14,25 +14,25 @@ use App\Http\Storage\FileStorage;
 final class LocalTokenCli
 {
     /**
-     * Token-Ausgabe; Vorlagenwurzel, Paketwurzel und Sprachen braucht der
-     * Resolver, der das private Artefakt des Profils sucht.
+     * Token-Ausgabe; Vorlagen-, Laufzeitwurzel und Sprachen braucht
+     * der Resolver, der das private Artefakt des Profils sucht.
      *
      * @param string $templateRoot aufgelöste Vorlagenwurzel (site.yaml)
-     * @param string $packageRoot Paketwurzel (Schema des Gerüsts)
+     * @param string $runtimeRoot Paketwurzel der Laufzeit (Site-Schema)
      * @param list<string> $langs Sprachen aus CONTENT_LANGS
      * @return non-empty-string Klartext-Token
      */
     public function add(
         string $appRoot,
         string $templateRoot,
-        string $packageRoot,
+        string $runtimeRoot,
         array $langs,
         string $profile,
         ?int $expiresAt,
         ?string $label = null
     ): string {
         $resolver = new SiteTokenSubjectResolver(
-            SiteDefinition::load($templateRoot, $packageRoot),
+            SiteDefinition::load($templateRoot, $runtimeRoot),
             $this->htmlCache($appRoot),
             $langs
         );

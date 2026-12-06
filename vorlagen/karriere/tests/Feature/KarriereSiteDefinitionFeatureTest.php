@@ -11,7 +11,7 @@ final class KarriereSiteDefinitionFeatureTest extends FeatureTestCase
     {
         $site = SiteDefinition::load(
             $this->projectTemplateRoot(),
-            $this->projectRoot()
+            $this->runtimeRoot()
         );
 
         self::assertSame(
@@ -34,7 +34,7 @@ final class KarriereSiteDefinitionFeatureTest extends FeatureTestCase
     {
         $site = SiteDefinition::load(
             $this->projectTemplateRoot(),
-            $this->projectRoot()
+            $this->runtimeRoot()
         );
 
         self::assertSame('/contact', $site->modulePath('contact'));
@@ -44,7 +44,7 @@ final class KarriereSiteDefinitionFeatureTest extends FeatureTestCase
     {
         $site = SiteDefinition::load(
             $this->projectTemplateRoot(),
-            $this->projectRoot()
+            $this->runtimeRoot()
         );
 
         self::assertNull($site->moduleHtml('contact'));
@@ -54,7 +54,7 @@ final class KarriereSiteDefinitionFeatureTest extends FeatureTestCase
     {
         $site = SiteDefinition::load(
             $this->projectTemplateRoot(),
-            $this->projectRoot()
+            $this->runtimeRoot()
         );
 
         self::assertNull($site->views());

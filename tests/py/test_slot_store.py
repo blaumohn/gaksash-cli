@@ -12,7 +12,9 @@ from cli.py.deploy.exceptions import DeployConflictError
 from cli.py.deploy.slot_store import (
     HtaccessSlotFile,
     SlotStore,
-    _VENDOR_SLOT_RE,
+    patterns_file,
+    runtime_root,
+    slot_patterns,
 )
 from cli.py.deploy.slots import DeploymentPlan, SlotMap
 from cli.py.deploy.sftp_deploy_templates import resource_path
@@ -22,6 +24,24 @@ VENDOR_INJECT_LINE = "$vendorDir  = $appSlot . '/vendor';"
 VENDOR_INJECTED = (
     "$vendorDir  = dirname(__DIR__, 2) . '/vendor-a';"
 )
+
+
+class SlotPatternsSourceTest(unittest.TestCase):
+    def test_patterns_come_from_runtime_package(self):
+        """slot-patterns.json kommt aus dem Laufzeit-Paket im vendor."""
+        package = REPO_ROOT / "vendor/blaumohn/gaksash-runtime"
+        self.assertEqual(runtime_root(), package.resolve())
+        self.assertEqual(
+            patterns_file(),
+            package.resolve() / "src/resources/slot-patterns.json",
+        )
+        self.assertTrue(patterns_file().is_file())
+        self.assertFalse(
+            (REPO_ROOT / "src/resources/slot-patterns.json").exists()
+        )
+        data = json.loads(patterns_file().read_text())
+        self.assertEqual(slot_patterns()[0].pattern, data["app"])
+        self.assertEqual(slot_patterns()[1].pattern, data["vendor"])
 
 
 class HtaccessSlotFileTest(unittest.TestCase):
@@ -61,20 +81,20 @@ class BootstrapInjectTest(unittest.TestCase):
         )
 
     def test_vendor_regex_matches_injected(self):
-        """_VENDOR_SLOT_RE trifft auf injizierte bootstrap.php-Zeile."""
-        match = _VENDOR_SLOT_RE.search(VENDOR_INJECTED)
+        """Vendor-Muster trifft auf injizierte bootstrap.php-Zeile."""
+        match = slot_patterns()[1].search(VENDOR_INJECTED)
         self.assertIsNotNone(
             match,
-            f"_VENDOR_SLOT_RE trifft nicht auf '{VENDOR_INJECTED}' — "
-            "Änderung des Inject-Formats → _VENDOR_SLOT_RE anpassen",
+            f"Vendor-Muster trifft nicht auf '{VENDOR_INJECTED}' — "
+            "Änderung des Inject-Formats → Vendor-Muster anpassen",
         )
         self.assertEqual(match.group(1), "a")
 
     def test_vendor_regex_no_source_match(self):
-        """_VENDOR_SLOT_RE darf die Quellzeile nicht treffen."""
+        """Vendor-Muster darf die Quellzeile nicht treffen."""
         self.assertIsNone(
-            _VENDOR_SLOT_RE.search(VENDOR_INJECT_LINE),
-            f"_VENDOR_SLOT_RE trifft auf Quellzeile"
+            slot_patterns()[1].search(VENDOR_INJECT_LINE),
+            f"Vendor-Muster trifft auf Quellzeile"
             f" '{VENDOR_INJECT_LINE}'"
             " — SlotStore.current_slot_map() würde falschen Slot lesen",
         )

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Cli\CliContext;
 use App\Cli\Command\BuildCommand;
+use App\Cli\RuntimePackage;
 use App\Http\AppBuilder;
 use App\Http\ConfigCompiled;
 use App\Http\Module\SiteModule;
@@ -186,7 +187,7 @@ final class TestvorlageRuntimeModuleFeatureTest extends TestCase
             new ConfigCompiled($this->project),
             $this->project,
             dirname($this->project),
-            $this->repoRoot()
+            RuntimePackage::root()
         );
     }
 

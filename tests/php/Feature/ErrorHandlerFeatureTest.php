@@ -406,10 +406,13 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         }
 
         self::assertSame(429, $response->getStatusCode());
-        $form = ContactForm::load($this->templateRoot(), $this->root);
+        $form = ContactForm::load(
+            $this->templateRoot(),
+            $this->runtimeRoot()
+        );
         $messages = ContactMessages::load(
             $this->templateRoot(),
-            $this->root,
+            $this->runtimeRoot(),
             $form,
             ['de', 'en']
         );
@@ -483,7 +486,8 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
             new ConfigCompiled($this->root),
             $this->root,
             dirname($this->root),
-            ''
+            '',
+            $this->runtimeRoot()
         );
         return (new ErrorHandler($context))(
             (new ServerRequestFactory())

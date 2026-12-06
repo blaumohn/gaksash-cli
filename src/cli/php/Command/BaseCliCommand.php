@@ -3,6 +3,7 @@
 namespace App\Cli\Command;
 
 use App\Cli\CliContext;
+use App\Cli\RuntimePackage;
 use Symfony\Component\Console\Command\Command;
 
 abstract class BaseCliCommand extends Command
@@ -17,6 +18,12 @@ abstract class BaseCliCommand extends Command
     protected function packageRoot(): string
     {
         return $this->context->packageRoot();
+    }
+
+    /** Ort der Laufzeit (Schemas der Site und des Kontakt-Moduls). */
+    protected function runtimeRoot(): string
+    {
+        return RuntimePackage::root();
     }
 
     /** Ort der Daten des Projekts. */

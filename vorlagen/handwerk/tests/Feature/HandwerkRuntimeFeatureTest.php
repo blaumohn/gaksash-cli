@@ -715,10 +715,13 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
 
     private function messages(): ContactMessages
     {
-        $form = ContactForm::load($this->handwerkRoot(), $this->root);
+        $form = ContactForm::load(
+            $this->handwerkRoot(),
+            $this->runtimeRoot()
+        );
         return ContactMessages::load(
             $this->handwerkRoot(),
-            $this->root,
+            $this->runtimeRoot(),
             $form,
             self::LANGS
         );

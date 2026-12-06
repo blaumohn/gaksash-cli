@@ -1,4 +1,0 @@
-{
-    "app": "(?m)^[\\t ]*RewriteRule[\\t ]+\\^[\\t ]+/app-([ab])/public/index\\.php[\\t ]+\\[L,QSA\\][\\t ]*$",
-    "vendor": "(?m)^[\\t ]*\\$vendorDir[\\t ]*=[\\t ]*dirname\\(.*\\)[\\t ]*\\.[\\t ]*'/vendor-([ab])';[\\t ]*$"
-}

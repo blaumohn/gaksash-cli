@@ -3,6 +3,7 @@
 namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
+use App\Cli\RuntimePackage;
 use App\Http\Contact\ContactForm;
 use App\Http\Contact\ContactHtmlMarkers;
 use App\Http\SiteDefinition;
@@ -28,7 +29,11 @@ final class SiteBuildService
      * Befehl public-Einträge erklärt; ohne public-Einträge ist z. B. eine
      * ungültige entries.json hier kein Fehler.
      *
-     * @param string $packageRoot Paketwurzel (Schemas, Gerüst-Assets)
+     * Schemas der Site und des Kontaktformulars kommen aus dem
+     * Laufzeit-Paket (RuntimePackage).
+     *
+     * @param string $packageRoot Paketwurzel (Build-Plan-Schema,
+     *     Gerüst-Assets)
      * @param string $projectRoot Projektwurzel (TEMPLATE_PATH, Ausgabe)
      */
     public static function create(
@@ -40,6 +45,7 @@ final class SiteBuildService
             $projectRoot,
             $config->get(TemplateRoot::KEY)
         );
+        $runtimeRoot = RuntimePackage::root();
         $plan = BuildPlan::load($packageRoot, $projectRoot, $templateRoot);
         $staticAssets = new StaticAssetCopier(
             $packageRoot,
@@ -48,7 +54,7 @@ final class SiteBuildService
         );
         $public = $plan->publicOutputs();
         if ($public !== []) {
-            self::checkSiteRoutes($public, $packageRoot, $templateRoot);
+            self::checkSiteRoutes($public, $runtimeRoot, $templateRoot);
             self::checkOtherWriters(
                 $public,
                 $staticAssets->targets(),
@@ -68,13 +74,13 @@ final class SiteBuildService
             $staticAssets,
             self::contactHtmlCheck(
                 $config,
-                $packageRoot,
+                $runtimeRoot,
                 $projectRoot,
                 $templateRoot
             ),
             self::runtimeViewsCheck(
                 $config,
-                $packageRoot,
+                $runtimeRoot,
                 $projectRoot,
                 $templateRoot
             )
@@ -89,14 +95,14 @@ final class SiteBuildService
      */
     private static function checkSiteRoutes(
         array $public,
-        string $packageRoot,
+        string $runtimeRoot,
         string $templateRoot
     ): void {
         $sitePath = Path::join($templateRoot, 'build', 'site.yaml');
         if (!is_file($sitePath)) {
             return;
         }
-        $site = SiteDefinition::load($templateRoot, $packageRoot);
+        $site = SiteDefinition::load($templateRoot, $runtimeRoot);
         $routes = array_map(
             static fn (array $page): string => $page['path'],
             $site->pages()
@@ -180,21 +186,21 @@ final class SiteBuildService
      */
     private static function contactHtmlCheck(
         ConfigValues $config,
-        string $packageRoot,
+        string $runtimeRoot,
         string $projectRoot,
         string $templateRoot
     ): ?ContactHtmlCheck {
         if (!is_file(Path::join($templateRoot, 'build', 'site.yaml'))) {
             return null;
         }
-        $site = SiteDefinition::load($templateRoot, $packageRoot);
+        $site = SiteDefinition::load($templateRoot, $runtimeRoot);
         $html = $site->moduleHtml('contact');
         if ($html === null) {
             return null;
         }
         return new ContactHtmlCheck(
             new ContactHtmlMarkers(
-                ContactForm::load($templateRoot, $packageRoot)
+                ContactForm::load($templateRoot, $runtimeRoot)
             ),
             $html['form'],
             $html['sent'],
@@ -209,14 +215,14 @@ final class SiteBuildService
      */
     private static function runtimeViewsCheck(
         ConfigValues $config,
-        string $packageRoot,
+        string $runtimeRoot,
         string $projectRoot,
         string $templateRoot
     ): ?RuntimeViewsCheck {
         if (!is_file(Path::join($templateRoot, 'build', 'site.yaml'))) {
             return null;
         }
-        $site = SiteDefinition::load($templateRoot, $packageRoot);
+        $site = SiteDefinition::load($templateRoot, $runtimeRoot);
         $views = $site->views();
         if ($views === null) {
             return null;

@@ -545,16 +545,20 @@ final class RuntimeHtmlFeatureTest extends FeatureTestCase
             new ConfigCompiled($this->root),
             $this->root,
             dirname($this->root),
-            ''
+            '',
+            $this->runtimeRoot()
         );
     }
 
     private function messages(): ContactMessages
     {
-        $form = ContactForm::load($this->ownRoot(), $this->root);
+        $form = ContactForm::load(
+            $this->ownRoot(),
+            $this->runtimeRoot()
+        );
         return ContactMessages::load(
             $this->ownRoot(),
-            $this->root,
+            $this->runtimeRoot(),
             $form,
             ['de', 'en']
         );

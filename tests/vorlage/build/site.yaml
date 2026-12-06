@@ -1,5 +1,6 @@
 # Site-Definition der Testvorlage des Gerüsts (nur Tests und CI).
-# Schema: src/resources/schemas/site.schema.json
+# Schema: site.schema.json im Laufzeit-Paket blaumohn/gaksash-runtime
+# (src/resources/schemas)
 # PHP der Vorlage zur Laufzeit (Deploy-Bündel); autoload.php lädt es.
 runtime_php: php/Runtime
 modules:

@@ -14,12 +14,12 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class ContactModuleValidator implements ContentValidatorInterface
 {
     /**
-     * @param string $packageRoot Paketwurzel (Schemas des Gerüsts)
+     * @param string $runtimeRoot Paketwurzel der Laufzeit (Schemas)
      * @param string $templateRoot aufgelöste Vorlagenwurzel
      */
     public function __construct(
         private readonly ConfigValues $config,
-        private readonly string $packageRoot,
+        private readonly string $runtimeRoot,
         private readonly string $templateRoot
     ) {
     }
@@ -29,11 +29,11 @@ final class ContactModuleValidator implements ContentValidatorInterface
         try {
             $form = ContactForm::load(
                 $this->templateRoot,
-                $this->packageRoot
+                $this->runtimeRoot
             );
             ContactMessages::load(
                 $this->templateRoot,
-                $this->packageRoot,
+                $this->runtimeRoot,
                 $form,
                 $this->languages()
             );
@@ -47,7 +47,7 @@ final class ContactModuleValidator implements ContentValidatorInterface
         return true;
     }
 
-    /** Die Schemas liegen im Gerüst, nicht unter build/schemas. */
+    /** Schemas liegen im Laufzeit-Paket, nicht unter build/schemas. */
     public function schemaNames(): array
     {
         return [];

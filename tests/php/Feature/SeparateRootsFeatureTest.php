@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Cli\CliContext;
 use App\Cli\Command\BuildCommand;
+use App\Cli\RuntimePackage;
 use App\Http\AppBuilder;
 use App\Http\ConfigCompiled;
 use PHPUnit\Framework\TestCase;
@@ -14,10 +15,12 @@ use Symfony\Component\Filesystem\Filesystem;
 /**
  * Build der Testvorlage mit getrennten Wurzeln: Die Paketwurzel
  * enthält nur die mitgelieferten Ressourcen (Pipeline-Manifest,
- * Schemas, Assets, template-css.mjs) und das Node-Werkzeug
+ * Build-Plan-Schema, Assets, template-css.mjs) und das Node-Werkzeug
  * (node_modules, postcss.config.cjs), die Projektwurzel liegt daneben
  * und enthält Vorlage, Inhalte, pipeline-config und .local. Der Build
  * läuft über den echten BuildCommand und CliContext(Paket, Projekt).
+ * Schemas der Site und des Kontakt-Moduls kommen aus dem
+ * Laufzeit-Paket, nicht aus der Paketwurzel.
  */
 final class SeparateRootsFeatureTest extends TestCase
 {
@@ -28,8 +31,14 @@ final class SeparateRootsFeatureTest extends TestCase
         'src/resources/schemas',
         'src/resources/assets',
     ];
-    private const SITE_SCHEMA =
-        'src/resources/schemas/site.schema.json';
+    private const BUILD_PLAN_SCHEMA =
+        'src/resources/schemas/build-plan.schema.json';
+    /** Schemas der Laufzeit, die nur das Laufzeit-Paket liefert. */
+    private const RUNTIME_SCHEMAS = [
+        'site.schema.json',
+        'contact-form.schema.json',
+        'contact-messages.schema.json',
+    ];
 
     private string $base;
     private string $package;
@@ -103,9 +112,34 @@ final class SeparateRootsFeatureTest extends TestCase
         self::assertSame($before, $this->packageSnapshot());
     }
 
-    public function testMissingSiteSchemaInPackageStopsBuild(): void
+    public function testRuntimeSchemasComeFromRuntimePackage(): void
     {
-        $schema = $this->package . '/' . self::SITE_SCHEMA;
+        foreach (self::RUNTIME_SCHEMAS as $name) {
+            self::assertFileDoesNotExist(
+                $this->package . '/src/resources/schemas/' . $name
+            );
+            self::assertFileExists(
+                RuntimePackage::root() . '/src/resources/schemas/'
+                    . $name
+            );
+        }
+
+        $tester = $this->build();
+
+        self::assertSame(
+            0,
+            $tester->getStatusCode(),
+            $tester->getDisplay()
+        );
+        self::assertStringContainsString(
+            'Kontakt: OK',
+            $tester->getDisplay()
+        );
+    }
+
+    public function testMissingBuildPlanSchemaStopsBuild(): void
+    {
+        $schema = $this->package . '/' . self::BUILD_PLAN_SCHEMA;
         unlink($schema);
 
         $tester = $this->build();

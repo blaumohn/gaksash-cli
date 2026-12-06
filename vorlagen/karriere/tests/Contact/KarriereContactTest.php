@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Contact\ContactForm;
 use App\Http\Contact\ContactMessages;
-use App\Testing\Package;
+use App\Cli\RuntimePackage;
 use PHPUnit\Framework\TestCase;
 
 /** Formularschema, Meldungen und Mail-Texte der Karriere-Vorlage. */
@@ -16,7 +16,7 @@ final class KarriereContactTest extends TestCase
     {
         $form = ContactForm::load(
             VORLAGE_ROOT,
-            Package::root()
+            RuntimePackage::root()
         );
 
         self::assertSame(
@@ -86,8 +86,8 @@ final class KarriereContactTest extends TestCase
     {
         return ContactMessages::load(
             VORLAGE_ROOT,
-            Package::root(),
-            ContactForm::load(VORLAGE_ROOT, Package::root()),
+            RuntimePackage::root(),
+            ContactForm::load(VORLAGE_ROOT, RuntimePackage::root()),
             self::LANGS
         );
     }
