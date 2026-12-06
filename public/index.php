@@ -16,7 +16,7 @@ function main(): void
     ini_set('error_log', $deployRoot . ERROR_LOG_PATH);
     registerShutdownTrap($deployRoot);
 
-    require $appSlot . '/src/Http/bootstrap.php';
+    require $vendorDir . '/blaumohn/gaksash-runtime/src/Http/bootstrap.php';
     run_bootstrap($appSlot, $vendorDir);
 }
 

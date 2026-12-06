@@ -133,6 +133,23 @@ class TemplateRuntimeBundleTest(unittest.TestCase):
         self.assertFalse((template / "php/SeitenRenderer.php").exists())
         self.assertFalse((template / "bin").exists())
 
+    def test_bundle_has_no_src(self):
+        """Laufzeit aus vendor, der App-Teil trägt kein src."""
+        self.assertFalse((self.slot / "src").exists())
+        self.assertTrue(
+            (self.slot / "vendor/blaumohn/gaksash-runtime/src/Http"
+             / "bootstrap.php").is_file()
+        )
+
+    def test_bundle_answers_home(self):
+        port = self._start_server()
+
+        for lang in ["de", "en"]:
+            status, body = fetch(f"http://127.0.0.1:{port}/", lang)
+
+            self.assertEqual(200, status, body)
+            self.assertIn(f'<html lang="{lang}"', body)
+
     def test_bundle_answers_echo(self):
         port = self._start_server()
 

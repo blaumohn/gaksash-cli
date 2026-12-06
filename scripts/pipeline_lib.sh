@@ -182,9 +182,7 @@ prepare_deploy_dir() {
   local deploy_dir="${1:?deploy_dir fehlt}"
   rm -rf "$deploy_dir"
   mkdir -p "$deploy_dir/var/cache"
-  mkdir -p "$deploy_dir/src"
   cp -a public vendor "$deploy_dir/"
-  cp -a src/Http src/resources "$deploy_dir/src/"
   cp -a var/cache/html "$deploy_dir/var/cache/"
   # Twig-Zwischenstufe nur, wenn die Vorlage Twig nutzt.
   if [[ -d var/cache/templates ]]; then
@@ -192,7 +190,6 @@ prepare_deploy_dir() {
   fi
   mkdir -p "$deploy_dir/var/config"
   cp -a var/config/config.json "$deploy_dir/var/config/config.json"
-  copy_slot_htaccess "src" "$deploy_dir/src/.htaccess"
   copy_slot_htaccess "var" "$deploy_dir/var/.htaccess"
   copy_template_runtime "$deploy_dir"
 }
@@ -287,9 +284,8 @@ verify_artifact() {
   local files=(
     "$deploy_dir/public/index.php"
     "$deploy_dir/public/.htaccess"
-    "$deploy_dir/src/Http/bootstrap.php"
+    "$deploy_dir/vendor/blaumohn/gaksash-runtime/src/Http/bootstrap.php"
     "$deploy_dir/var/config/config.json"
-    "$deploy_dir/src/.htaccess"
     "$deploy_dir/var/.htaccess"
     "$deploy_dir/$template_path/.htaccess"
     "$deploy_dir/$template_path/build/site.yaml"

@@ -1,4 +1,5 @@
 import re
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -18,6 +19,9 @@ EXCLUDED_PREFIXES = (
 # wenn der Ordner im Repo liegt (Monorepo); sonst gehören sie nicht
 # zur Gerüst-Suite.
 EXTERNAL_PREFIXES = ("vorlagen/",)
+# Laufzeit als Composer-Paket: Ein im Repo fehlender Pfad gilt, wenn er
+# im Paket unter demselben Pfad liegt.
+RUNTIME_PACKAGE = "vendor/blaumohn/gaksash-runtime"
 PATH_SUFFIXES = (".php", ".py", ".yaml", ".json", ".md")
 
 HEADING_RE = re.compile(r"^(#{2,3}) (.+?)\s*$", re.MULTILINE)
@@ -131,10 +135,11 @@ def check_path(path, heading, root):
     )
     if external and not (root / external).is_dir():
         return []
+    package = root / RUNTIME_PACKAGE / path
     if path.endswith("/"):
-        if not target.is_dir():
+        if not (target.is_dir() or package.is_dir()):
             return [f"{heading}: Verzeichnis {path} existiert nicht"]
-    elif not target.is_file():
+    elif not (target.is_file() or package.is_file()):
         return [f"{heading}: Datei {path} existiert nicht"]
     return []
 
@@ -222,6 +227,29 @@ class EntwurfDocCheckTest(unittest.TestCase):
         problems = all_problems(text, REPO_ROOT)
         self.assertEqual(len(problems), 1)
         self.assertIn("src/gibt-es-nicht/", problems[0])
+
+    def test_path_only_in_runtime_package_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            package = root / RUNTIME_PACKAGE
+            (package / "src/Http").mkdir(parents=True)
+            (package / "src/Http/Routes.php").write_text("<?php\n")
+
+            self.assertEqual(
+                check_path("src/Http/Routes.php", "V2", root), []
+            )
+            self.assertEqual(check_path("src/Http/", "V2", root), [])
+
+    def test_path_in_neither_repo_nor_package_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / RUNTIME_PACKAGE / "src/Http").mkdir(parents=True)
+
+            for path in ["src/Http/Fehlt.php", "src/Http/Fehlt/"]:
+                problems = check_path(path, "V2", root)
+
+                self.assertEqual(len(problems), 1)
+                self.assertIn(path, problems[0])
 
     def test_missing_contract_v4_fails(self):
         start = VALID_SAMPLE.index("### V4")

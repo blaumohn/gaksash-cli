@@ -108,7 +108,8 @@ class DeployResourceTest(unittest.TestCase):
             REPO_ROOT / "public" / "index.php"
         ).read_text(encoding="utf-8")
         self.assertIn(
-            "require $appSlot . '/src/Http/bootstrap.php'",
+            "require $vendorDir . "
+            "'/blaumohn/gaksash-runtime/src/Http/bootstrap.php'",
             content,
         )
 

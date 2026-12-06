@@ -2,6 +2,9 @@ parameters:
     level: 6
     parallel:
         maximumNumberOfProcesses: 1
+    # run_bootstrap() der Laufzeit für public/index.php.
+    scanFiles:
+        - vendor/blaumohn/gaksash-runtime/src/Http/bootstrap.php
     paths:
         - src
         - tests/php

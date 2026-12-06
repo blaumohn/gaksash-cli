@@ -16,6 +16,8 @@ abstract class ConsumerTestCase extends TestCase
 {
     protected const PACKAGE = 'local/shared-hosting-site-toolkit';
     protected const LIBRARY = 'pipeline-config-spec/lib';
+    /** Laufzeit als eigenes Paket, wie LIBRARY aus dem Repo-vendor. */
+    protected const RUNTIME = 'blaumohn/gaksash-runtime';
     /** Angaben aus installed.json, nur für die alte Quelle. */
     private const SOURCE_KEYS = [
         'source',
@@ -140,6 +142,7 @@ abstract class ConsumerTestCase extends TestCase
             'require' => [
                 self::PACKAGE => '*@dev',
                 self::LIBRARY => $data['require'][self::LIBRARY],
+                self::RUNTIME => $data['require'][self::RUNTIME],
             ],
         ]);
         $fs->mirror(

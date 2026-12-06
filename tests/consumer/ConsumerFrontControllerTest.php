@@ -15,12 +15,11 @@ use Symfony\Component\Process\Process;
  */
 final class ConsumerFrontControllerTest extends ConsumerTestCase
 {
-    /** Zeile der index.php, die auf das Paket zeigen muss. */
+    /** Zeile der index.php, die auf die Laufzeit im vendor zeigt. */
     private const REPO_REQUIRE =
-        "require \$appSlot . '/src/Http/bootstrap.php';";
-    private const PACKAGE_REQUIRE =
-        "require \$vendorDir . '/" . self::PACKAGE
+        "require \$vendorDir . '/" . self::RUNTIME
         . "/src/Http/bootstrap.php';";
+    private const PACKAGE_REQUIRE = self::REPO_REQUIRE;
     /** Beide Zeilen wie in _inject_vendor_dir() des Uploaders. */
     private const VENDOR_LINE = "\$vendorDir  = \$appSlot . '/vendor';";
     private const SLOT_LINE =
@@ -48,6 +47,10 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
         $this->build();
         $this->token = $this->addToken();
         self::assertDirectoryDoesNotExist($this->consumer . '/src');
+        self::assertFileExists(
+            $this->consumer . '/vendor/' . self::RUNTIME
+                . '/src/Http/bootstrap.php'
+        );
         $repoIndex = $this->repoIndex();
         $index = $this->replaceOnce(
             $repoIndex,
@@ -55,10 +58,6 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
             self::PACKAGE_REQUIRE
         );
 
-        $this->assertFatal(
-            $repoIndex,
-            $this->consumer . '/src/Http/bootstrap.php'
-        );
         $this->assertPages($index);
 
         (new Filesystem())->rename(
@@ -67,7 +66,8 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
         );
         $this->assertFatal(
             $index,
-            $this->installedPackage() . '/src/Http/bootstrap.php'
+            $this->consumer . '/vendor/' . self::RUNTIME
+                . '/src/Http/bootstrap.php'
         );
         $this->assertPages($this->injectVendorDir($index));
     }

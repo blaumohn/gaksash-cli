@@ -24,9 +24,9 @@ APP_FILES = {
     "var/cache/html/home/de/index.html": "<p>Start</p>\n",
     f"{TEMPLATE}/build/site.yaml": "pages: []\n",
 }
+BOOTSTRAP = "vendor/blaumohn/gaksash-runtime/src/Http/bootstrap.php"
 SLOT_FILES = [
-    "src/Http/bootstrap.php",
-    "src/.htaccess",
+    BOOTSTRAP,
     "var/.htaccess",
     f"{TEMPLATE}/.htaccess",
 ]
@@ -85,6 +85,16 @@ class VerifyArtifactPublicTest(unittest.TestCase):
 
         self.assertNotEqual(0, result.returncode)
         self.assertIn(MESSAGE, result.stderr)
+
+    def test_fehlender_bootstrap_der_laufzeit_scheitert(self):
+        (self.slot / BOOTSTRAP).unlink()
+
+        result = self.verify()
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(
+            f"[verify] Artefakt fehlt: {BOOTSTRAP}", result.stderr
+        )
 
 
 if __name__ == "__main__":
