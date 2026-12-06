@@ -7,7 +7,8 @@
 Build, runtime, and deploy scaffold for small PHP shared-hosting sites
 ([why shared hosting and PHP](https://ysdani.com/blog/warum-php-shared-hosting)).
 The template layer (renderers, schemas) carries multilingual content; the
-PHP runtime brings reusable modules such as token management, security
+PHP runtime ships as its own Composer package `blaumohn/gaksash-runtime`
+and brings reusable modules such as token management, security
 (rate limiting, CAPTCHA), and task dispatching. The current career-profile
 template — **home page, resume, contact, blog** — is the first concrete
 application on top of it.
@@ -20,9 +21,9 @@ template still live in one repository; the roadmap holds the extraction as
 a versioned Composer package and optional modules — a site loads only what
 it needs, keeping the vendor tree small.
 
-Division of labour in the code: PHP owns the HTTP runtime and the public
-`cli`, Python owns build and deploy automation; Bash runs only inside CI
-containers.
+Division of labour in the code: PHP owns the public `cli` (the HTTP
+runtime lives in the package `blaumohn/gaksash-runtime`), Python owns
+build and deploy automation; Bash runs only inside CI containers.
 
 [ysdani.com](https://ysdani.com) runs this template in production — selected
 operations and architecture decisions behind it are documented on the

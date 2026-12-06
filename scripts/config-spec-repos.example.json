@@ -28,6 +28,25 @@
           }
         ]
       }
+    },
+    {
+      "desc": "Lokal (path): Bibliothek und Laufzeit",
+      "composer": {
+        "require": {
+          "pipeline-config-spec/lib": "@dev",
+          "blaumohn/gaksash-runtime": "@dev"
+        },
+        "repositories": [
+          {
+            "type": "path",
+            "url": "../pipeline-config-spec-php"
+          },
+          {
+            "type": "path",
+            "url": "../gaksash-runtime"
+          }
+        ]
+      }
     }
   ]
 }

@@ -3,6 +3,9 @@
 # pylint: disable=invalid-name
 """Quelle von pipeline-config-spec/lib in composer.json wählen.
 
+Ein Eintrag darf mehrere Pakete setzen, etwa Bibliothek und Laufzeit
+blaumohn/gaksash-runtime über path-Repositories.
+
 Die Liste der Quellen liegt unter
 $XDG_CONFIG_HOME/shared-hosting-site-toolkit/config-spec-repos.json
 (Rückfall ~/.config, wenn XDG_CONFIG_HOME nicht gesetzt, leer oder
@@ -33,17 +36,17 @@ def main() -> int:
     entries = load_entries(config_path)
     choice = choose_entry(entries, options.entry)
     composer_patch = resolve_composer_patch(choice)
-    package_name = resolve_package_name(composer_patch)
+    package_names = resolve_package_names(composer_patch)
 
     composer_path = Path("composer.json").resolve()
     data = load_composer_json(composer_path)
     if apply_patch(data, composer_patch):
         dump_json(composer_path, data)
 
-    print_summary(composer_path, choice, package_name)
+    print_summary(composer_path, choice, package_names)
     if options.update_mode != "skip":
         run_composer_update(
-            package_name, options.update_mode, options.verbosity
+            package_names, options.update_mode, options.verbosity
         )
     return 0
 
@@ -209,14 +212,14 @@ def resolve_composer_patch(entry: Any) -> dict[str, Any]:
     )
 
 
-def resolve_package_name(patch: dict[str, Any]) -> str:
+def resolve_package_names(patch: dict[str, Any]) -> list[str]:
     require = patch.get("require")
     if not isinstance(require, dict) or not require:
         raise SystemExit(
             "Ungültiger Eintrag: require fehlt, ist leer oder "
             "kein Objekt."
         )
-    return next(iter(require))
+    return list(require)
 
 
 def apply_patch(data: dict[str, Any], patch: dict[str, Any]) -> bool:
@@ -251,20 +254,21 @@ def dump_json(path: Path, data: dict[str, Any]) -> None:
 
 
 def print_summary(
-    composer_path: Path, choice: Any, package_name: str
+    composer_path: Path, choice: Any, package_names: list[str]
 ) -> None:
     print(f"OK: {composer_path}")
     print(f"Ausgewählt: {describe(choice)}")
-    print(f"Paket: {package_name}")
+    label = "Paket" if len(package_names) == 1 else "Pakete"
+    print(f"{label}: {', '.join(package_names)}")
 
 
 def run_composer_update(
-    package_name: str, mode: str, verbosity: int
+    package_names: list[str], mode: str, verbosity: int
 ) -> None:
     command = ["composer", "update"]
     if mode == "no-install":
         command.append("--no-install")
-    command.append(package_name)
+    command.extend(package_names)
     if verbosity > 0:
         command.append("-" + "v" * min(verbosity, 3))
     try:

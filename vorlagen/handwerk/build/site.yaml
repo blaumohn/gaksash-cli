@@ -2,6 +2,7 @@
 # das Kontakt-Modul des Gerüsts im HTML-Modus und die Laufzeitseiten
 # (Sprachauswahl, Fehlerseiten) ohne Twig. Alle Artefakte baut build.mjs.
 # Schema: src/resources/schemas/site.schema.json
+# (im Paket blaumohn/gaksash-runtime)
 modules:
   - module: contact
     path: /kontakt

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/set-config-spec-repo.py"
 EXAMPLE = ROOT / "scripts/config-spec-repos.example.json"
 PACKAGE = "pipeline-config-spec/lib"
+RUNTIME = "blaumohn/gaksash-runtime"
 LIST_REL = Path("shared-hosting-site-toolkit/config-spec-repos.json")
 
 SOURCES = {
@@ -41,6 +42,20 @@ SOURCES = {
                 ],
             },
         },
+    ]
+}
+TWO_PACKAGES = {
+    "entry": [
+        {
+            "desc": "Bibliothek und Laufzeit",
+            "composer": {
+                "require": {PACKAGE: "@dev", RUNTIME: "@dev"},
+                "repositories": [
+                    {"type": "path", "url": "../lib"},
+                    {"type": "path", "url": "../runtime"},
+                ],
+            },
+        }
     ]
 }
 COMPOSER = {
@@ -267,11 +282,54 @@ def test_example_has_no_machine_paths():
         for entry in entries
         for repo in entry["composer"]["repositories"]
     ]
-    assert sorted(repo["type"] for repo in repos) == ["path", "vcs"]
+    assert {repo["type"] for repo in repos} == {"path", "vcs"}
     assert "~" not in text
     assert not re.search(r"/(Users|home|root)/", text)
     for repo in repos:
         assert not repo["url"].startswith("/")
+
+
+def test_entry_sets_several_packages(box):
+    box.write_sources(box.xdg / LIST_REL, TWO_PACKAGES)
+    result = box.run("--entry", "1", "--no-install")
+    assert result.returncode == 0, result.stderr
+    data = box.composer_data()
+    patch = TWO_PACKAGES["entry"][0]["composer"]
+    assert data["require"] == {
+        "php": "^8.2",
+        PACKAGE: "@dev",
+        RUNTIME: "@dev",
+    }
+    assert data["repositories"] == patch["repositories"]
+    assert box.composer_calls() == [
+        f"update --no-install {PACKAGE} {RUNTIME}"
+    ]
+    assert f"Pakete: {PACKAGE}, {RUNTIME}" in result.stdout
+
+
+def test_full_update_names_all_packages(box):
+    box.write_sources(box.xdg / LIST_REL, TWO_PACKAGES)
+    result = box.run("--entry", "1", "-v")
+    assert result.returncode == 0, result.stderr
+    assert box.composer_calls() == [f"update {PACKAGE} {RUNTIME} -v"]
+
+
+def test_example_sets_lib_and_runtime(box):
+    result = box.run(EXAMPLE, "--entry", "3", "--no-install")
+    assert result.returncode == 0, result.stderr
+    data = box.composer_data()
+    assert data["require"] == {
+        "php": "^8.2",
+        PACKAGE: "@dev",
+        RUNTIME: "@dev",
+    }
+    assert [repo["url"] for repo in data["repositories"]] == [
+        "../pipeline-config-spec-php",
+        "../gaksash-runtime",
+    ]
+    assert box.composer_calls() == [
+        f"update --no-install {PACKAGE} {RUNTIME}"
+    ]
 
 
 def test_missing_list_names_path_and_example(box):

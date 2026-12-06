@@ -3,6 +3,7 @@
 # gehören dem Gerüst und stehen nicht hier. Die Feldnamen stimmen mit
 # src/pages/[lang]/kontakt/index.astro und gesendet.astro überein.
 # Schema: src/resources/schemas/contact-form.schema.json
+# (im Paket blaumohn/gaksash-runtime)
 fields:
   - name: name
     type: text

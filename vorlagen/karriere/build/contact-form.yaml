@@ -2,6 +2,7 @@
 # Kontakt-Modul des Gerüsts prüft, merkt und versendet. Die CAPTCHA-Felder
 # gehören dem Gerüst und stehen nicht hier.
 # Schema: src/resources/schemas/contact-form.schema.json
+# (im Paket blaumohn/gaksash-runtime)
 fields:
   - name: name
     type: text

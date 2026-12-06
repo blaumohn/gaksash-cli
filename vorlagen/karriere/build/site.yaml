@@ -2,6 +2,7 @@
 # Module des Gerüsts mit ihrem Pfad. Fehlt ein Modul, hat die Site keinen
 # Weg dafür.
 # Schema: src/resources/schemas/site.schema.json
+# (im Paket blaumohn/gaksash-runtime)
 modules:
   - module: contact
     path: /contact

@@ -1,6 +1,7 @@
 # Meldungen des Kontakt-Moduls je Sprache, gelesen zur Laufzeit. Jede
 # Sprache aus CONTENT_LANGS braucht jeden Text.
 # Schema des Gerüsts: src/resources/schemas/contact-messages.schema.json
+# (im Paket blaumohn/gaksash-runtime)
 messages:
   title:
     de: Kontakt

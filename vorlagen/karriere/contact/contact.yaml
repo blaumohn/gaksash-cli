@@ -5,6 +5,7 @@ intro:
   pt: A sua mensagem é encaminhada diretamente para mim, sem armazenamento numa base de dados.
 # Meldungen des Kontakt-Moduls je Sprache, gelesen zur Laufzeit.
 # Schema des Gerüsts: src/resources/schemas/contact-messages.schema.json
+# (im Paket blaumohn/gaksash-runtime)
 messages:
   title:
     de: Kontakt

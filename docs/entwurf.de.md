@@ -8,7 +8,11 @@ Stufe 1a (Blog als zweiter Inhaltstyp) ist umgesetzt.
 
 Pfade in Backticks sind relativ zur Repo-Wurzel und eingecheckt.
 `tests/py/test_entwurf_doc.py` prüft sie. Erzeugte oder lokale Ziele stehen
-ohne Backticks.
+ohne Backticks. Ausnahme ist die HTTP-Laufzeit (Namensraum App\Http): Sie
+kommt als Composer-Paket blaumohn/gaksash-runtime und liegt nicht im Repo.
+Pfade unter src/Http/ und die Schemas site, contact-form und
+contact-messages unter src/resources/schemas/ sind relativ zur Paketwurzel
+dieses Pakets.
 
 ## Schichten
 
@@ -18,7 +22,8 @@ Inhaltsunabhängige Technik: Konfiguration, HTTP-Laufzeit, Build-Ablauf,
 Deploy und Aufgabenkanal. Beispiele: `src/resources/pipeline-config/manifest.yaml`,
 `src/Http/SiteHtmlCache.php`, `src/Http/Routes.php`,
 `src/cli/php/Site/SiteBuildService.php`, `src/cli/py/deploy/`,
-`src/Http/Task/TaskRunner.php`, `src/Http/TemplateRoot.php`. Die
+`src/Http/Task/TaskRunner.php`, `src/Http/TemplateRoot.php`
+(Pfade unter src/Http/ im Paket blaumohn/gaksash-runtime). Die
 Renderer-Liste steht in der Vorlage-Datei `vorlagen/karriere/build/build-plan.yaml`. Die
 Seiten stehen in der Vorlage-Datei `vorlagen/karriere/build/site.yaml`.
 `src/Http/Routes.php` registriert daraus die Seiten und den Kontakt-Weg
@@ -161,7 +166,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
   `scripts/set-config-spec-repo.py` patcht im Ordner der composer.json
   require (je Paket gemischt) und repositories (ersetzt) aus einem
   Eintrag einer JSON-Liste von Quellen, etwa ein lokaler Worktree über
-  ein path-Repository oder GitHub über vcs. Die Liste liegt außerhalb
+  ein path-Repository oder GitHub über vcs. Ein Eintrag darf mehrere
+  Pakete setzen, etwa Bibliothek und Laufzeit blaumohn/gaksash-runtime
+  über zwei path-Repositories. Die Liste liegt außerhalb
   des Repos unter
   $XDG_CONFIG_HOME/shared-hosting-site-toolkit/config-spec-repos.json;
   ist XDG_CONFIG_HOME nicht gesetzt, leer oder relativ, gilt
@@ -169,8 +176,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
   Ein Pfad als Argument hat Vorrang. Im Repo
   liegt nur das Beispiel `scripts/config-spec-repos.example.json` ohne
   Rechnerpfade. --entry N wählt den N-ten Eintrag ohne Rückfrage, sonst
-  fragt das Skript nach der Nummer. Danach läuft composer update für das
-  Paket, mit --no-install nur für composer.lock, mit --no-update gar
+  fragt das Skript nach der Nummer. Danach läuft composer update für alle
+  Pakete des Eintrags, mit --no-install nur für composer.lock, mit --no-update gar
   nicht. Fehlt die Liste oder ist der Eintrag ungültig, endet das
   Skript mit Exit 1 und lässt composer.json unverändert.
 - Stand: gebaut
@@ -181,7 +188,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `pipeline-config/prod.yaml` (Projektwurzel), Geheimnisse in
     .local/<pipeline>.yaml; Paket pipeline-config-spec/lib
     in `composer.json`.
-    Auflösung der Vorlagenwurzel in `src/Http/TemplateRoot.php`,
+    Auflösung der Vorlagenwurzel in `src/Http/TemplateRoot.php` (Paket
+    blaumohn/gaksash-runtime),
     Node-Abhängigkeiten der Vorlage in
     `src/cli/php/Setup/TemplateNodeDependencies.php`.
     Kopfzeile aus SITE_NAME in
@@ -311,7 +319,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     mit übergebener Wurzel), Lint über template <PIPELINE> lint-css in
     `src/cli/php/Command/TemplateCommand.php`, im Dev-Betrieb
     `src/cli/py/dev/watchers/css.py`.
-  - Code (Leser): `src/Http/SiteHtmlCache.php`, eingebunden in
+  - Code (Leser, Pfade unter src/Http/ im Paket
+    blaumohn/gaksash-runtime): `src/Http/SiteHtmlCache.php`, eingebunden in
     `src/Http/AppContext.php`, ausgeliefert in `src/Http/Actions/`. Twig
     rendert zur Laufzeit nur, wenn die Vorlage templates/ hat: ohne views
     Sprachauswahl, 500 und 429 sowie die Fehlerseite ohne Sprache
@@ -538,7 +547,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
     Überschneidung mit static.json und entries.json in
     `src/cli/php/Site/SiteBuildService.php` (Ziele aus
     `src/cli/php/Site/StaticAssetCopier.php` und
-    `src/cli/php/Site/CssEntryTargets.php`). `src/Http/SiteDefinition.php` lädt
+    `src/cli/php/Site/CssEntryTargets.php`). Pfade unter src/Http/ und die
+    Schemas site, contact-form und contact-messages liegen im Paket
+    blaumohn/gaksash-runtime. `src/Http/SiteDefinition.php` lädt
     `vorlagen/karriere/build/site.yaml` mit Seiten und modules und prüft
     sie gegen `src/resources/schemas/site.schema.json`;
     `src/Http/Routes.php` registriert daraus die Kontakt-Wege vor den
@@ -613,7 +624,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
   token_revoke; publish übernimmt var/tmp/publish/html nach
   var/cache/html und var/tmp/publish/public nach public.
 - Beleg:
-  - Code: `src/Http/Task/`, `src/Http/Actions/TaskAction.php`,
+  - Code: `src/Http/Task/`, `src/Http/Actions/TaskAction.php` (Paket
+    blaumohn/gaksash-runtime),
     `src/cli/py/task/dispatch.py`
   - Test: `tests/py/test_task_dispatch.py`,
     `tests/php/Task/PublishTaskHandlerTest.php`,
