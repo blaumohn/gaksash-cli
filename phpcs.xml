@@ -7,7 +7,6 @@
     <file>tests/php</file>
     <file>vorlagen/karriere/tests</file>
     <file>vorlagen/handwerk/tests</file>
-    <file>public</file>
 
     <exclude-pattern>vendor/*</exclude-pattern>
     <exclude-pattern>var/*</exclude-pattern>

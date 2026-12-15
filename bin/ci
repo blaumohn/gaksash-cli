@@ -141,9 +141,10 @@ run_token_smoke() {
 }
 
 # Testdatei nur im Arbeitsbaum, ohne git add und Commit: .gitignore
-# ignoriert /public/* (außer index.php und .htaccess), und das Artefakt
-# kopiert public/ aus dem Arbeitsbaum (scripts/pipeline_lib.sh,
-# prepare_deploy_dir, cp -a public). Gleicher Weg wie setup_push_deploy_test.
+# ignoriert /public/* (index.php und .htaccess erzeugen setup und build),
+# und das Artefakt kopiert public/ aus dem Arbeitsbaum
+# (scripts/pipeline_lib.sh, prepare_deploy_dir, cp -a public). Gleicher
+# Weg wie setup_push_deploy_test.
 setup_rollback_test() {
   printf 'rollback-sentinel\n' > public/rollback-sentinel.html
 }
@@ -159,9 +160,10 @@ run_rollback_checks() {
 }
 
 # Testdatei nur im Arbeitsbaum, ohne git add und Commit: .gitignore
-# ignoriert /public/* (außer index.php und .htaccess), und das Artefakt
-# kopiert public/ aus dem Arbeitsbaum (scripts/pipeline_lib.sh,
-# prepare_deploy_dir, cp -a public); der Deploy liest kein git.
+# ignoriert /public/* (index.php und .htaccess erzeugen setup und build),
+# und das Artefakt kopiert public/ aus dem Arbeitsbaum
+# (scripts/pipeline_lib.sh, prepare_deploy_dir, cp -a public); der
+# Deploy liest kein git.
 setup_push_deploy_test() {
   printf '<!-- ci-diff-test -->\n' > public/ci-diff-test.html
 }

@@ -186,7 +186,10 @@ class ScaffoldBoundaryTest(unittest.TestCase):
         self.assertEqual([], findings)
 
     def test_public_entry_point_is_scanned(self):
-        self.assertIn("public/index.php", list(scaffold_files()))
+        self.assertIn(
+            "src/resources/project-public/index.php",
+            list(scaffold_files()),
+        )
 
     def test_scaffold_names_no_template_paths(self):
         pattern = boundary_pattern()

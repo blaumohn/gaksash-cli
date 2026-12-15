@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Cli\CliContext;
 use App\Cli\Command\SetupCommand;
+use App\Cli\Setup\ProjectPublicFiles;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
@@ -35,7 +36,12 @@ final class SetupTemplateNodeFeatureTest extends TestCase
             . bin2hex(random_bytes(6));
         $this->root = $this->base . '/app';
         $fs = new Filesystem();
-        foreach ([self::CONFIG_DIR, self::PIPELINE_DIR] as $dir) {
+        $dirs = [
+            self::CONFIG_DIR,
+            self::PIPELINE_DIR,
+            ProjectPublicFiles::SOURCE_DIR,
+        ];
+        foreach ($dirs as $dir) {
             $fs->mirror(
                 dirname(__DIR__, 3) . '/' . $dir,
                 $this->root . '/' . $dir
@@ -140,6 +146,33 @@ final class SetupTemplateNodeFeatureTest extends TestCase
             ],
             $this->logLines()
         );
+    }
+
+    /**
+     * Eine Wurzel wie im CLI-Repo (Paket = Projekt): setup schreibt
+     * public/index.php und .htaccess wie ProjectPublicFiles des Repos.
+     */
+    public function testSingleRootWritesProjectPublicFiles(): void
+    {
+        $tester = $this->runSetup();
+
+        self::assertSame(
+            0,
+            $tester->getStatusCode(),
+            $tester->getDisplay()
+        );
+        $single = new ProjectPublicFiles($this->root, $this->root);
+        $repo = new ProjectPublicFiles(
+            dirname(__DIR__, 3),
+            $this->base . '/unbenutzt'
+        );
+        self::assertSame($repo->contents(), $single->contents());
+        foreach ($repo->contents() as $name => $content) {
+            self::assertStringEqualsFile(
+                $this->root . '/public/' . $name,
+                $content
+            );
+        }
     }
 
     /** @param array<string, string> $options */

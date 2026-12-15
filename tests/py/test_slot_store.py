@@ -1,6 +1,9 @@
 # ruff: noqa: E402, I001
+import functools
 import json
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -18,12 +21,47 @@ from cli.py.deploy.slot_store import (
 )
 from cli.py.deploy.slots import DeploymentPlan, SlotMap
 from cli.py.deploy.sftp_deploy_templates import resource_path
+from cli.py.deploy.sftp_deploy_uploader import SftpDeployUploader
 
-INDEX_PHP_SRC = REPO_ROOT / "public" / "index.php"
+PUBLIC_SOURCE = REPO_ROOT / "src/resources/project-public"
+BOOTSTRAP_REQUIRE = (
+    "require $vendorDir . "
+    "'/blaumohn/gaksash-runtime/src/Http/bootstrap.php';"
+)
 VENDOR_INJECT_LINE = "$vendorDir  = $appSlot . '/vendor';"
 VENDOR_INJECTED = (
     "$vendorDir  = dirname(__DIR__, 2) . '/vendor-a';"
 )
+
+
+_GENERATE_PHP = (
+    "require $argv[1] . '/vendor/autoload.php';"
+    "(new App\\Cli\\Setup\\ProjectPublicFiles($argv[1], $argv[2]))"
+    "->write();"
+)
+
+
+@functools.cache
+def generated_public():
+    """public/index.php und .htaccess, wie setup und build sie
+    erzeugen."""
+    with tempfile.TemporaryDirectory() as project:
+        result = subprocess.run(
+            ["php", "-r", _GENERATE_PHP, str(REPO_ROOT), project],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(
+                "ProjectPublicFiles fehlgeschlagen: "
+                + result.stderr + result.stdout
+            )
+        public = Path(project) / "public"
+        return {
+            name: (public / name).read_text(encoding="utf-8")
+            for name in ("index.php", ".htaccess")
+        }
 
 
 class SlotPatternsSourceTest(unittest.TestCase):
@@ -70,8 +108,9 @@ class HtaccessSlotFileTest(unittest.TestCase):
 
 class BootstrapInjectTest(unittest.TestCase):
     def test_inject_line_once(self):
-        """public/index.php enthält die Inject-Zielzeile genau einmal."""
-        content = INDEX_PHP_SRC.read_text(encoding="utf-8")
+        """Erzeugte public/index.php enthält die Inject-Zielzeile genau
+        einmal."""
+        content = generated_public()["index.php"]
         self.assertEqual(
             content.count(VENDOR_INJECT_LINE),
             1,
@@ -89,6 +128,25 @@ class BootstrapInjectTest(unittest.TestCase):
             "Änderung des Inject-Formats → Vendor-Muster anpassen",
         )
         self.assertEqual(match.group(1), "a")
+
+    def test_vendor_regex_matches_uploader_output(self):
+        """Vendor-Muster trifft die erzeugte index.php nach der
+        Ersetzung durch den Uploader."""
+        with tempfile.TemporaryDirectory() as staging:
+            index = Path(staging) / "public" / "index.php"
+            index.parent.mkdir()
+            index.write_text(
+                generated_public()["index.php"], encoding="utf-8"
+            )
+            uploader = SftpDeployUploader(
+                None, Path(staging), "run-1", lambda: "", lambda _: None
+            )
+            uploader._inject_vendor_dir("vendor-b")
+            content = index.read_text(encoding="utf-8")
+        self.assertNotIn(VENDOR_INJECT_LINE, content)
+        matches = list(slot_patterns()[1].finditer(content))
+        self.assertEqual(len(matches), 1, content)
+        self.assertEqual(matches[0].group(1), "b")
 
     def test_vendor_regex_no_source_match(self):
         """Vendor-Muster darf die Quellzeile nicht treffen."""
@@ -123,21 +181,16 @@ class DeploymentPlanTest(unittest.TestCase):
 
 class DeployResourceTest(unittest.TestCase):
     def test_public_entry_bootstrap(self):
-        """public/index.php bindet bootstrap.php ein."""
-        content = (
-            REPO_ROOT / "public" / "index.php"
-        ).read_text(encoding="utf-8")
-        self.assertIn(
-            "require $vendorDir . "
-            "'/blaumohn/gaksash-runtime/src/Http/bootstrap.php'",
-            content,
-        )
+        """Erzeugte public/index.php bindet bootstrap.php der Laufzeit
+        genau einmal ein."""
+        content = generated_public()["index.php"]
+        self.assertEqual(content.count(BOOTSTRAP_REQUIRE), 1, content)
+        self.assertNotIn("{{RUNTIME_PACKAGE}}", content)
 
     def test_public_htaccess_routing(self):
-        """public/.htaccess leitet Anfragen an index.php weiter."""
-        content = (
-            REPO_ROOT / "public" / ".htaccess"
-        ).read_text(encoding="utf-8")
+        """Erzeugte public/.htaccess leitet Anfragen an index.php
+        weiter."""
+        content = generated_public()[".htaccess"]
         self.assertIn("RewriteEngine On", content)
         self.assertIn("index.php", content)
 
@@ -163,8 +216,10 @@ class DeployResourceTest(unittest.TestCase):
         )
 
     def test_public_index_exists(self):
-        """public/index.php ist als App-Einstieg vorhanden."""
-        self.assertTrue((REPO_ROOT / "public" / "index.php").exists())
+        """Quelle des App-Einstiegs liegt im Paket, nicht in public/."""
+        self.assertTrue((PUBLIC_SOURCE / "index.php").is_file())
+        self.assertTrue((PUBLIC_SOURCE / ".htaccess").is_file())
+        self.assertNotEqual(generated_public()["index.php"], "")
 
 
 _CHECKSUM = "abc123def456abcd"

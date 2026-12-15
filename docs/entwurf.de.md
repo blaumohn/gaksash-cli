@@ -302,9 +302,10 @@ die CI-Geheimnisse und das Deploy-Ziel.
     alten Ziele unter public/ und kopiert danach nur die erklärten Einträge
     byte-gleich an denselben relativen Pfad unter public/; fehlt ein
     erklärter Eintrag oder ist ein erklärter Ordner ohne Datei, bricht
-    build site ab (Eintrag, Befehl, Pfad). public/ ist bis auf index.php und
-    .htaccess Build-Ausgabe (.gitignore) und liegt ganz im Artefakt;
-    verify_artifact vergleicht es mit dem Arbeitsbaum.
+    build site ab (Eintrag, Befehl, Pfad). public/ ist ganz Ausgabe
+    (.gitignore): index.php und .htaccess schreiben setup und build aus
+    src/resources/project-public, den Rest der Build. Es liegt ganz im
+    Artefakt; verify_artifact vergleicht es mit dem Arbeitsbaum.
 - Stand: gebaut; Ablage und Leser teilen Pfade, die Liste der Artefakte ist
   festgehalten und geprüft.
 - Beleg:

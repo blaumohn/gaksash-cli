@@ -2,6 +2,7 @@
 
 namespace App\Cli\Command;
 
+use App\Cli\Setup\ProjectPublicFiles;
 use App\Cli\Site\SiteBuildService;
 use App\Cli\Site\SiteValidateService;
 use App\Cli\Util\TemplateCssScript;
@@ -28,11 +29,16 @@ final class BuildCommand extends BasePipelinePhaseCommand
     protected function runPipelineCommand(InputInterface $input, OutputInterface $output): int
     {
         $task = strtolower(trim((string) $input->getArgument('task')));
-        if ($task === '' || $task === 'all') {
-            return $this->runAll($output);
-        }
         if ($task === 'config') {
             return $this->runConfigOnly($output);
+        }
+        if (!in_array($task, ['', 'all', 'css', 'site'], true)) {
+            $output->writeln('<error>Usage: build <PIPELINE> [config|site|css|all]</error>');
+            return Command::FAILURE;
+        }
+        // Vor CSS und Site: beide schreiben nach public/.
+        if (!$this->writeProjectPublic($output)) {
+            return Command::FAILURE;
         }
         if ($task === 'css') {
             return $this->runCssBuild($output);
@@ -40,9 +46,22 @@ final class BuildCommand extends BasePipelinePhaseCommand
         if ($task === 'site') {
             return $this->runSiteOnly($output);
         }
+        return $this->runAll($output);
+    }
 
-        $output->writeln('<error>Usage: build <PIPELINE> [config|site|css|all]</error>');
-        return Command::FAILURE;
+    /** Front-Controller und .htaccess nach public/ des Projekts. */
+    private function writeProjectPublic(OutputInterface $output): bool
+    {
+        try {
+            (new ProjectPublicFiles(
+                $this->packageRoot(),
+                $this->projectRoot()
+            ))->write();
+        } catch (\RuntimeException $e) {
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
+            return false;
+        }
+        return true;
     }
 
     private function runAll(OutputInterface $output): int

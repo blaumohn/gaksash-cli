@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Cli\CliContext;
 use App\Cli\Command\SetupCommand;
+use App\Cli\Setup\ProjectPublicFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -21,6 +22,7 @@ use Symfony\Component\Process\Process;
 final class SetupRootsTest extends TestCase
 {
     private const CONFIG_DIR = 'src/resources/pipeline-config';
+    private const PUBLIC_SOURCE = ProjectPublicFiles::SOURCE_DIR;
     private const PIPELINE_DIR = 'pipeline-config';
     private const TEMPLATE = 'vorlagen/pruef';
 
@@ -40,6 +42,10 @@ final class SetupRootsTest extends TestCase
             $base . '/paket/' . self::CONFIG_DIR
         );
         $fs->mirror(
+            dirname(__DIR__, 3) . '/' . self::PUBLIC_SOURCE,
+            $base . '/paket/' . self::PUBLIC_SOURCE
+        );
+        $fs->mirror(
             dirname(__DIR__, 3) . '/' . self::PIPELINE_DIR,
             $base . '/projekt/' . self::PIPELINE_DIR
         );
@@ -57,6 +63,7 @@ final class SetupRootsTest extends TestCase
     protected function tearDown(): void
     {
         $this->restorePath();
+        @chmod($this->project . '/public', 0775);
         (new Filesystem())->remove($this->base);
     }
 
@@ -87,6 +94,46 @@ final class SetupRootsTest extends TestCase
             $this->logLines()
         );
         self::assertDirectoryDoesNotExist($this->package . '/.venv');
+    }
+
+    /** Front-Controller und .htaccess aus der Quelle des Pakets. */
+    public function testWritesProjectPublicFiles(): void
+    {
+        $tester = $this->runSetup();
+
+        self::assertSame(
+            0,
+            $tester->getStatusCode(),
+            $tester->getDisplay()
+        );
+        $expected = (new ProjectPublicFiles(
+            dirname(__DIR__, 3),
+            $this->base . '/unbenutzt'
+        ))->contents();
+        foreach ($expected as $name => $content) {
+            self::assertStringEqualsFile(
+                $this->project . '/public/' . $name,
+                $content
+            );
+        }
+        self::assertDirectoryDoesNotExist($this->package . '/public');
+    }
+
+    public function testUnwritablePublicFailsWithPath(): void
+    {
+        $public = $this->project . '/public';
+        mkdir($public, 0555);
+        self::assertFalse(is_writable($public), 'beschreibbar');
+
+        $tester = $this->runSetup();
+
+        self::assertNotSame(0, $tester->getStatusCode());
+        self::assertStringContainsString(
+            'public/ nicht beschreibbar: ' . $public,
+            $this->flatten($tester->getDisplay())
+        );
+        self::assertSame([], $this->logLines());
+        self::assertDirectoryDoesNotExist($this->project . '/.venv');
     }
 
     public function testCreatesVenvInProjectRoot(): void
@@ -325,5 +372,11 @@ final class SetupRootsTest extends TestCase
             return [];
         }
         return file($this->log, FILE_IGNORE_NEW_LINES) ?: [];
+    }
+
+    /** Ausgabe ohne Zeilenumbrüche der Konsole. */
+    private function flatten(string $display): string
+    {
+        return (string) preg_replace('/\s*\n\s*/', ' ', $display);
     }
 }

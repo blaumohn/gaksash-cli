@@ -1,4 +1,6 @@
+public/.htaccess
 public/css/site.css
+public/index.php
 public/js/contact-keep.js
 public/notizen-media/punkt.svg
 public/robots.txt

@@ -2,24 +2,25 @@
 
 declare(strict_types=1);
 
+use App\Cli\Setup\ProjectPublicFiles;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
 
 /**
- * Eigene public/index.php des Verbrauchers: Sie lädt den Bootstrap aus
- * dem installierten Paket, auch mit vendor neben dem Projekt. Geprüft
- * werden die Wege der Testvorlage: Startseite, Token-Seite,
+ * public/index.php des Verbrauchers erzeugt vendor/bin/cli setup: Sie
+ * lädt den Bootstrap aus dem installierten Paket, ohne Handarbeit, und
+ * mit der Ersetzung des Uploaders auch mit vendor neben dem Projekt.
+ * Geprüft werden die Wege der Testvorlage: Startseite, Token-Seite,
  * Kontaktformular und der Weg ihres Laufzeit-Moduls (/echo).
  */
 final class ConsumerFrontControllerTest extends ConsumerTestCase
 {
     /** Zeile der index.php, die auf die Laufzeit im vendor zeigt. */
-    private const REPO_REQUIRE =
+    private const BOOTSTRAP_LINE =
         "require \$vendorDir . '/" . self::RUNTIME
         . "/src/Http/bootstrap.php';";
-    private const PACKAGE_REQUIRE = self::REPO_REQUIRE;
     /** Beide Zeilen wie in _inject_vendor_dir() des Uploaders. */
     private const VENDOR_LINE = "\$vendorDir  = \$appSlot . '/vendor';";
     private const SLOT_LINE =
@@ -44,6 +45,9 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
     {
         $this->createConsumer($this->repoComposerData(), false);
         $this->install();
+        $public = $this->consumer . '/public';
+        self::assertFileDoesNotExist($public . '/index.php');
+        $this->runSetup();
         $this->build();
         $this->token = $this->addToken();
         self::assertDirectoryDoesNotExist($this->consumer . '/src');
@@ -51,14 +55,14 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
             $this->consumer . '/vendor/' . self::RUNTIME
                 . '/src/Http/bootstrap.php'
         );
-        $repoIndex = $this->repoIndex();
-        $index = $this->replaceOnce(
-            $repoIndex,
-            self::REPO_REQUIRE,
-            self::PACKAGE_REQUIRE
+        $this->assertPublicLikeRepo();
+        $index = (string) file_get_contents(
+            $this->consumer . '/public/index.php'
         );
+        self::assertSame(1, substr_count($index, self::BOOTSTRAP_LINE));
+        self::assertSame(1, substr_count($index, self::VENDOR_LINE));
 
-        $this->assertPages($index);
+        $this->assertPages();
 
         (new Filesystem())->rename(
             $this->consumer . '/vendor',
@@ -106,18 +110,35 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
     public static function wrongCounts(): array
     {
         return [
-            'Bootstrap fehlt' => [self::REPO_REQUIRE, 0],
-            'Bootstrap doppelt' => [self::REPO_REQUIRE, 2],
             'vendor fehlt' => [self::VENDOR_LINE, 0],
             'vendor doppelt' => [self::VENDOR_LINE, 2],
         ];
     }
 
     /**
-     * Jede Sprache liefert ihre Startseite, Token-Seite und ihr
-     * Kontaktformular; ohne Sprache kommt die Auswahl.
+     * public/ des Verbrauchers gleicht dem, was die CLI des Repos
+     * erzeugt: Front-Controller und .htaccess.
      */
-    private function assertPages(string $index): void
+    private function assertPublicLikeRepo(): void
+    {
+        $repo = new ProjectPublicFiles(
+            $this->repoRoot(),
+            $this->base . '/repo-projekt'
+        );
+        foreach ($repo->contents() as $name => $content) {
+            self::assertStringEqualsFile(
+                $this->consumer . '/public/' . $name,
+                $content
+            );
+        }
+    }
+
+    /**
+     * Jede Sprache liefert ihre Startseite, Token-Seite und ihr
+     * Kontaktformular; ohne Sprache kommt die Auswahl. Ohne $index
+     * bleibt public/index.php, wie setup sie erzeugt hat.
+     */
+    private function assertPages(?string $index = null): void
     {
         $langs = $this->contentLangs();
 
@@ -238,6 +259,37 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
         return $token;
     }
 
+    /**
+     * vendor/bin/cli setup dev ohne Netz: npm-Attrappe vorn im PATH
+     * und eine vorab angelegte .venv mit Python-Attrappe; beide
+     * entfernt der Test danach wieder, build und token laufen wie
+     * zuvor.
+     */
+    private function runSetup(): void
+    {
+        $bin = $this->base . '/attrappen';
+        $python = $this->consumer . '/.venv/bin/python3';
+        $fs = new Filesystem();
+        $fs->dumpFile($bin . '/npm', "#!/bin/sh\nexit 0\n");
+        $fs->dumpFile($python, "#!/bin/sh\nexit 0\n");
+        $fs->chmod([$bin . '/npm', $python], 0755);
+
+        $setup = $this->runProcess(
+            [$this->consumer . '/vendor/bin/cli', 'setup', 'dev'],
+            $this->foreign,
+            ['PATH' => $bin . ':' . (string) getenv('PATH')]
+        );
+
+        $fs->remove([$bin, $this->consumer . '/.venv']);
+        self::assertSame(
+            0,
+            $setup->getExitCode(),
+            $this->outputOf($setup)
+        );
+        self::assertFileExists($this->consumer . '/public/index.php');
+        self::assertFileExists($this->consumer . '/public/.htaccess');
+    }
+
     private function build(): void
     {
         $build = $this->vendorCli(['build', 'dev']);
@@ -269,13 +321,6 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
         return $langs;
     }
 
-    private function repoIndex(): string
-    {
-        return (string) file_get_contents(
-            $this->repoRoot() . '/public/index.php'
-        );
-    }
-
     private function injectVendorDir(string $index): string
     {
         return $this->replaceOnce(
@@ -303,14 +348,20 @@ final class ConsumerFrontControllerTest extends ConsumerTestCase
     }
 
     /**
-     * Schreibt public/index.php und startet dafür einen neuen Server,
-     * damit kein Zwischenspeicher von PHP alten Stand liefert. Port 0
-     * lässt das System einen freien Port wählen.
+     * Schreibt public/index.php, wenn $index gesetzt ist, und startet
+     * dafür einen neuen Server, damit kein Zwischenspeicher von PHP
+     * alten Stand liefert. Port 0 lässt das System einen freien Port
+     * wählen.
      */
-    private function startServer(string $index): void
+    private function startServer(?string $index): void
     {
         $public = $this->consumer . '/public';
-        (new Filesystem())->dumpFile($public . '/index.php', $index);
+        if ($index !== null) {
+            (new Filesystem())->dumpFile(
+                $public . '/index.php',
+                $index
+            );
+        }
         $this->server = new Process(
             [PHP_BINARY, '-S', '127.0.0.1:0', '-t', $public],
             $this->foreign,

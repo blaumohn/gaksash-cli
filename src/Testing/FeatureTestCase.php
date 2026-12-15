@@ -6,6 +6,7 @@ namespace App\Testing;
 
 use App\Cli\Command\BasePipelineCommand;
 use App\Cli\RuntimePackage;
+use App\Cli\Setup\ProjectPublicFiles;
 use App\Http\Captcha\CaptchaService;
 use App\Http\Security\IpHashService;
 use App\Http\Security\IpSaltService;
@@ -64,6 +65,11 @@ abstract class FeatureTestCase extends TestCase
         $this->copyDir(
             $this->projectRoot() . '/src/resources/assets',
             $this->root . '/src/resources/assets'
+        );
+        // Quelle von public/index.php und .htaccess für build.
+        $this->copyDir(
+            $this->projectRoot() . '/' . ProjectPublicFiles::SOURCE_DIR,
+            $this->root . '/' . ProjectPublicFiles::SOURCE_DIR
         );
         $this->ensureDirs([
             $this->root . '/var/tmp/captcha',

@@ -4,6 +4,7 @@ namespace App\Cli\Command;
 
 use App\Cli\PythonResolver;
 use App\Cli\Setup\PackageNodeDependencies;
+use App\Cli\Setup\ProjectPublicFiles;
 use App\Cli\Setup\SampleContentCopier;
 use App\Cli\Setup\TemplateNodeDependencies;
 use App\Http\TemplateRoot;
@@ -59,6 +60,10 @@ final class SetupCommand extends BasePipelinePhaseCommand
     private function runSetupSteps(InputInterface $input, OutputInterface $output): bool
     {
         try {
+            (new ProjectPublicFiles(
+                $this->packageRoot(),
+                $this->projectRoot()
+            ))->write();
             PackageNodeDependencies::requireNode();
             $package = new PackageNodeDependencies(
                 $this->packageRoot()

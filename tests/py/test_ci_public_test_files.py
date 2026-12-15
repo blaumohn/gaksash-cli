@@ -130,7 +130,7 @@ class CiPublicTestFilesTest(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, rel_path)
 
-    def test_gitignore_public_nur_index_und_htaccess(self):
+    def test_gitignore_ignoriert_public_ganz(self):
         lines = GITIGNORE.read_text(encoding="utf-8").splitlines()
         public_rules = [
             line.strip()
@@ -139,7 +139,7 @@ class CiPublicTestFilesTest(unittest.TestCase):
         ]
         self.assertEqual(
             public_rules,
-            ["/public/*", "!/public/index.php", "!/public/.htaccess"],
+            ["/public/*"],
         )
 
     def test_artefakt_kopiert_public_aus_dem_arbeitsbaum(self):

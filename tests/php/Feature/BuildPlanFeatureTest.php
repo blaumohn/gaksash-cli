@@ -7,6 +7,7 @@ use App\Cli\Command\BuildCommand;
 use App\Cli\Command\PublishCommand;
 use App\Cli\Command\TemplateCommand;
 use App\Cli\ConfigValues;
+use App\Cli\Setup\ProjectPublicFiles;
 use App\Cli\Site\BuildPlan;
 use App\Cli\Site\CommandBuilder;
 use App\Cli\Site\LabelsValidator;
@@ -454,11 +455,11 @@ final class BuildPlanFeatureTest extends FeatureTestCase
             $this->projectRoot() . '/' . self::PUBLIC_FIXTURE,
             $fixture
         );
+        // Einstieg wie von setup erzeugt; build schreibt ihn nicht neu.
+        (new ProjectPublicFiles($this->projectRoot(), $this->root))
+            ->write();
         foreach (self::APP_ENTRY as $file) {
-            $this->copyFile(
-                $this->projectRoot() . '/' . $file,
-                $this->root . '/' . $file
-            );
+            self::assertFileExists($this->root . '/' . $file);
         }
         $output = $this->root . '/' . self::RENDERER_OUTPUT;
         if (is_file($output)) {

@@ -30,6 +30,7 @@ final class SeparateRootsFeatureTest extends TestCase
         'src/resources/pipeline-config',
         'src/resources/schemas',
         'src/resources/assets',
+        'src/resources/project-public',
     ];
     private const BUILD_PLAN_SCHEMA =
         'src/resources/schemas/build-plan.schema.json';
@@ -98,6 +99,8 @@ final class SeparateRootsFeatureTest extends TestCase
                 'public/robots.txt',
                 'public/js/contact-keep.js',
                 'public/notizen-media/punkt.svg',
+                'public/index.php',
+                'public/.htaccess',
             ] as $target
         ) {
             self::assertFileExists($this->project . '/' . $target);
