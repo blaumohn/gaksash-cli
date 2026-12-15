@@ -11,12 +11,18 @@ if [[ $# -gt 0 ]]; then
   exit 1
 fi
 
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-. "$REPO_DIR/scripts/shell_env.sh"
+# Skripte aus dem Paket (PACKAGE_ROOT, scripts/package_root.sh),
+# Daten aus dem Arbeitsordner (Deploy-Workflow: die Repo-Wurzel).
+# shellcheck source=scripts/package_root.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../scripts/package_root.sh"
+require_package_file scripts/shell_env.sh
+# shellcheck source=scripts/shell_env.sh
+. "$PACKAGE_ROOT/scripts/shell_env.sh"
 
-cd "$REPO_DIR"
-export PATH="$REPO_DIR/bin:$PATH"
-. scripts/pipeline_lib.sh
+export PATH="$PACKAGE_ROOT/bin:$PATH"
+require_package_file scripts/pipeline_lib.sh
+# shellcheck source=scripts/pipeline_lib.sh
+. "$PACKAGE_ROOT/scripts/pipeline_lib.sh"
 
 main() {
   local deploy_dir

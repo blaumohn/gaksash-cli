@@ -1,5 +1,13 @@
-. scripts/pipeline_output.sh
-. scripts/web_checks.sh
+# Teilskripte und Ressourcen aus der Paketwurzel
+# (scripts/package_root.sh), Daten aus dem Arbeitsordner.
+# shellcheck source=scripts/package_root.sh
+. "$(dirname "${BASH_SOURCE[0]}")/package_root.sh"
+require_package_file scripts/pipeline_output.sh
+# shellcheck source=scripts/pipeline_output.sh
+. "$PACKAGE_ROOT/scripts/pipeline_output.sh"
+require_package_file scripts/web_checks.sh
+# shellcheck source=scripts/web_checks.sh
+. "$PACKAGE_ROOT/scripts/web_checks.sh"
 
 CONTENT_SFTP_FETCHED=0
 DEMO_SITES=()
@@ -109,16 +117,26 @@ load_demo_sites() {
   return "$missing"
 }
 
-# bin/cli mit den Site-Werten aus SITE/<PIPELINE>.yaml (scripts/site.py);
-# ohne SITE bin/cli direkt.
+# bin/cli des Pakets; Projektwurzel ist der Arbeitsordner, sofern
+# APP_PROJECT_ROOT nichts anderes sagt.
+cli() {
+  local cli_path
+  cli_path="$(package_file bin/cli)" || return 1
+  APP_PROJECT_ROOT="${APP_PROJECT_ROOT:-$PWD}" php "$cli_path" "$@"
+}
+
+# bin/cli mit den Site-Werten aus SITE/<PIPELINE>.yaml (scripts/site.py
+# des Pakets); ohne SITE bin/cli direkt.
 site_cli() {
-  local site="$1"
+  local site="$1" site_py
   shift
   if [[ -z "$site" ]]; then
     cli "$@"
     return
   fi
-  "$(site_python)" scripts/site.py "$site" "$@"
+  site_py="$(package_file scripts/site.py)" || return 1
+  APP_PROJECT_ROOT="${APP_PROJECT_ROOT:-$PWD}" \
+    "$(site_python)" "$site_py" "$site" "$@"
 }
 
 # Python mit PyYAML: .venv nach dem Setup, vorher das System-Python.
@@ -272,9 +290,13 @@ template_base_path() {
   pipeline_cli config "$PIPELINE" get TEMPLATE_PATH --phase "${1:-build}"
 }
 
+# .htaccess des Slots aus den Ressourcen des Pakets.
 copy_slot_htaccess() {
-  local sub="$1" target="$2"
-  cp "src/resources/deploy-root/app-slot${sub:+/$sub}/.htaccess" "$target"
+  local sub="$1" target="$2" htaccess
+  htaccess="$(package_file \
+    "src/resources/deploy-root/app-slot${sub:+/$sub}/.htaccess")" \
+    || return 1
+  cp "$htaccess" "$target"
 }
 
 verify_artifact() {

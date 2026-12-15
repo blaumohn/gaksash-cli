@@ -1,13 +1,12 @@
-# Paketwurzel (Ordner über scripts/): Jeder npm-Aufruf des Gerüsts
+# Paketwurzel (scripts/package_root.sh): Jeder npm-Aufruf des Gerüsts
 # läuft mit --prefix dorthin; die Projektwurzel geht über
 # APP_PROJECT_ROOT an die Skripte, ohne Wert der Arbeitsordner.
-WEB_CHECKS_PACKAGE_ROOT="$(
-  cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd
-)"
+# shellcheck source=scripts/package_root.sh
+. "$(dirname "${BASH_SOURCE[0]}")/package_root.sh"
 
 package_npm() {
   APP_PROJECT_ROOT="${APP_PROJECT_ROOT:-$PWD}" \
-    npm --prefix "$WEB_CHECKS_PACKAGE_ROOT" "$@"
+    npm --prefix "$PACKAGE_ROOT" "$@"
 }
 
 smoke_http_page_contains() {
@@ -53,7 +52,7 @@ run_html_quality_checks() {
 
   html_dir="$(cd "$html_dir" && pwd)" || return 1
   package_npm exec -- html-validate --config \
-    "$WEB_CHECKS_PACKAGE_ROOT/htmlvalidate.config.cjs" "$html_dir"
+    "$PACKAGE_ROOT/htmlvalidate.config.cjs" "$html_dir"
 }
 
 run_accessibility_checks() {
@@ -66,8 +65,11 @@ run_accessibility_checks() {
 }
 
 # Wege der Site als JSON (scripts/site-paths.py).
+# Python aus der .venv des Arbeitsordners, Skript aus dem Paket.
 site_paths_json() {
-  .venv/bin/python scripts/site-paths.py "${1:?config fehlt}"
+  local config="${1:?config fehlt}" script
+  script="$(package_file scripts/site-paths.py)" || return 1
+  .venv/bin/python "$script" "$config"
 }
 
 # Wert KEY aus den values einer kompilierten Konfiguration.
@@ -104,7 +106,8 @@ with_dev_server() {
 
   shift
   dev_server_port="$(free_local_port)"
-  pid="$(start_php_server "$dev_server_port" "$docroot" "/tmp/ci-http-${dev_server_port}.log")"
+  pid="$(start_php_server "$dev_server_port" "$docroot" \
+    "/tmp/ci-http-${dev_server_port}.log")" || return 1
   trap 'kill '"$pid"' 2>/dev/null || true' EXIT
   wait_for_http_server "$dev_server_port"
   "$@" "http://127.0.0.1:${dev_server_port}"
@@ -120,11 +123,12 @@ free_local_port() {
 }
 
 start_php_server() {
-  local port="$1" docroot="$2" log_file="$3"
+  local port="$1" docroot="$2" log_file="$3" router
 
+  router="$(package_file scripts/php-dev-server-router.php)" || return 1
   php -S "0.0.0.0:${port}" \
     -t "$docroot" \
-    scripts/php-dev-server-router.php \
+    "$router" \
     > "$log_file" 2>&1 &
   echo "$!"
 }

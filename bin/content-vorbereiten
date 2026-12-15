@@ -6,9 +6,15 @@ if [[ "${DEBUG:-0}" == "1" ]]; then
   set -x
 fi
 
-SOURCE_REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-. "$SOURCE_REPO_DIR/scripts/shell_env.sh"
-. "$SOURCE_REPO_DIR/scripts/ci_clone_lib.sh"
+# shellcheck source=scripts/package_root.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../scripts/package_root.sh"
+SOURCE_REPO_DIR="$PACKAGE_ROOT"
+require_package_file scripts/shell_env.sh
+# shellcheck source=scripts/shell_env.sh
+. "$PACKAGE_ROOT/scripts/shell_env.sh"
+require_package_file scripts/ci_clone_lib.sh
+# shellcheck source=scripts/ci_clone_lib.sh
+. "$PACKAGE_ROOT/scripts/ci_clone_lib.sh"
 
 require_nonempty PIPELINE CI_WORK_BASE
 
@@ -20,7 +26,11 @@ main() {
   WORK_REPO_DIR="$(prepare_repo_dir)"
   cd "$WORK_REPO_DIR"
   export PATH="$WORK_REPO_DIR/bin:$PATH"
-  . scripts/pipeline_lib.sh
+  # Paket und Daten des Laufs: der Klon (scripts/ci_clone_lib.sh).
+  PACKAGE_ROOT="$WORK_REPO_DIR"
+  require_package_file scripts/pipeline_lib.sh
+  # shellcheck source=scripts/pipeline_lib.sh
+  . "$PACKAGE_ROOT/scripts/pipeline_lib.sh"
 
   write_pipeline_config_from_stdin
 

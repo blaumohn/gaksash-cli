@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 LIST = "pipeline-config/demo-sites.txt"
 # Site-Ordner, den nur das Paket (dieses Repo) hat, nicht das Projekt.
 PACKAGE_SITE = "tests/py/fixtures/site-wahl"
+# site_cli ruft scripts/site.py des Pakets (PACKAGE_ROOT) mit
+# vollem Pfad.
+SITE_PY = ROOT / "scripts/site.py"
 
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -257,7 +260,7 @@ class SiteCliTest(unittest.TestCase):
         )
 
         self.assertEqual(
-            "scripts/site.py vorlagen/x/site setup dev",
+            f"{SITE_PY} vorlagen/x/site setup dev",
             result.stdout.strip(),
         )
 
@@ -295,11 +298,11 @@ class SiteCliTest(unittest.TestCase):
 
         self.assertEqual(
             [
-                "scripts/site.py vorlagen/x/site setup preview",
-                "scripts/site.py vorlagen/x/site build preview",
-                "scripts/site.py vorlagen/x/site config preview get "
+                f"{SITE_PY} vorlagen/x/site setup preview",
+                f"{SITE_PY} vorlagen/x/site build preview",
+                f"{SITE_PY} vorlagen/x/site config preview get "
                 "CONTENT_PATH --phase build",
-                "scripts/site.py vorlagen/x/site config preview get "
+                f"{SITE_PY} vorlagen/x/site config preview get "
                 "TEMPLATE_PATH --phase build",
             ],
             result.stdout.strip().splitlines(),
@@ -368,13 +371,13 @@ class CiTestSiteTest(unittest.TestCase):
         value = "ci-" + hashlib.sha256(b"probe").hexdigest()[:8]
         self.assertEqual(
             [
-                "scripts/site.py vorlagen/x/site publish preview "
+                f"{SITE_PY} vorlagen/x/site publish preview "
                 f'--overrides {{"SITE_NAME": "{value}"}}',
-                "scripts/site.py vorlagen/x/site python preview "
+                f"{SITE_PY} vorlagen/x/site python preview "
                 "--phase deploy --phase runtime "
                 "tests/ci/publish_smoke.py var/config/config.json "
                 f"{value}",
-                "scripts/site.py vorlagen/x/site publish preview",
+                f"{SITE_PY} vorlagen/x/site publish preview",
             ],
             result.stdout.strip().splitlines(),
         )
@@ -398,7 +401,7 @@ class CiTestSiteTest(unittest.TestCase):
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(
-            "scripts/site.py vorlagen/x/site python preview "
+            f"{SITE_PY} vorlagen/x/site python preview "
             "--phase deploy --phase runtime tests/ci/contact_smoke.py "
             "var/deploy/var/config/config.json",
             result.stdout.strip(),
@@ -416,7 +419,7 @@ class CiTestSiteTest(unittest.TestCase):
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(
-            "scripts/site.py vorlagen/x/site python preview "
+            f"{SITE_PY} vorlagen/x/site python preview "
             "--phase deploy --phase runtime tests/ci/token_smoke.py "
             "var/deploy/var/config/config.json",
             result.stdout.strip(),

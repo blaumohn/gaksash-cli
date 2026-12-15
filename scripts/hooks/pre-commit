@@ -8,5 +8,5 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)
 
 cd "$REPO_ROOT"
-.venv/bin/python scripts/gen-readme.py
-.venv/bin/python scripts/check-readme-en-sync.py
+.venv/bin/python "$REPO_ROOT/scripts/gen-readme.py"
+.venv/bin/python "$REPO_ROOT/scripts/check-readme-en-sync.py"
