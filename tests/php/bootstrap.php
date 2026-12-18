@@ -22,3 +22,4 @@ if (is_file($featureTestCase)) {
 }
 
 require_once __DIR__ . '/../consumer/ConsumerTestCase.php';
+require_once __DIR__ . '/../consumer/ConsumerServerTestCase.php';

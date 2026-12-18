@@ -35,7 +35,9 @@ main() {
     exit 0
   fi
 
-  run_step "Abhängigkeiten installieren" composer install:deploy
+  # Mit Dev-Paketen: Build und Deploy brauchen die CLI. Das Bündel
+  # bekommt einen eigenen vendor ohne sie (prepare_deploy_dir).
+  run_step "Abhängigkeiten installieren" composer install:ci
 
   deploy_dir="var/deploy"
   run_pipeline "$deploy_dir"

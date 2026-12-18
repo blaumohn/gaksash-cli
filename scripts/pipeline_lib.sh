@@ -200,7 +200,8 @@ prepare_deploy_dir() {
   local deploy_dir="${1:?deploy_dir fehlt}"
   rm -rf "$deploy_dir"
   mkdir -p "$deploy_dir/var/cache"
-  cp -a public vendor "$deploy_dir/"
+  cp -a public "$deploy_dir/"
+  install_bundle_vendor "$deploy_dir" || return 1
   cp -a var/cache/html "$deploy_dir/var/cache/"
   # Twig-Zwischenstufe nur, wenn die Vorlage Twig nutzt.
   if [[ -d var/cache/templates ]]; then
@@ -210,6 +211,55 @@ prepare_deploy_dir() {
   cp -a var/config/config.json "$deploy_dir/var/config/config.json"
   copy_slot_htaccess "var" "$deploy_dir/var/.htaccess"
   copy_template_runtime "$deploy_dir"
+}
+
+# vendor des Bündels: eigene Installation ohne Dev-Pakete aus
+# composer.json und composer.lock des Arbeitsordners; dessen vendor
+# bleibt unberührt. Composer schreibt den Abstand zur Projektwurzel in
+# die Autoload-Dateien, deshalb entsteht der Ordner neben vendor und
+# zieht danach um. Läuft als Subshell: Der EXIT-Trap räumt auf, den
+# Fehler meldet der Aufrufer.
+install_bundle_vendor() (
+  trap - ERR
+  deploy_dir="${1:?deploy_dir fehlt}"
+  stage="$PWD/.vendor-buendel-$$"
+  trap 'rm -rf "$stage" "$stage.json" "$stage.lock"' EXIT
+  rm -rf "$stage" || exit 1
+  write_bundle_composer_files "$stage" || exit 1
+  COMPOSER="$stage.json" \
+    COMPOSER_VENDOR_DIR="$stage" \
+    COMPOSER_BIN_DIR="$stage/bin" \
+    COMPOSER_MIRROR_PATH_REPOS=1 \
+    composer install --no-dev --no-scripts --optimize-autoloader \
+    --no-interaction --no-progress || exit 1
+  mv "$stage" "$deploy_dir/vendor"
+)
+
+# composer.json und composer.lock als STAGE.json und STAGE.lock. Ein
+# ausdrückliches symlink: true eines path-Pakets hat bei Composer
+# Vorrang vor COMPOSER_MIRROR_PATH_REPOS; die lock-Kopie hebt es auf.
+write_bundle_composer_files() {
+  local stage="${1:?stage fehlt}" file
+  for file in composer.json composer.lock; do
+    if [[ ! -f "$file" ]]; then
+      echo "[deploy] Fehler: $file fehlt in $PWD" >&2
+      return 1
+    fi
+  done
+  cp composer.json "$stage.json" || return 1
+  php -r '
+    $lock = json_decode(
+        (string) file_get_contents("composer.lock"),
+        flags: JSON_THROW_ON_ERROR
+    );
+    foreach ($lock->packages as $package) {
+        $options = $package->{"transport-options"} ?? null;
+        if (($options->symlink ?? null) === true) {
+            $options->symlink = false;
+        }
+    }
+    echo json_encode($lock, JSON_THROW_ON_ERROR);
+  ' > "$stage.lock"
 }
 
 # Vorlage aus der vom Build kompilierten Runtime-Konfiguration: Site-
@@ -336,6 +386,7 @@ verify_artifact() {
       missing=1
     fi
   done
+  verify_bundle_without_cli "$deploy_dir" || missing=1
   if ! diff -rq var/cache/html "$deploy_dir/var/cache/html" > /dev/null 2>&1; then
     echo "[verify] HTML-Cache im Artefakt unvollständig" >&2
     missing=1
@@ -345,6 +396,37 @@ verify_artifact() {
     missing=1
   fi
   return "$missing"
+}
+
+# Führt das Projekt das CLI-Paket (composer.json der Paketwurzel) unter
+# require-dev, darf es nicht im vendor des Bündels liegen. Ist die CLI
+# selbst das Wurzelpaket, gibt es nichts zu prüfen.
+verify_bundle_without_cli() {
+  local deploy_dir="${1:?deploy_dir fehlt}" cli_package
+  [[ -f composer.json ]] || return 0
+  cli_package="$(dev_cli_package)" || return 1
+  [[ -n "$cli_package" ]] || return 0
+  if [[ -e "$deploy_dir/vendor/$cli_package" ]]; then
+    echo "[verify] Dev-Paket im Artefakt: vendor/$cli_package" >&2
+    return 1
+  fi
+}
+
+# Name des CLI-Pakets, wenn composer.json des Arbeitsordners es unter
+# require-dev führt, sonst leer.
+dev_cli_package() {
+  local package_json
+  package_json="$(package_file composer.json)" || return 1
+  php -r '
+    $read = fn (string $file): array => json_decode(
+        (string) file_get_contents($file),
+        true,
+        flags: JSON_THROW_ON_ERROR
+    );
+    $name = $read($argv[1])["name"];
+    $dev = $read("composer.json")["require-dev"] ?? [];
+    echo isset($dev[$name]) ? $name : "";
+  ' "$package_json"
 }
 
 no_changes_since_deploy() {

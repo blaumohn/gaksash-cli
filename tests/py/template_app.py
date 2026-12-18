@@ -8,6 +8,7 @@ Hilfsmodul für Tests, die echte Befehle (bin/cli, pipeline_lib.sh,
 Dev-Server) gegen eine per TEMPLATE_PATH gewählte Wurzel ausführen.
 """
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -120,6 +121,29 @@ def _add_local_yaml(root, local_yaml):
     (root / ".local").mkdir()
     local = root / ".local" / "dev.yaml"
     local.write_text(local_yaml, encoding="utf-8")
+
+
+def write_offline_composer(app):
+    """composer.json und composer.lock des Repos für prepare_deploy_dir.
+
+    Die Pakete der lock kommen als Kopie aus dem vendor des Repos, so
+    installiert Composer ohne Netz und ohne Cache.
+    """
+    app = Path(app)
+    shutil.copy2(ROOT / "composer.json", app / "composer.json")
+    base = ROOT / "vendor" / "composer"
+    installed = json.loads((base / "installed.json").read_text("utf-8"))
+    paths = {
+        package["name"]: package["install-path"]
+        for package in installed["packages"]
+    }
+    lock = json.loads((ROOT / "composer.lock").read_text("utf-8"))
+    for package in lock["packages"]:
+        package.pop("source", None)
+        source = (base / paths[package["name"]]).resolve(strict=True)
+        package["dist"] = {"type": "path", "url": str(source)}
+        package["transport-options"] = {"symlink": False}
+    (app / "composer.lock").write_text(json.dumps(lock), "utf-8")
 
 
 TEMPLATE_ROOT_ERROR = r"""

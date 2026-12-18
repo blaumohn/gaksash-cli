@@ -233,6 +233,18 @@ abstract class ConsumerTestCase extends TestCase
         return $this->readJson($file)['packages'];
     }
 
+    /** @return list<array<string, mixed>> Pakete im vendor des Repos */
+    protected function packagesWithout(string $name): array
+    {
+        $all = $this->installedPackages($this->repoRoot());
+        $packages = array_values(array_filter(
+            $all,
+            fn (array $package): bool => $package['name'] !== $name
+        ));
+        self::assertCount(count($all) - 1, $packages);
+        return $packages;
+    }
+
     /** Relative url eines path-Repositorys gegen die Wurzel des Repos. */
     protected function resolveRepository(mixed $repository): mixed
     {
@@ -289,11 +301,17 @@ abstract class ConsumerTestCase extends TestCase
         return $this->runProcess(
             ['composer', '--no-interaction', ...$args],
             $this->consumer,
-            [
-                'COMPOSER_DISABLE_NETWORK' => '1',
-                'COMPOSER_CACHE_DIR' => $this->cache,
-            ]
+            $this->offlineEnv()
         );
+    }
+
+    /** @return array<string, string> Composer ohne Netz und Cache */
+    protected function offlineEnv(): array
+    {
+        return [
+            'COMPOSER_DISABLE_NETWORK' => '1',
+            'COMPOSER_CACHE_DIR' => $this->cache,
+        ];
     }
 
     /**

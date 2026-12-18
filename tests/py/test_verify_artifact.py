@@ -25,6 +25,7 @@ APP_FILES = {
     f"{TEMPLATE}/build/site.yaml": "pages: []\n",
 }
 BOOTSTRAP = "vendor/blaumohn/gaksash-runtime/src/Http/bootstrap.php"
+CLI_PACKAGE = "probe/cli"
 SLOT_FILES = [
     BOOTSTRAP,
     "var/.htaccess",
@@ -42,6 +43,7 @@ class VerifyArtifactPublicTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="verify-84415-"))
         self.app = self.tmp / "app"
         self.slot = self.tmp / "deploy" / "app-a"
+        self.lib = "scripts/pipeline_lib.sh"
         self.app.mkdir(parents=True)
         (self.app / "scripts").symlink_to(ROOT / "scripts")
         for rel, body in APP_FILES.items():
@@ -59,8 +61,8 @@ class VerifyArtifactPublicTest(unittest.TestCase):
 
     def verify(self):
         return subprocess.run(
-            ["bash", "-c", '. scripts/pipeline_lib.sh; verify_artifact "$1"',
-             "_", str(self.slot)],
+            ["bash", "-c", '. "$2"; verify_artifact "$1"',
+             "_", str(self.slot), self.lib],
             cwd=self.app, capture_output=True, text=True, check=False,
         )
 
@@ -95,6 +97,44 @@ class VerifyArtifactPublicTest(unittest.TestCase):
         self.assertIn(
             f"[verify] Artefakt fehlt: {BOOTSTRAP}", result.stderr
         )
+
+    def add_cli_package(self, section):
+        """Projekt mit dem CLI-Paket unter section, auch im Bündel."""
+        cli = self.tmp / "paket"
+        shutil.copytree(ROOT / "scripts", cli / "scripts")
+        write(cli / "composer.json", json.dumps({"name": CLI_PACKAGE}))
+        write(
+            self.app / "composer.json",
+            json.dumps({section: {CLI_PACKAGE: "*"}}),
+        )
+        write(self.slot / "vendor" / CLI_PACKAGE / "bin/cli", "x\n")
+        self.lib = str(cli / "scripts/pipeline_lib.sh")
+
+    def test_dev_cli_im_artefakt_scheitert(self):
+        self.add_cli_package("require-dev")
+
+        result = self.verify()
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(
+            f"[verify] Dev-Paket im Artefakt: vendor/{CLI_PACKAGE}",
+            result.stderr,
+        )
+
+    def test_artefakt_ohne_dev_cli_besteht(self):
+        self.add_cli_package("require-dev")
+        shutil.rmtree(self.slot / "vendor" / CLI_PACKAGE)
+
+        result = self.verify()
+
+        self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_cli_unter_require_besteht(self):
+        self.add_cli_package("require")
+
+        result = self.verify()
+
+        self.assertEqual(0, result.returncode, result.stderr)
 
 
 if __name__ == "__main__":

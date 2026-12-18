@@ -146,18 +146,6 @@ final class ConsumerCliTest extends ConsumerTestCase
         ];
     }
 
-    /** @return list<array<string, mixed>> Pakete im vendor des Repos */
-    private function packagesWithout(string $name): array
-    {
-        $all = $this->installedPackages($this->repoRoot());
-        $packages = array_values(array_filter(
-            $all,
-            fn (array $package): bool => $package['name'] !== $name
-        ));
-        self::assertCount(count($all) - 1, $packages);
-        return $packages;
-    }
-
     /** @return array<string, string> Paketname => Version, sortiert */
     private function versions(string $project): array
     {

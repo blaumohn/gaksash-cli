@@ -609,11 +609,16 @@ die CI-Geheimnisse und das Deploy-Ziel.
 ### V5 Deploy
 
 - Regelt: Der Deploy überträgt den gebauten Stand per SFTP in Slots auf das
-  Ziel und schaltet um, ohne die Inhaltstypen zu kennen.
+  Ziel und schaltet um, ohne die Inhaltstypen zu kennen. Der vendor des
+  Artefakts ist eine eigene Installation ohne Dev-Pakete aus
+  composer.json und composer.lock des Projekts, path-Pakete als Kopie:
+  Steht die CLI unter require-dev, erreicht sie den Host nicht.
 - Stand: gebaut, inhaltsblind
 - Beleg:
-  - Code: `src/cli/py/deploy/`
-  - Test: `tests/py/test_deploy_machine.py`, `tests/py/test_sftp_deploy.py`,
+  - Code: `src/cli/py/deploy/`, `scripts/pipeline_lib.sh`
+  - Test: `tests/consumer/ConsumerDeployBundleTest.php`,
+    `tests/py/test_template_runtime_bundle.py`,
+    `tests/py/test_deploy_machine.py`, `tests/py/test_sftp_deploy.py`,
     `tests/py/test_content_tree.py`, `tests/php/TaskDeployTest.php`
 
 ### V6 Aufgabenkanal

@@ -4,9 +4,12 @@ Baut tests/vorlage mit den Werten aus tests/instanz in einem eigenen
 App-Root, packt den Slot mit prepare_deploy_dir/verify_artifact aus
 scripts/pipeline_lib.sh und startet ihn mit dem PHP-Server: Das Bündel
 trägt autoload.php und php/Runtime der Vorlage, aber keinen
-Build-Renderer, und beantwortet den Weg des Moduls.
+Build-Renderer, und beantwortet den Weg des Moduls. Sein vendor gleicht
+dem aus composer install --no-dev.
 """
 
+import filecmp
+import json
 import os
 import shutil
 import subprocess
@@ -17,10 +20,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from tests.py.template_app import write_offline_composer
+
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = "vorlage"
 APP_COPY = [
-    "src", "bin", "scripts", "public", "composer.json",
+    "src", "bin", "scripts", "public",
     "postcss.config.cjs",
 ]
 SLOT_VAR = [
@@ -58,6 +63,7 @@ def copy_app(app):
         else:
             shutil.copy2(source, app / name)
     (app / "vendor").symlink_to(ROOT / "vendor")
+    write_offline_composer(app)
     # Node-Werkzeug der Paketwurzel für den CSS-Build, ohne npm ci.
     (app / "node_modules").symlink_to(ROOT / "node_modules")
     shutil.copytree(ROOT / "tests/vorlage", app / TEMPLATE)
@@ -67,6 +73,17 @@ def copy_app(app):
         ROOT / "tests/instanz/dev.yaml",
         app / "pipeline-config/dev.yaml",
     )
+
+
+def package_names(root):
+    installed = root / "vendor/composer/installed.json"
+    data = json.loads(installed.read_text("utf-8"))
+    return [package["name"] for package in data["packages"]]
+
+
+def tree(root):
+    """Relative Pfade unter root, Ordner eingeschlossen."""
+    return sorted(str(p.relative_to(root)) for p in root.rglob("*"))
 
 
 def verify(app, slot):
@@ -140,6 +157,68 @@ class TemplateRuntimeBundleTest(unittest.TestCase):
             (self.slot / "vendor/blaumohn/gaksash-runtime/src/Http"
              / "bootstrap.php").is_file()
         )
+
+    def test_bundle_vendor_is_install_without_dev(self):
+        """Pakete und Dateien wie nach composer install --no-dev."""
+        plain = self.tmp / "ohne-dev"
+        plain.mkdir()
+        shutil.copytree(self.app / "src", plain / "src")
+        write_offline_composer(plain)
+        run(["composer", "install", "--no-dev", "--no-scripts",
+             "--optimize-autoloader", "--no-interaction", "--quiet"],
+            plain)
+
+        names = package_names(self.slot)
+
+        self.assertIn("blaumohn/gaksash-runtime", names)
+        self.assertIn("symfony/console", names)
+        self.assertNotIn("phpunit/phpunit", names)
+        self.assertEqual(package_names(plain), names)
+        expected = tree(plain / "vendor")
+        self.assertEqual(expected, tree(self.slot / "vendor"))
+        files = [
+            rel for rel in expected
+            if (plain / "vendor" / rel).is_file()
+        ]
+        _same, different, errors = filecmp.cmpfiles(
+            plain / "vendor", self.slot / "vendor", files, shallow=False
+        )
+        self.assertEqual(([], []), (different, errors))
+
+    def test_bundling_cleans_up_in_project(self):
+        self.assertTrue((self.app / "vendor").is_symlink())
+        self.assertEqual([], list(self.app.glob(".vendor-buendel-*")))
+
+    def test_failed_install_stops_bundling(self):
+        """Ohne lesbare composer.lock entsteht kein Bündel."""
+        lock = self.app / "composer.lock"
+        content = lock.read_bytes()
+        self.addCleanup(lock.write_bytes, content)
+        cases = {
+            "fehlt": (None, "composer.lock fehlt"),
+            "kaputt": (b"{", "Syntax error"),
+        }
+        for name, (body, message) in cases.items():
+            with self.subTest(name):
+                lock.unlink(missing_ok=True)
+                if body is not None:
+                    lock.write_bytes(body)
+
+                result = subprocess.run(
+                    ["bash", "-c",
+                     'set -e; . scripts/pipeline_lib.sh; '
+                     'prepare_deploy "$1"; echo weiter',
+                     "_", str(self.tmp / "abbruch")],
+                    cwd=self.app, capture_output=True, text=True,
+                    check=False,
+                )
+
+                self.assertNotEqual(0, result.returncode)
+                self.assertNotIn("weiter", result.stdout)
+                self.assertIn(message, result.stdout + result.stderr)
+                self.assertEqual(
+                    [], list(self.app.glob(".vendor-buendel-*"))
+                )
 
     def test_bundle_answers_home(self):
         port = self._start_server()

@@ -29,6 +29,7 @@ from cli.py.deploy.sftp_deploy_uploader import (  # noqa: E402
     SftpDeployUploader,
 )
 from tests.py.ports import free_port  # noqa: E402
+from tests.py.template_app import write_offline_composer  # noqa: E402
 
 # Alle Tests des Moduls laufen in der CI im Dienst apache-test.
 pytestmark = pytest.mark.apache
@@ -39,7 +40,7 @@ TEMPLATE = "vorlagen/zweite-wurzel"
 PROBE = "probe-84448.txt"
 PROBE_BYTES = b"Gegenprobe 84448: nicht gesperrt\n"
 APP_COPY = [
-    "src", "bin", "scripts", "public", "composer.json",
+    "src", "bin", "scripts", "public",
 ]
 # Testvorlage und Testinstanz des Gerüsts.
 TEST_TEMPLATE = ROOT / "tests" / "vorlage"
@@ -70,6 +71,7 @@ def copy_app(app):
         else:
             shutil.copy2(source, target)
     (app / "vendor").symlink_to(ROOT / "vendor")
+    write_offline_composer(app)
     # Pipeline-Dateien der Testinstanz (TEMPLATE_PATH dort: vorlage).
     (app / "pipeline-config").mkdir()
     for pipeline in ("dev", "preview", "prod"):
