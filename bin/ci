@@ -23,6 +23,8 @@ require_nonempty PIPELINE CI_WORK_BASE
 main() {
   local test_case="${1:-}" deploy_dir=
 
+  # Ohne Argument gewollt: das Argument ist optional.
+  # shellcheck disable=SC2119
   WORK_REPO_DIR="$(prepare_repo_dir)"
   cd "$WORK_REPO_DIR"
   export PATH="$WORK_REPO_DIR/bin:$PATH"
@@ -186,6 +188,8 @@ setup_composer_lock_test() {
 }
 
 mutate_composer_lock_for_vendor_test() {
+  # PHP-Code: $-Variablen gehören PHP, nicht der Shell.
+  # shellcheck disable=SC2016
   php -r '
 $path = "composer.lock";
 $data = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);

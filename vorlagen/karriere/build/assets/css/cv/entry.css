@@ -83,10 +83,6 @@
       gap: 0;
     }
 
-    .employment-company {
-      break-after: avoid;
-    }
-
     .section-experience {
       --experience-marker-inline-size: 0.5em;
       --experience-marker-stroke-size: 0.125rem;
@@ -104,6 +100,7 @@
       font-weight: var(--font-weight-semibold);
       color: var(--gray-800);
       line-height: var(--line-height-tight);
+      break-after: avoid;
     }
 
     .employment-company::before {

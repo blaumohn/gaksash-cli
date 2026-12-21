@@ -116,6 +116,8 @@ with_dev_server() {
 }
 
 free_local_port() {
+  # PHP-Code: $-Variablen gehören PHP, nicht der Shell.
+  # shellcheck disable=SC2016
   php -r '$s = stream_socket_server("tcp://127.0.0.1:0");
     $n = stream_socket_get_name($s, false);
     fclose($s);

@@ -30,6 +30,8 @@ main() {
 
   write_pipeline_config_from_stdin
 
+  # Kommt aus der Umgebung; require_nonempty prüft sie oben.
+  # shellcheck disable=SC2153
   if no_changes_since_deploy "$LAST_DEPLOY_COMMIT"; then
     ci_note "Kein Deploy: keine Änderungen seit LAST_DEPLOY_COMMIT=${LAST_DEPLOY_COMMIT}"
     exit 0

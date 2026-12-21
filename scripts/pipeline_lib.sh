@@ -247,6 +247,8 @@ write_bundle_composer_files() {
     fi
   done
   cp composer.json "$stage.json" || return 1
+  # PHP-Code: $-Variablen gehören PHP, nicht der Shell.
+  # shellcheck disable=SC2016
   php -r '
     $lock = json_decode(
         (string) file_get_contents("composer.lock"),
@@ -308,6 +310,8 @@ template_runtime_php() {
   local template_path="${1:?template_path fehlt}" site
   site="$template_path/build/site.yaml"
   grep -q '^runtime_php:' "$site" 2>/dev/null || return 0
+  # PHP-Code: $-Variablen gehören PHP, nicht der Shell.
+  # shellcheck disable=SC2016
   php -r '
     require "vendor/autoload.php";
     $data = Symfony\Component\Yaml\Yaml::parseFile($argv[1]);
@@ -325,6 +329,8 @@ template_runtime_php() {
 
 compiled_template_path() {
   local config="${1:-var/config/config.json}"
+  # PHP-Code: $-Variablen gehören PHP, nicht der Shell.
+  # shellcheck disable=SC2016
   php -r '
     $data = json_decode((string) file_get_contents($argv[1]), true);
     $value = $data["values"]["TEMPLATE_PATH"] ?? "";
@@ -417,6 +423,8 @@ verify_bundle_without_cli() {
 dev_cli_package() {
   local package_json
   package_json="$(package_file composer.json)" || return 1
+  # PHP-Code: $-Variablen gehören PHP, nicht der Shell.
+  # shellcheck disable=SC2016
   php -r '
     $read = fn (string $file): array => json_decode(
         (string) file_get_contents($file),
