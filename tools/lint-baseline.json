@@ -1,0 +1,1281 @@
+{
+ ".github/workflows/deploy.yml": {
+  "Zeile über 72 Zeichen": 8
+ },
+ "Dockerfile.ci": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "README.en.md": {
+  "Zeile über 72 Zeichen": 41
+ },
+ "README.md": {
+  "Zeile über 72 Zeichen": 48
+ },
+ "bin/cd": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "bin/ci": {
+  "Zeile über 72 Zeichen": 10
+ },
+ "bin/content-vorbereiten": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "composer.json": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "docker-compose.ci.yml": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "docs/entwurf.de.md": {
+  "Zeile über 72 Zeichen": 130
+ },
+ "package.json": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "phpunit.xml": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "pipeline-config/demo-sites.txt": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "playwright.config.js": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "readme-scripts/0-intro.sh": {
+  "Zeile über 72 Zeichen": 12
+ },
+ "readme-scripts/1-schnellstart.sh": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "readme-scripts/2-private-ansicht.sh": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "readme-scripts/3-preview-deploy.sh": {
+  "Zeile über 72 Zeichen": 7
+ },
+ "readme-scripts/4-prod-deploy-vor.sh": {
+  "Zeile über 72 Zeichen": 22
+ },
+ "readme-scripts/5-prod-deploy-nach.sh": {
+  "Zeile über 72 Zeichen": 7
+ },
+ "readme-scripts/6-inhalt-veroeffentlichen.sh": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "readme-scripts/en/0-intro.sh": {
+  "Zeile über 72 Zeichen": 11
+ },
+ "readme-scripts/en/2-private-ansicht.sh": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "readme-scripts/en/3-preview-deploy.sh": {
+  "Zeile über 72 Zeichen": 9
+ },
+ "readme-scripts/en/4-prod-deploy-vor.sh": {
+  "Zeile über 72 Zeichen": 18
+ },
+ "readme-scripts/en/5-prod-deploy-nach.sh": {
+  "Zeile über 72 Zeichen": 6
+ },
+ "readme-scripts/en/6-inhalt-veroeffentlichen.sh": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "scripts/check-readme-en-sync.py": {
+  "Zeile über 72 Zeichen": 14,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 14,
+  "ruff B905": 1,
+  "ruff E501": 14
+ },
+ "scripts/ci_clone_lib.sh": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "scripts/config-apache.sh": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "scripts/content-sftp-fetch.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 1,
+  "ruff E501": 1
+ },
+ "scripts/content-sftp-reset.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 1,
+  "ruff E501": 1
+ },
+ "scripts/content-sftp-upload.py": {
+  "Zeile über 72 Zeichen": 2,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 2,
+  "ruff E501": 2
+ },
+ "scripts/gen-readme.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 1,
+  "ruff B905": 1,
+  "ruff RET504": 1
+ },
+ "scripts/hooks/pre-commit": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "scripts/local/content-sftp-push.py": {
+  "Zeile über 72 Zeichen": 3,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 3,
+  "ruff E501": 3,
+  "ruff I001": 1
+ },
+ "scripts/local/sftp-repl.py": {
+  "pylint invalid-name": 1
+ },
+ "scripts/php-dev-server-router.php": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "scripts/pipeline_lib.sh": {
+  "Zeile über 72 Zeichen": 23
+ },
+ "scripts/pipeline_output.sh": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "scripts/publish.py": {
+  "Zeile über 72 Zeichen": 5,
+  "pylint line-too-long": 5,
+  "pylint too-many-locals": 1,
+  "ruff E501": 5
+ },
+ "scripts/sftp-deploy.py": {
+  "Zeile über 72 Zeichen": 4,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 4,
+  "ruff E501": 4,
+  "ruff F401": 1,
+  "ruff I001": 1
+ },
+ "scripts/sftp-read-deploy-history.py": {
+  "Zeile über 72 Zeichen": 2,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 2,
+  "ruff E501": 2
+ },
+ "scripts/sftp-read-vendor-slot.py": {
+  "pylint invalid-name": 1
+ },
+ "scripts/site-paths.py": {
+  "pylint invalid-name": 1
+ },
+ "scripts/smtp-credentials-check.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 1,
+  "ruff E501": 1
+ },
+ "scripts/validate-commit-msg.sh": {
+  "Zeile über 72 Zeichen": 6
+ },
+ "scripts/web_checks.sh": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "src/Testing/FeatureTestCase.php": {
+  "phpstan missingType.generics": 1
+ },
+ "src/cli/php/Command/BasePipelineCommand.php": {
+  "Generic.Files.LineLength.MaxExceeded": 18,
+  "Zeile über 72 Zeichen": 19,
+  "phpstan missingType.iterableValue": 6
+ },
+ "src/cli/php/Command/BasePipelinePhaseCommand.php": {
+  "Generic.Files.LineLength.MaxExceeded": 4,
+  "Zeile über 72 Zeichen": 4
+ },
+ "src/cli/php/Command/BuildCommand.php": {
+  "Generic.Files.LineLength.MaxExceeded": 4,
+  "Zeile über 72 Zeichen": 4
+ },
+ "src/cli/php/Command/CaptchaCommand.php": {
+  "Generic.Files.LineLength.MaxExceeded": 6,
+  "Zeile über 72 Zeichen": 6
+ },
+ "src/cli/php/Command/CiCommand.php": {
+  "Generic.Files.LineLength.MaxExceeded": 3,
+  "Zeile über 72 Zeichen": 3
+ },
+ "src/cli/php/Command/ConfigCommand.php": {
+  "Generic.Files.LineLength.MaxExceeded": 26,
+  "Generic.Metrics.CyclomaticComplexity.TooHigh": 1,
+  "Zeile über 72 Zeichen": 26
+ },
+ "src/cli/php/Command/IpHashCommand.php": {
+  "Generic.Files.LineLength.MaxExceeded": 6,
+  "Zeile über 72 Zeichen": 6
+ },
+ "src/cli/php/Command/PublishCommand.php": {
+  "Generic.Files.LineLength.MaxExceeded": 6,
+  "Zeile über 72 Zeichen": 6
+ },
+ "src/cli/php/Command/SetupCommand.php": {
+  "Generic.Files.LineLength.MaxExceeded": 17,
+  "Generic.Metrics.CyclomaticComplexity.TooHigh": 1,
+  "Zeile über 72 Zeichen": 17,
+  "phpstan missingType.iterableValue": 1
+ },
+ "src/cli/php/Command/TokenCommand.php": {
+  "Generic.Files.LineLength.MaxExceeded": 33,
+  "Zeile über 72 Zeichen": 35,
+  "phpstan match.unhandled": 2,
+  "phpstan missingType.iterableValue": 1
+ },
+ "src/cli/php/Config/ConfigInitWriter.php": {
+  "Generic.Files.LineLength.MaxExceeded": 11,
+  "Zeile über 72 Zeichen": 13
+ },
+ "src/cli/php/ConfigValues.php": {
+  "Generic.Files.LineLength.MaxExceeded": 1,
+  "Zeile über 72 Zeichen": 1,
+  "phpstan missingType.iterableValue": 3
+ },
+ "src/cli/php/PythonResolver.php": {
+  "Generic.Files.LineLength.MaxExceeded": 3,
+  "Zeile über 72 Zeichen": 3
+ },
+ "src/cli/php/Setup/ProjectPublicFiles.php": {
+  "Generic.Files.LineLength.MaxExceeded": 1,
+  "Zeile über 72 Zeichen": 1
+ },
+ "src/cli/php/Setup/SampleContentCopier.php": {
+  "Generic.Files.LineLength.MaxExceeded": 5,
+  "Zeile über 72 Zeichen": 5
+ },
+ "src/cli/php/Site/BaseContentRenderer.php": {
+  "Generic.Files.LineLength.MaxExceeded": 12,
+  "Zeile über 72 Zeichen": 12,
+  "phpstan missingType.iterableValue": 7
+ },
+ "src/cli/php/Site/BaseSchemaValidator.php": {
+  "Generic.Files.LineLength.MaxExceeded": 12,
+  "Zeile über 72 Zeichen": 12,
+  "phpstan missingType.iterableValue": 3
+ },
+ "src/cli/php/Site/LabelCatalog.php": {
+  "Generic.Files.LineLength.MaxExceeded": 3,
+  "Generic.Metrics.CyclomaticComplexity.TooHigh": 1,
+  "Generic.Metrics.NestingLevel.TooHigh": 1,
+  "Zeile über 72 Zeichen": 3,
+  "phpstan missingType.iterableValue": 4
+ },
+ "src/cli/php/Site/LabelsValidator.php": {
+  "Generic.Files.LineLength.MaxExceeded": 1,
+  "Zeile über 72 Zeichen": 1
+ },
+ "src/cli/php/Site/MarkdownContentRenderer.php": {
+  "Generic.Files.LineLength.MaxExceeded": 8,
+  "Zeile über 72 Zeichen": 8,
+  "phpstan missingType.iterableValue": 1
+ },
+ "src/cli/php/Site/SiteBuildService.php": {
+  "Generic.Files.LineLength.MaxExceeded": 2,
+  "Zeile über 72 Zeichen": 2,
+  "phpstan missingType.iterableValue": 1
+ },
+ "src/cli/php/Site/SiteValidateService.php": {
+  "Generic.Files.LineLength.MaxExceeded": 5,
+  "Zeile über 72 Zeichen": 5
+ },
+ "src/cli/php/Token/LocalTokenCli.php": {
+  "Generic.Files.LineLength.MaxExceeded": 5,
+  "Zeile über 72 Zeichen": 6
+ },
+ "src/cli/php/Util/PythonCommand.php": {
+  "Generic.Files.LineLength.MaxExceeded": 9,
+  "Zeile über 72 Zeichen": 9,
+  "phpstan missingType.iterableValue": 1
+ },
+ "src/cli/php/Util/PythonRunner.php": {
+  "Generic.Files.LineLength.MaxExceeded": 3,
+  "Zeile über 72 Zeichen": 3,
+  "phpstan argument.type": 1,
+  "phpstan missingType.iterableValue": 6
+ },
+ "src/cli/py/ci/log_filter.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint line-too-long": 1,
+  "ruff E501": 1
+ },
+ "src/cli/py/deploy/content_tree.py": {
+  "Zeile über 72 Zeichen": 7,
+  "pylint line-too-long": 7,
+  "ruff B008": 1,
+  "ruff E501": 7,
+  "ruff UP024": 1,
+  "ruff UP035": 1
+ },
+ "src/cli/py/deploy/history.py": {
+  "ruff UP017": 1
+ },
+ "src/cli/py/deploy/sftp_deploy_ops.py": {
+  "pylint too-many-locals": 1
+ },
+ "src/cli/py/deploy/sftp_deploy_uploader.py": {
+  "Zeile über 72 Zeichen": 4,
+  "pylint line-too-long": 4,
+  "ruff E501": 4
+ },
+ "src/cli/py/deploy/sftp_lib.py": {
+  "pylint invalid-name": 6,
+  "pylint too-many-nested-blocks": 1
+ },
+ "src/cli/py/deploy/slot_switch.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint line-too-long": 1,
+  "ruff E501": 1
+ },
+ "src/cli/py/deploy/tree_uploader.py": {
+  "Zeile über 72 Zeichen": 3,
+  "pylint line-too-long": 3,
+  "ruff E501": 3
+ },
+ "src/cli/py/dev/css-watch.py": {
+  "pylint invalid-name": 1,
+  "pylint too-many-nested-blocks": 2
+ },
+ "src/cli/py/dev/process_supervisor.py": {
+  "Zeile über 72 Zeichen": 2,
+  "pylint line-too-long": 2,
+  "pylint too-many-nested-blocks": 2,
+  "ruff E501": 2
+ },
+ "src/cli/py/dev/watchers/css.py": {
+  "pylint too-many-nested-blocks": 1
+ },
+ "src/cli/py/dev/watchers/file_watcher.py": {
+  "pylint too-many-nested-blocks": 1
+ },
+ "src/cli/py/dev/watchers/twig.py": {
+  "pylint too-many-nested-blocks": 1
+ },
+ "src/cli/py/mail/smtp_lib.py": {
+  "Zeile über 72 Zeichen": 6,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 6,
+  "ruff E501": 5
+ },
+ "src/cli/py/pipeline_cfg.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint line-too-long": 1,
+  "ruff E501": 1
+ },
+ "src/cli/py/task/dispatch.py": {
+  "Zeile über 72 Zeichen": 12,
+  "pylint line-too-long": 12,
+  "ruff E501": 12,
+  "ruff I001": 1
+ },
+ "src/cli/py/task/task.py": {
+  "Zeile über 72 Zeichen": 2,
+  "pylint line-too-long": 2,
+  "ruff E501": 2,
+  "ruff UP017": 1
+ },
+ "src/cli/py/util/compose_runner.py": {
+  "Zeile über 72 Zeichen": 5,
+  "pylint line-too-long": 5,
+  "ruff E501": 5
+ },
+ "src/cli/py/util/envvar.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint line-too-long": 1,
+  "ruff E501": 1
+ },
+ "src/cli/py/util/log.py": {
+  "Zeile über 72 Zeichen": 2,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 2,
+  "ruff E501": 2,
+  "ruff UP017": 1
+ },
+ "src/cli/py/util/poll.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint line-too-long": 1,
+  "ruff E501": 1
+ },
+ "src/cli/py/util/structured_text.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint line-too-long": 1,
+  "ruff E501": 1
+ },
+ "src/resources/assets/js/contact-keep.js": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "src/resources/pipeline-config/manifest.yaml": {
+  "Zeile über 72 Zeichen": 13
+ },
+ "src/resources/project-public/index.php": {
+  "PSR1.Files.SideEffects.FoundWithSymbols": 1
+ },
+ "src/resources/schemas/deploy-history-entry.schema.json": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "tests/ci/a11y.mjs": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "tests/ci/a11y.spec.js": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "tests/ci/a11y.web-server.mjs": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "tests/ci/apache-tests.sh": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "tests/ci/external-link-check.mjs": {
+  "Zeile über 72 Zeichen": 13
+ },
+ "tests/ci/external-link-check.spec.js": {
+  "Zeile über 72 Zeichen": 11
+ },
+ "tests/ci/link-collector.mjs": {
+  "Zeile über 72 Zeichen": 22
+ },
+ "tests/ci/link-collector.spec.js": {
+  "Zeile über 72 Zeichen": 12
+ },
+ "tests/ci/links.spec.js": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "tests/ci/mailpit.py": {
+  "Zeile über 72 Zeichen": 5
+ },
+ "tests/ci/readme-dev-user-flow.sh": {
+  "Zeile über 72 Zeichen": 5
+ },
+ "tests/ci/smoke.spec.js": {
+  "Zeile über 72 Zeichen": 5
+ },
+ "tests/ci/smtp-smoke.py": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "tests/ci/token_smoke.py": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "tests/consumer/ConsumerCliTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/consumer/ConsumerConfigTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 1,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 2
+ },
+ "tests/consumer/ConsumerDeployBundleTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 4,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 4
+ },
+ "tests/consumer/ConsumerFrontControllerTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/consumer/ConsumerServerTestCase.php": {
+  "Generic.Files.LineLength.MaxExceeded": 2,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 3
+ },
+ "tests/consumer/ConsumerTestCase.php": {
+  "Generic.Files.LineLength.MaxExceeded": 2,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 4
+ },
+ "tests/js/contact-keep.test.mjs": {
+  "Zeile über 72 Zeichen": 9
+ },
+ "tests/php/BaseSchemaValidatorTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 7,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "PSR12.Classes.AnonClassDeclaration.SpaceAfterKeyword": 1,
+  "Zeile über 72 Zeichen": 7
+ },
+ "tests/php/CliCommandDefinitionTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 8,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 8
+ },
+ "tests/php/CliContextTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 1,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 2,
+  "phpstan function.impossibleType": 1
+ },
+ "tests/php/ConfigCommandTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 5,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 5,
+  "phpstan missingType.iterableValue": 1
+ },
+ "tests/php/ConfigInitWriterTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 8,
+  "Zeile über 72 Zeichen": 8
+ },
+ "tests/php/Feature/BuildArtifactContractFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Feature/BuildPlanFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 1,
+  "phpstan class.notFound": 3
+ },
+ "tests/php/Feature/BuildPlanWatchFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Feature/CaptchaFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 5,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 5
+ },
+ "tests/php/Feature/CliStderrMessagesTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Feature/CommandBuilderFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 1,
+  "phpstan class.notFound": 5
+ },
+ "tests/php/Feature/ContactBuildFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Feature/ContactFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 1,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 1,
+  "phpstan class.notFound": 4
+ },
+ "tests/php/Feature/ContactFormSchemaFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "phpstan missingType.generics": 1
+ },
+ "tests/php/Feature/ContactHtmlBuildFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "phpstan missingType.iterableValue": 1
+ },
+ "tests/php/Feature/ContactHtmlFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Feature/ContactRouteFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 1,
+  "phpstan class.notFound": 2,
+  "phpstan missingType.generics": 1
+ },
+ "tests/php/Feature/ErrorHandlerFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 2,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 3
+ },
+ "tests/php/Feature/FeatureTestCase.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "PSR1.Files.SideEffects.FoundWithSymbols": 1,
+  "phpstan class.notFound": 2
+ },
+ "tests/php/Feature/LangResolutionFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 5,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 5
+ },
+ "tests/php/Feature/PageDeliveryFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 10,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 10,
+  "phpstan missingType.generics": 1,
+  "phpstan missingType.iterableValue": 1
+ },
+ "tests/php/Feature/PublishCommandFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 6,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 6
+ },
+ "tests/php/Feature/PublishFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 17,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 18,
+  "phpstan missingType.generics": 1
+ },
+ "tests/php/Feature/RuntimeHtmlBuildFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Feature/RuntimeHtmlFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Feature/SeparateRootsFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Feature/SetupTemplateNodeFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Feature/SiteDefinitionFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 10,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 11,
+  "phpstan missingType.iterableValue": 12
+ },
+ "tests/php/Feature/SiteModuleFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 2,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 3
+ },
+ "tests/php/Feature/TemplateRootFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Feature/TestvorlageFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Feature/TestvorlageRuntimeModuleFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 3,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 3,
+  "phpstan missingType.generics": 1
+ },
+ "tests/php/Feature/fixtures/contact-html/form.html": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "tests/php/Feature/fixtures/tokens/demo.json": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "tests/php/I18nResourceTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 2,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 2
+ },
+ "tests/php/PipelineCommandConfigTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 16,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 2,
+  "PSR1.Classes.ClassDeclaration.MultipleClasses": 1,
+  "Zeile über 72 Zeichen": 16,
+  "phpstan arguments.count": 1
+ },
+ "tests/php/PythonRunnerTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/RuntimePackageTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/SampleContentCopierTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 2,
+  "Zeile über 72 Zeichen": 2
+ },
+ "tests/php/Setup/ProjectPublicFilesTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 3,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 3
+ },
+ "tests/php/Setup/SetupRootsTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/Site/StaticAssetCopierTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/StartCommandPortTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/TemplateCssScriptTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/TemplateDepsTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/TemplateRootCommandTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/TemplateRootTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "tests/php/TokenCommandTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 27,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 27
+ },
+ "tests/py/test_ci_certs.py": {
+  "pylint invalid-name": 1
+ },
+ "tests/py/test_ci_demo_sites.py": {
+  "pylint invalid-name": 11
+ },
+ "tests/py/test_ci_log_filter.py": {
+  "Zeile über 72 Zeichen": 4,
+  "pylint invalid-name": 3,
+  "pylint line-too-long": 4,
+  "ruff E501": 4,
+  "ruff I001": 1
+ },
+ "tests/py/test_ci_public_test_files.py": {
+  "pylint invalid-name": 4
+ },
+ "tests/py/test_ci_publish_site_name.py": {
+  "pylint invalid-name": 2
+ },
+ "tests/py/test_ci_runner.py": {
+  "pylint invalid-name": 8
+ },
+ "tests/py/test_contact_smoke.py": {
+  "pylint invalid-name": 2
+ },
+ "tests/py/test_content_sftp_upload.py": {
+  "Zeile über 72 Zeichen": 8,
+  "pylint invalid-name": 2,
+  "pylint line-too-long": 8,
+  "ruff E501": 8,
+  "ruff F401": 1,
+  "ruff SIM117": 1
+ },
+ "tests/py/test_content_tree.py": {
+  "Zeile über 72 Zeichen": 2,
+  "pylint line-too-long": 2,
+  "ruff E501": 2,
+  "ruff I001": 1
+ },
+ "tests/py/test_deploy_machine.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint invalid-name": 36,
+  "pylint line-too-long": 1,
+  "ruff ARG002": 9,
+  "ruff E501": 1
+ },
+ "tests/py/test_deploy_machine_stateful.py": {
+  "pylint too-many-return-statements": 1,
+  "ruff ARG002": 6
+ },
+ "tests/py/test_dev_file_watcher.py": {
+  "pylint invalid-name": 2
+ },
+ "tests/py/test_dev_template_root.py": {
+  "pylint invalid-name": 8,
+  "pylint too-many-locals": 1
+ },
+ "tests/py/test_entwurf_doc.py": {
+  "pylint invalid-name": 1,
+  "pylint too-many-return-statements": 1
+ },
+ "tests/py/test_envvar.py": {
+  "Zeile über 72 Zeichen": 5,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 5,
+  "ruff E501": 5,
+  "ruff I001": 1,
+  "ruff SIM117": 3
+ },
+ "tests/py/test_logger.py": {
+  "Zeile über 72 Zeichen": 1,
+  "pylint invalid-name": 12,
+  "pylint line-too-long": 1,
+  "ruff E501": 1
+ },
+ "tests/py/test_publish.py": {
+  "Zeile über 72 Zeichen": 13,
+  "pylint invalid-name": 9,
+  "pylint line-too-long": 13,
+  "ruff ARG005": 17,
+  "ruff E501": 13,
+  "ruff SIM117": 4
+ },
+ "tests/py/test_publish_smoke.py": {
+  "pylint invalid-name": 4
+ },
+ "tests/py/test_reset_contact_get_ratelimit.py": {
+  "pylint invalid-name": 1
+ },
+ "tests/py/test_roots.py": {
+  "pylint invalid-name": 2
+ },
+ "tests/py/test_sftp_deploy.py": {
+  "Zeile über 72 Zeichen": 3,
+  "pylint invalid-name": 6,
+  "pylint line-too-long": 3,
+  "ruff E501": 1,
+  "ruff I001": 1,
+  "ruff SIM117": 1
+ },
+ "tests/py/test_sftp_recovery_matrix.py": {
+  "Zeile über 72 Zeichen": 2,
+  "pylint invalid-name": 4,
+  "pylint line-too-long": 2,
+  "ruff I001": 1
+ },
+ "tests/py/test_sftp_shell.py": {
+  "pylint invalid-name": 1
+ },
+ "tests/py/test_sftp_tree_uploader.py": {
+  "Zeile über 72 Zeichen": 5,
+  "pylint invalid-name": 3,
+  "pylint line-too-long": 5,
+  "ruff E501": 4
+ },
+ "tests/py/test_site_paths.py": {
+  "pylint invalid-name": 2
+ },
+ "tests/py/test_site_wrapper.py": {
+  "pylint invalid-name": 1
+ },
+ "tests/py/test_slot_store.py": {
+  "pylint invalid-name": 1
+ },
+ "tests/py/test_task_dispatch.py": {
+  "Zeile über 72 Zeichen": 37,
+  "pylint invalid-name": 2,
+  "pylint line-too-long": 37,
+  "ruff ARG005": 1,
+  "ruff E501": 33,
+  "ruff I001": 2,
+  "ruff RET504": 1,
+  "ruff SIM117": 6
+ },
+ "tests/py/test_template_boundary.py": {
+  "pylint invalid-name": 2
+ },
+ "tests/py/test_template_deps.py": {
+  "pylint invalid-name": 3
+ },
+ "tests/py/test_template_slot_apache.py": {
+  "Zeile über 72 Zeichen": 11,
+  "pylint invalid-name": 7,
+  "pylint line-too-long": 11,
+  "pylint too-many-nested-blocks": 1,
+  "ruff E501": 11
+ },
+ "tests/py/test_token_smoke.py": {
+  "Zeile über 72 Zeichen": 3,
+  "pylint invalid-name": 1,
+  "pylint line-too-long": 3,
+  "ruff E501": 3
+ },
+ "tests/py/test_vendor_sentinel.py": {
+  "Zeile über 72 Zeichen": 4,
+  "pylint invalid-name": 3,
+  "pylint line-too-long": 4,
+  "ruff E501": 4,
+  "ruff I001": 2
+ },
+ "tests/py/test_verify_artifact.py": {
+  "Zeile über 72 Zeichen": 2,
+  "pylint invalid-name": 3,
+  "pylint line-too-long": 2,
+  "ruff E501": 2
+ },
+ "tests/py/test_web_checks.py": {
+  "pylint invalid-name": 8
+ },
+ "tests/vorlage/php/Runtime/EchoModule.php": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "tests/vorlage/php/Runtime/EchoTaskHandler.php": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "tests/vorlage/templates/rahmen.html.twig": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "tools/lint-python.py": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/handwerk/HERKUNFT.md": {
+  "Zeile über 72 Zeichen": 9
+ },
+ "vorlagen/handwerk/LICENSE": {
+  "Zeile über 72 Zeichen": 9
+ },
+ "vorlagen/handwerk/build.mjs": {
+  "Zeile über 72 Zeichen": 26
+ },
+ "vorlagen/handwerk/build/build-plan.yaml": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/handwerk/build/contact-form.yaml": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/handwerk/build/schemas/leistungen.schema.json": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/handwerk/build/schemas/werkstueck.schema.json": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/handwerk/build/site.yaml": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/handwerk/contact/contact.yaml": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/handwerk/demo-site/dev.yaml": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/handwerk/demo-site/preview.yaml": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "vorlagen/handwerk/fixtures/leistungen.yaml": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/handwerk/fixtures/oeffnungszeiten.yaml": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/handwerk/fixtures/start.yaml": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/handwerk/fixtures/werkstuecke/bilder/halbschuh-absatz.svg": {
+  "Zeile über 72 Zeichen": 9
+ },
+ "vorlagen/handwerk/fixtures/werkstuecke/bilder/sneaker-sohle.svg": {
+  "Zeile über 72 Zeichen": 8
+ },
+ "vorlagen/handwerk/fixtures/werkstuecke/bilder/stiefel-reissverschluss.svg": {
+  "Zeile über 72 Zeichen": 8
+ },
+ "vorlagen/handwerk/fixtures/werkstuecke/halbschuh-absatz.yaml": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/handwerk/fixtures/werkstuecke/sneaker-sohle.yaml": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/handwerk/fixtures/werkstuecke/stiefel-reissverschluss.yaml": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/handwerk/src/assets/scripts/lenisSmoothScroll.js": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/handwerk/src/assets/styles/global.css": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "vorlagen/handwerk/src/components/Meta.astro": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/handwerk/src/components/ThemeIcon.astro": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/handwerk/src/components/sections/landing/HeroSection.astro": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "vorlagen/handwerk/src/components/sections/navbar&footer/FooterSection.astro": {
+  "Zeile über 72 Zeichen": 5
+ },
+ "vorlagen/handwerk/src/components/sections/navbar&footer/Navbar.astro": {
+  "Zeile über 72 Zeichen": 9
+ },
+ "vorlagen/handwerk/src/components/sections/services/HighlightsSection.astro": {
+  "Zeile über 72 Zeichen": 7
+ },
+ "vorlagen/handwerk/src/components/sections/services/ServicesSection.astro": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/handwerk/src/components/sections/work/WorkSection.astro": {
+  "Zeile über 72 Zeichen": 8
+ },
+ "vorlagen/handwerk/src/components/ui/buttons/NavbarToggle.astro": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "vorlagen/handwerk/src/components/ui/icons/icons.ts": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/handwerk/src/components/ui/links/NavLink.astro": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/handwerk/src/copy/de.ts": {
+  "Zeile über 72 Zeichen": 5
+ },
+ "vorlagen/handwerk/src/copy/en.ts": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/handwerk/src/copy/index.ts": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "vorlagen/handwerk/src/env.d.ts": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/handwerk/src/layouts/MainLayout.astro": {
+  "Zeile über 72 Zeichen": 8
+ },
+ "vorlagen/handwerk/src/lib/format.ts": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/handwerk/src/pages/[lang]/fehler.astro": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/handwerk/src/pages/[lang]/index.astro": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/handwerk/src/pages/[lang]/kontakt/gesendet.astro": {
+  "Zeile über 72 Zeichen": 6
+ },
+ "vorlagen/handwerk/src/pages/[lang]/kontakt/index.astro": {
+  "Zeile über 72 Zeichen": 17
+ },
+ "vorlagen/handwerk/src/pages/[lang]/leistungen.astro": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/handwerk/src/pages/[lang]/nicht-gefunden.astro": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/handwerk/src/pages/[lang]/werkstuecke.astro": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/handwerk/src/pages/fehler.astro": {
+  "Zeile über 72 Zeichen": 5
+ },
+ "vorlagen/handwerk/src/pages/sprachauswahl.astro": {
+  "Zeile über 72 Zeichen": 5
+ },
+ "vorlagen/handwerk/tests/Build/HandwerkBuildPlanTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/handwerk/tests/Feature/HandwerkRuntimeFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/handwerk/tests/Feature/HandwerkTemplateFolderFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/handwerk/tests/bootstrap.php": {
+  "PSR1.Files.SideEffects.FoundWithSymbols": 1
+ },
+ "vorlagen/karriere/build/assets/css/cv/base.css": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/build/assets/css/cv/entry.css": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/karriere/build/assets/css/site.css": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/karriere/build/assets/js/cv/tag-breite.js": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/build/contact-form.yaml": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/build/labels.json": {
+  "Zeile über 72 Zeichen": 18
+ },
+ "vorlagen/karriere/build/schemas/blog-post.schema.json": {
+  "Zeile über 72 Zeichen": 5
+ },
+ "vorlagen/karriere/build/schemas/common.schema.json": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/karriere/build/schemas/contact.schema.json": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/build/schemas/error-entry.schema.json": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/build/schemas/home.schema.json": {
+  "Zeile über 72 Zeichen": 5
+ },
+ "vorlagen/karriere/build/schemas/labels.schema.json": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/build/schemas/lang-select.schema.json": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "vorlagen/karriere/build/schemas/lebenslauf.schema.json": {
+  "Zeile über 72 Zeichen": 19
+ },
+ "vorlagen/karriere/build/schemas/site.schema.json": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/karriere/build/site.yaml": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/contact/contact.yaml": {
+  "Zeile über 72 Zeichen": 7
+ },
+ "vorlagen/karriere/error/token-invalid.yaml": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/karriere/fixtures/blog/blog-beispiel.yaml": {
+  "Zeile über 72 Zeichen": 6
+ },
+ "vorlagen/karriere/fixtures/blog/blog-captcha-session.yaml": {
+  "Zeile über 72 Zeichen": 8
+ },
+ "vorlagen/karriere/fixtures/blog/blog-schema-validierung.yaml": {
+  "Zeile über 72 Zeichen": 12
+ },
+ "vorlagen/karriere/fixtures/home/home.yaml": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "vorlagen/karriere/fixtures/lebenslauf/daten-demo.yaml": {
+  "Zeile über 72 Zeichen": 76
+ },
+ "vorlagen/karriere/fixtures/site/site.yaml": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "vorlagen/karriere/php/Contact/ContactContent.php": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/php/Cv/CvContent.php": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/php/Cv/CvViewModelBuilder.php": {
+  "Zeile über 72 Zeichen": 7
+ },
+ "vorlagen/karriere/php/Site/BlogIndexRenderer.php": {
+  "Zeile über 72 Zeichen": 5
+ },
+ "vorlagen/karriere/php/Site/BlogPostRenderer.php": {
+  "Zeile über 72 Zeichen": 6
+ },
+ "vorlagen/karriere/php/Site/BlogRendererBase.php": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "vorlagen/karriere/php/Site/ContactContentRenderer.php": {
+  "Zeile über 72 Zeichen": 12
+ },
+ "vorlagen/karriere/php/Site/CvContentRenderer.php": {
+  "Zeile über 72 Zeichen": 32
+ },
+ "vorlagen/karriere/php/Site/ErrorRenderer.php": {
+  "Zeile über 72 Zeichen": 9
+ },
+ "vorlagen/karriere/php/Site/HomeContentRenderer.php": {
+  "Zeile über 72 Zeichen": 7
+ },
+ "vorlagen/karriere/php/Site/LangSelectRenderer.php": {
+  "Zeile über 72 Zeichen": 5
+ },
+ "vorlagen/karriere/php/Site/SiteFooterRenderer.php": {
+  "Zeile über 72 Zeichen": 12
+ },
+ "vorlagen/karriere/php/Site/SiteHeaderRenderer.php": {
+  "Zeile über 72 Zeichen": 6
+ },
+ "vorlagen/karriere/templates/blog_index.html.twig": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/templates/blog_post.html.twig": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/templates/components/cv/entry.html.twig": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/karriere/templates/components/cv/entry_header.html.twig": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/templates/components/cv/lib.html.twig": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/karriere/templates/components/cv/view.html.twig": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/templates/components/site/contact-form.html.twig": {
+  "Zeile über 72 Zeichen": 3
+ },
+ "vorlagen/karriere/templates/components/site/footer.html.twig": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/templates/components/site/form.html.twig": {
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/karriere/templates/components/site/header.html.twig": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/karriere/templates/components/site/lang-select-message.html.twig": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/templates/contact.html.twig": {
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/karriere/templates/cv_layout.html.twig": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/templates/error.html.twig": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/templates/home.html.twig": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "vorlagen/karriere/tests/BlogIndexRendererTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 4,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 4
+ },
+ "vorlagen/karriere/tests/Contact/KarriereContactTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/karriere/tests/CvContentRendererTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 37,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 37
+ },
+ "vorlagen/karriere/tests/DemoSiteNameTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 2,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/karriere/tests/Feature/BlogFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 10,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 10
+ },
+ "vorlagen/karriere/tests/Feature/CommandContentFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/karriere/tests/Feature/CvBuildCommandFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 35,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 35
+ },
+ "vorlagen/karriere/tests/Feature/CvFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 23,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 23
+ },
+ "vorlagen/karriere/tests/Feature/FeatureTestCase.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/karriere/tests/Feature/HomeFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 7,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "PSR2.Classes.ClassDeclaration.CloseBraceAfterBody": 1,
+  "Zeile über 72 Zeichen": 7
+ },
+ "vorlagen/karriere/tests/Feature/KarriereContactBuildFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/karriere/tests/Feature/KarriereContactFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/karriere/tests/Feature/KarriereContactRouteFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/karriere/tests/Feature/KarriereLangSelectFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/karriere/tests/Feature/KarriereSiteDefinitionFeatureTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 2,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/karriere/tests/Feature/PageComparisonFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/karriere/tests/Feature/SiteHeaderPipelineFeatureTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/karriere/tests/KarriereI18nResourceTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 3,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 3
+ },
+ "vorlagen/karriere/tests/LabelsValidatorTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/karriere/tests/LebenslaufSchemaTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 2,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 2
+ },
+ "vorlagen/karriere/tests/MarkdownContentRendererTest.php": {
+  "Generic.Files.LineLength.MaxExceeded": 10,
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1,
+  "Zeile über 72 Zeichen": 10
+ },
+ "vorlagen/karriere/tests/SiteHeaderRendererTest.php": {
+  "PSR1.Classes.ClassDeclaration.MissingNamespace": 1
+ },
+ "vorlagen/karriere/tests/bootstrap.php": {
+  "PSR1.Files.SideEffects.FoundWithSymbols": 1
+ }
+}

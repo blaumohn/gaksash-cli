@@ -13,6 +13,6 @@ if (!is_dir($dir)) {
 }
 file_put_contents(
     $dir . '/argv.json',
-    json_encode(['cwd' => getcwd(), 'argv' => $argv])
+    json_encode(['cwd' => getcwd(), 'argv' => $_SERVER['argv']])
 );
 exit(0);

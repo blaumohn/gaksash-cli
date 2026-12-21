@@ -15,6 +15,7 @@ SKIPPED_DIRS = {
 
 SKIPPED_FILES = {
     "composer.lock",
+    "lint-baseline.json",
     "package-lock.json",
 }
 

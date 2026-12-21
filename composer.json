@@ -82,6 +82,10 @@
       "@lint:css",
       "@lint:readme"
     ],
+    "lint:neu": [
+      "Composer\\Config::disableProcessTimeout",
+      ".venv/bin/python tools/lint-baseline.py"
+    ],
     "lint:php": [
       "@lint:phpcs",
       "@lint:phpstan"

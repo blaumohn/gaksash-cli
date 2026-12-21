@@ -12,5 +12,5 @@ parameters:
     excludePaths:
         analyse:
             - vendor
-            - var
+            - var (?)
     reportUnmatchedIgnoredErrors: true

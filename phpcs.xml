@@ -8,8 +8,8 @@
     <file>vorlagen/karriere/tests</file>
     <file>vorlagen/handwerk/tests</file>
 
-    <exclude-pattern>vendor/*</exclude-pattern>
-    <exclude-pattern>var/*</exclude-pattern>
+    <exclude-pattern type="relative">vendor/*</exclude-pattern>
+    <exclude-pattern type="relative">var/*</exclude-pattern>
 
     <arg name="extensions" value="php"/>
     <arg name="colors"/>

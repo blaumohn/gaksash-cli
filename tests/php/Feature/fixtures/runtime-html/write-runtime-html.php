@@ -26,8 +26,9 @@
 
 declare(strict_types=1);
 
-$sourceDir = rtrim($argv[1] ?? '', '/');
-$contactDir = rtrim($argv[2] ?? '', '/');
+$args = $_SERVER['argv'];
+$sourceDir = rtrim($args[1] ?? '', '/');
+$contactDir = rtrim($args[2] ?? '', '/');
 if (!is_dir($sourceDir) || !is_dir($contactDir)) {
     fwrite(STDERR, "Quellordner fehlen: {$sourceDir} {$contactDir}\n");
     exit(2);
@@ -37,7 +38,7 @@ $drop = [];
 $replace = [];
 $allLangs = null;
 $langSelectFile = 'lang-select.html';
-foreach (array_slice($argv, 3) as $option) {
+foreach (array_slice($args, 3) as $option) {
     [$name, $value] = explode('=', $option, 2) + [1 => ''];
     if ($name === '--drop') {
         $drop[] = $value;
