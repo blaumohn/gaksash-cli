@@ -20,12 +20,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from tests.py.template_app import write_offline_composer
+from tests.py.template_app import write_offline_composer, write_public
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = "vorlage"
 APP_COPY = [
-    "src", "bin", "scripts", "public",
+    "src", "bin", "scripts",
     "postcss.config.cjs",
 ]
 SLOT_VAR = [
@@ -62,6 +62,7 @@ def copy_app(app):
             )
         else:
             shutil.copy2(source, app / name)
+    write_public(app)
     (app / "vendor").symlink_to(ROOT / "vendor")
     write_offline_composer(app)
     # Node-Werkzeug der Paketwurzel für den CSS-Build, ohne npm ci.
@@ -190,7 +191,12 @@ class TemplateRuntimeBundleTest(unittest.TestCase):
         self.assertEqual([], list(self.app.glob(".vendor-buendel-*")))
 
     def test_failed_install_stops_bundling(self):
-        """Ohne lesbare composer.lock entsteht kein Bündel."""
+        """Ohne lesbare composer.lock entsteht kein Bündel.
+
+        Die Meldung steht auf stderr, auch wenn eine php.ini
+        display_errors=1 setzt und das Log ausschaltet (PHP schriebe
+        sie sonst auf stdout).
+        """
         lock = self.app / "composer.lock"
         content = lock.read_bytes()
         self.addCleanup(lock.write_bytes, content)
@@ -198,27 +204,42 @@ class TemplateRuntimeBundleTest(unittest.TestCase):
             "fehlt": (None, "composer.lock fehlt"),
             "kaputt": (b"{", "Syntax error"),
         }
-        for name, (body, message) in cases.items():
-            with self.subTest(name):
-                lock.unlink(missing_ok=True)
-                if body is not None:
-                    lock.write_bytes(body)
+        for env_name, env in self._php_envs().items():
+            for name, (body, message) in cases.items():
+                with self.subTest(env=env_name, fall=name):
+                    lock.unlink(missing_ok=True)
+                    if body is not None:
+                        lock.write_bytes(body)
 
-                result = subprocess.run(
-                    ["bash", "-c",
-                     'set -e; . scripts/pipeline_lib.sh; '
-                     'prepare_deploy "$1"; echo weiter',
-                     "_", str(self.tmp / "abbruch")],
-                    cwd=self.app, capture_output=True, text=True,
-                    check=False,
-                )
+                    result = self._prepare_deploy(env)
 
-                self.assertNotEqual(0, result.returncode)
-                self.assertNotIn("weiter", result.stdout)
-                self.assertIn(message, result.stdout + result.stderr)
-                self.assertEqual(
-                    [], list(self.app.glob(".vendor-buendel-*"))
-                )
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertNotIn("weiter", result.stdout)
+                    self.assertIn(message, result.stderr)
+                    self.assertEqual(
+                        [], list(self.app.glob(".vendor-buendel-*"))
+                    )
+
+    def _php_envs(self):
+        """Umgebung ohne Eingriff und mit display_errors=1."""
+        ini_dir = self.tmp / "ini"
+        ini_dir.mkdir(exist_ok=True)
+        (ini_dir / "display.ini").write_text(
+            "display_errors=1\nlog_errors=0\n", encoding="utf-8"
+        )
+        # Der Doppelpunkt behält die Standardordner.
+        displaying = {**os.environ, "PHP_INI_SCAN_DIR": f":{ini_dir}"}
+        return {"standard": None, "display_errors=1": displaying}
+
+    def _prepare_deploy(self, env):
+        return subprocess.run(
+            ["bash", "-c",
+             'set -e; . scripts/pipeline_lib.sh; '
+             'prepare_deploy "$1"; echo weiter',
+             "_", str(self.tmp / "abbruch")],
+            cwd=self.app, env=env, capture_output=True,
+            text=True, check=False,
+        )
 
     def test_bundle_answers_home(self):
         port = self._start_server()

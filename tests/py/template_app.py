@@ -22,7 +22,6 @@ APP_COPY = [
     "src",
     "bin",
     "scripts",
-    "public",
     "composer.json",
     "package.json",
     "postcss.config.cjs",
@@ -60,6 +59,7 @@ def make_app(base, template, local_yaml=None):
             _copy_dir(name, app)
         else:
             shutil.copy2(source, target)
+    write_public(app)
     for name in LINKS:
         (app / name).symlink_to(ROOT / name)
     _add_data(app, template)
@@ -78,7 +78,7 @@ def make_project(base, template, local_yaml):
     """
     project = Path(base) / "projekt"
     project.mkdir()
-    _copy_dir("public", project)
+    write_public(project)
     probe = project / "public" / PROBE_NAME
     probe.write_text(PROBE_TEXT, encoding="utf-8")
     shutil.copy2(ROOT / "postcss.config.cjs", project)
@@ -90,18 +90,40 @@ def make_project(base, template, local_yaml):
 
 
 def _copy_dir(name, root):
-    """Ordner name des Repos nach root kopieren.
-
-    css/js nur in public/ auslassen (Build-Ausgabe); das
-    Gerüst-Skript unter src/resources/assets/js bleibt.
-    """
-    skipped = ("css", "js") if name == "public" else ()
+    """Ordner name des Repos nach root kopieren."""
     shutil.copytree(
         ROOT / name,
         root / name,
         symlinks=True,
-        ignore=shutil.ignore_patterns("__pycache__", *skipped),
+        ignore=shutil.ignore_patterns("__pycache__"),
     )
+
+
+def write_public(root):
+    """public/ unter root mit index.php und .htaccess.
+
+    Das Repo versioniert public/ nicht; setup und build erzeugen es
+    mit ProjectPublicFiles. Die Hilfe ruft dieselbe Klasse auf, also
+    gleicher Inhalt samt eingesetztem Laufzeit-Paket.
+    """
+    result = subprocess.run(
+        [
+            "php",
+            "-r",
+            PUBLIC_PHP,
+            str(ROOT / "vendor" / "autoload.php"),
+            str(ROOT),
+            str(root),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"public/ unter {root} nicht erzeugt "
+            f"({result.returncode}):\n{result.stdout}\n{result.stderr}"
+        )
 
 
 def _add_data(root, template):
@@ -145,6 +167,11 @@ def write_offline_composer(app):
         package["transport-options"] = {"symlink": False}
     (app / "composer.lock").write_text(json.dumps(lock), "utf-8")
 
+
+PUBLIC_PHP = r"""
+require $argv[1];
+(new App\Cli\Setup\ProjectPublicFiles($argv[2], $argv[3]))->write();
+"""
 
 TEMPLATE_ROOT_ERROR = r"""
 require $argv[1];

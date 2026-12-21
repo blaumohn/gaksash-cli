@@ -26,7 +26,9 @@ apply_run_user() {
 
 configure_php_errors() {
   local ini_dir
-  ini_dir="$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')"
+  ini_dir="$(
+    php -d display_errors=stderr -r 'echo PHP_CONFIG_FILE_SCAN_DIR;'
+  )"
   printf 'log_errors = On\nerror_log = /dev/stderr\n' \
     > "${ini_dir}/99-task-errors.ini"
 }

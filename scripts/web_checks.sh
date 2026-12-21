@@ -78,7 +78,7 @@ compiled_config_value() {
 
   # PHP-Code in einfachen Anführungszeichen: $ gehört PHP, nicht der Shell.
   # shellcheck disable=SC2016
-  php -r '
+  php -d display_errors=stderr -r '
     $data = json_decode((string) file_get_contents($argv[1]), true);
     $value = $data["values"][$argv[2]] ?? "";
     if (!is_scalar($value) || (string) $value === "") {
@@ -118,10 +118,12 @@ with_dev_server() {
 free_local_port() {
   # PHP-Code: $-Variablen gehören PHP, nicht der Shell.
   # shellcheck disable=SC2016
-  php -r '$s = stream_socket_server("tcp://127.0.0.1:0");
+  php -d display_errors=stderr -r '
+    $s = stream_socket_server("tcp://127.0.0.1:0");
     $n = stream_socket_get_name($s, false);
     fclose($s);
-    echo substr($n, strrpos($n, ":") + 1), "\n";'
+    echo substr($n, strrpos($n, ":") + 1), "\n";
+  '
 }
 
 start_php_server() {

@@ -119,6 +119,22 @@ class CiPublicTestFilesTest(unittest.TestCase):
                 marker, artifact_file.read_text(encoding="utf-8")
             )
 
+    def test_setup_ohne_public_legt_ordner_an(self):
+        for name, (rel_path, marker) in CASES.items():
+            with self.subTest(name=name):
+                shutil.rmtree(self.repo / "public", ignore_errors=True)
+                self.assertFalse((self.repo / "public").exists())
+
+                result = self.run_setup(name)
+
+                self.assertEqual(
+                    result.returncode, 0, result.stdout + result.stderr
+                )
+                self.assertIn(
+                    marker,
+                    (self.repo / rel_path).read_text(encoding="utf-8"),
+                )
+
     def test_testdateien_bleiben_von_gitignore_ignoriert(self):
         for rel_path, _ in CASES.values():
             with self.subTest(path=rel_path):

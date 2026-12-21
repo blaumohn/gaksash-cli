@@ -158,6 +158,7 @@ run_token_smoke() {
 # (scripts/pipeline_lib.sh, prepare_deploy_dir, cp -a public). Gleicher
 # Weg wie setup_push_deploy_test.
 setup_rollback_test() {
+  mkdir -p public
   printf 'rollback-sentinel\n' > public/rollback-sentinel.html
 }
 
@@ -177,6 +178,7 @@ run_rollback_checks() {
 # (scripts/pipeline_lib.sh, prepare_deploy_dir, cp -a public); der
 # Deploy liest kein git.
 setup_push_deploy_test() {
+  mkdir -p public
   printf '<!-- ci-diff-test -->\n' > public/ci-diff-test.html
 }
 

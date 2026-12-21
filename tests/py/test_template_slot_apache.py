@@ -29,7 +29,10 @@ from cli.py.deploy.sftp_deploy_uploader import (  # noqa: E402
     SftpDeployUploader,
 )
 from tests.py.ports import free_port  # noqa: E402
-from tests.py.template_app import write_offline_composer  # noqa: E402
+from tests.py.template_app import (  # noqa: E402
+    write_offline_composer,
+    write_public,
+)
 
 # Alle Tests des Moduls laufen in der CI im Dienst apache-test.
 pytestmark = pytest.mark.apache
@@ -40,7 +43,7 @@ TEMPLATE = "vorlagen/zweite-wurzel"
 PROBE = "probe-84448.txt"
 PROBE_BYTES = b"Gegenprobe 84448: nicht gesperrt\n"
 APP_COPY = [
-    "src", "bin", "scripts", "public",
+    "src", "bin", "scripts",
 ]
 # Testvorlage und Testinstanz des Gerüsts.
 TEST_TEMPLATE = ROOT / "tests" / "vorlage"
@@ -62,14 +65,13 @@ def copy_app(app):
         source = ROOT / name
         target = app / name
         if source.is_dir():
-            # css/js nur in public/ auslassen (Build-Ausgabe).
-            skipped = ("css", "js") if name == "public" else ()
             shutil.copytree(
                 source, target, symlinks=True,
-                ignore=shutil.ignore_patterns("__pycache__", *skipped),
+                ignore=shutil.ignore_patterns("__pycache__"),
             )
         else:
             shutil.copy2(source, target)
+    write_public(app)
     (app / "vendor").symlink_to(ROOT / "vendor")
     write_offline_composer(app)
     # Pipeline-Dateien der Testinstanz (TEMPLATE_PATH dort: vorlage).
