@@ -52,6 +52,7 @@ class PrePushHookTest(unittest.TestCase):
         self.log.touch()
         self.env = self.make_env()
         self.make_repos()
+        self.git_dir = self.main / ".git"
 
     def make_env(self):
         stubs = self.tmp / "stubs"
@@ -134,7 +135,7 @@ class PrePushHookTest(unittest.TestCase):
         self.assertEqual(len(STEPS), len(rows), rows)
         clone = Path(rows[0][0])
         self.assertNotIn(clone, (self.main, self.tmp / "wt"))
-        self.assertEqual(self.work_tmp, clone.parent.parent)
+        self.assertEqual(self.git_dir, clone.parent.parent)
         for (cwd, head, call), step in zip(rows, STEPS, strict=True):
             self.assertEqual(clone, Path(cwd))
             self.assertEqual(commit, head)
@@ -197,6 +198,22 @@ class PrePushHookTest(unittest.TestCase):
 
     def assert_clone_removed(self):
         self.assertEqual([], list(self.work_tmp.iterdir()))
+        self.assertEqual([], list(self.git_dir.glob("pre-push-*")))
+
+    def test_klon_liegt_unter_git_verzeichnis(self):
+        result = self.push(self.main, "b")
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        clone = Path(self.calls()[0][0])
+        self.assertTrue(clone.is_relative_to(self.git_dir), clone)
+        self.assertFalse(clone.is_relative_to(self.work_tmp), clone)
+        self.assert_clone_removed()
+
+    def test_klon_weg_nach_gescheiterter_pruefung(self):
+        result = self.push(self.main, "b", STUB_FAIL="run ci:dev")
+
+        self.assertNotEqual(0, result.returncode)
+        self.assert_clone_removed()
 
     def test_zwei_refs_ein_durchgang(self):
         result = self.push(self.main, "b:x", "b:y")

@@ -1,7 +1,8 @@
 #!/bin/sh
 # shellcheck shell=sh
 # Pre-Push-Hook: prueft den Stand, der gepusht wird, in einem
-# temporaeren Klon: lint:neu und die lokale CI-Testmatrix.
+# temporaeren Klon unter dem Git-Verzeichnis: lint:neu und die
+# lokale CI-Testmatrix.
 # Einrichtung: sh scripts/install-hooks.sh
 set -eu
 
@@ -15,7 +16,8 @@ cleanup() {
 
 main() {
     source_repo=$(find_source_repo)
-    WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pre-push-XXXXXX")
+    # Beim Repo, nicht in TMPDIR: Docker (colima) sieht /tmp nicht.
+    WORK_DIR=$(mktemp -d "$source_repo/pre-push-XXXXXX")
     trap cleanup EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM HUP
