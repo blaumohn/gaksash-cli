@@ -47,12 +47,13 @@ final class CaptchaCommand extends BasePipelinePhaseCommand
         $storage = new FileStorage();
         $lockRunner = new RuntimeLockRunner(Path::join($rootPath, 'var', 'state', 'locks'));
         $writer = new RuntimeAtomicWriter();
+        $ttl = (int) $config->get('CAPTCHA_TTL_SECONDS');
         return new CaptchaService(
             $storage,
             $lockRunner,
             $writer,
             Path::join($rootPath, 'var', 'tmp', 'captcha'),
-            $config->getInt('CAPTCHA_TTL_SECONDS', 600)
+            $ttl
         );
     }
 }
