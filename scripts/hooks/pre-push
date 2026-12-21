@@ -1,13 +1,99 @@
 #!/bin/sh
 # shellcheck shell=sh
-# Pre-Push-Hook: fuehrt die lokale CI-Testmatrix vor dem Push aus.
+# Pre-Push-Hook: prueft den Stand, der gepusht wird, in einem
+# temporaeren Klon: lint:neu und die lokale CI-Testmatrix.
 # Einrichtung: sh scripts/install-hooks.sh
 set -eu
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
-REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)
+WORK_DIR=""
+UPLOAD_PACK="git -c uploadpack.allowAnySHA1InWant=true upload-pack"
 
-cd "$REPO_ROOT"
-composer run lint
-composer run ci:dev
-composer run ci:preview
+cleanup() {
+    [ -n "$WORK_DIR" ] && rm -rf "$WORK_DIR"
+    return 0
+}
+
+main() {
+    source_repo=$(find_source_repo)
+    WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pre-push-XXXXXX")
+    trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM HUP
+    list="$WORK_DIR/refs"
+    pushed_commits >"$list"
+    # Stdin gehoert git: die Befehle lesen nichts davon.
+    while read -r commit ref; do
+        check_commit "$source_repo" "$commit" "$ref" </dev/null
+    done <"$list"
+}
+
+# Gemeinsames Git-Verzeichnis: gleich im Hauptordner und in
+# Arbeitsbaeumen, unabhaengig vom Ort des Hook-Links.
+find_source_repo() {
+    git_common=$(git rev-parse --git-common-dir)
+    CDPATH='' cd -- "$git_common" && pwd
+}
+
+# Je verschiedenem Commit die erste Zeile; geloeschte Refs
+# (Commit nur Nullen) entfallen.
+pushed_commits() {
+    awk '$2 !~ /^0+$/ && !seen[$2]++ { print $2, $1 }'
+}
+
+check_commit() {
+    source_repo="$1"
+    commit="$2"
+    ref="$3"
+    printf 'pre-push: pruefe Commit %s (Ref %s)\n' \
+        "$commit" "$ref" >&2
+    clone="$WORK_DIR/klon"
+    status=0
+    (check_in_clone "$source_repo" "$commit" "$clone") || status=$?
+    rm -rf "$clone"
+    return "$status"
+}
+
+# Eigene Funktion, weil set -e in einer Liste mit || nicht wirkt;
+# die Befehle sind deshalb mit || return verkettet.
+check_in_clone() {
+    source_repo="$1"
+    commit="$2"
+    clone="$3"
+    # git setzt GIT_DIR u. a.; im Klon darf das nicht wirken.
+    # shellcheck disable=SC2046
+    unset $(git rev-parse --local-env-vars)
+    checkout_commit "$source_repo" "$commit" "$clone" || return $?
+    cd "$clone" || return $?
+    run_checks "$clone"
+}
+
+checkout_commit() {
+    source_repo="$1"
+    commit="$2"
+    clone="$3"
+    git clone --quiet --local --no-checkout "$source_repo" "$clone" ||
+        return $?
+    git -C "$clone" checkout --quiet --detach "$commit" 2>/dev/null ||
+        fetch_and_checkout "$source_repo" "$commit" "$clone"
+}
+
+# Commit hinter keinem Branch oder Tag: gezielt holen.
+fetch_and_checkout() {
+    source_repo="$1"
+    commit="$2"
+    clone="$3"
+    git -C "$clone" fetch --quiet --upload-pack="$UPLOAD_PACK" \
+        "$source_repo" "$commit" || return $?
+    git -C "$clone" checkout --quiet --detach "$commit"
+}
+
+run_checks() {
+    clone="$1"
+    composer install || return $?
+    php "$clone/bin/cli" setup dev || return $?
+    composer run lint:neu || return $?
+    composer run ci:dev || return $?
+    composer run ci:preview
+}
+
+main
