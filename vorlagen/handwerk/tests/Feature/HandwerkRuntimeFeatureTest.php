@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+// grenze-pruefen: erlaubt AppContext, ErrorHandler (app-844.5.58)
+
 use App\Cli\CliContext;
 use App\Cli\Command\BuildCommand;
 use Gaksash\Runtime\AppContext;

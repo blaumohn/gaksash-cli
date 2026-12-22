@@ -69,9 +69,10 @@ run_pipeline() {
   reset_content_sftp_if_used
 }
 
-# Tests des Dev-Laufs: Ist das Gerüst das Wurzelpaket, seine Suite
-# (PHP, Python), die Suiten der Vorlagen und der Verbraucher-Test;
-# sonst die eigenen Tests des Projekts.
+# Tests des Dev-Laufs: Ist das Gerüst das Wurzelpaket, die Grenzprüfung
+# (composer lint:grenze), seine Suite (PHP, Python), die Suiten der
+# Vorlagen und der Verbraucher-Test; sonst die eigenen Tests des
+# Projekts.
 run_dev_test_steps() {
   if geruest_is_root_package; then
     run_geruest_suite
@@ -88,6 +89,7 @@ geruest_is_root_package() {
 }
 
 run_geruest_suite() {
+  run_step "Grenzprüfung" composer lint:grenze
   run_step "Tests Gerüst PHP" composer test:php
   run_step "Tests Gerüst Python" \
     env CI_REQUIRE_TEMPLATE_DEPS=1 composer test:python

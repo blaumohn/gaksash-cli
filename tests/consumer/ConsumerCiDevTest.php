@@ -55,6 +55,7 @@ final class ConsumerCiDevTest extends ConsumerTestCase
         self::assertSame(0, $run->getExitCode(), $output);
         foreach (
             [
+                'Grenzprüfung',
                 'Tests Gerüst',
                 'Tests Vorlagen',
                 'Verbraucher-Test',

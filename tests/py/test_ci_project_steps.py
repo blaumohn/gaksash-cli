@@ -101,7 +101,12 @@ class ProjectStepsTest(TempTestCase):
 
         result = self.steps(project)
 
-        labels = ("Tests Gerüst", "Tests Vorlagen", "Verbraucher-Test")
+        labels = (
+            "Grenzprüfung",
+            "Tests Gerüst",
+            "Tests Vorlagen",
+            "Verbraucher-Test",
+        )
         for label in labels:
             self.assertNotIn(label, result.stdout)
         self.assertNotIn("QA-Tooling", result.stdout)
@@ -116,6 +121,7 @@ class ProjectStepsTest(TempTestCase):
         ]
         self.assertEqual(
             [
+                "SCHRITT Grenzprüfung",
                 "SCHRITT Tests Gerüst PHP",
                 "SCHRITT Tests Gerüst Python",
                 "SCHRITT Tests Vorlagen",

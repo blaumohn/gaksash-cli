@@ -155,6 +155,7 @@ class DevPipelineTest(unittest.TestCase):
                 "Setup (dev)",
                 f"Setup {site} (dev)",
                 "Build (dev)",
+                "Grenzprüfung",
                 "Tests Gerüst PHP",
                 "Tests Gerüst Python",
                 "Tests Vorlagen",
@@ -176,6 +177,9 @@ class DevPipelineTest(unittest.TestCase):
         self.assertEqual(
             f"site_cli {site} build dev",
             commands[f"Build {site} (dev)"],
+        )
+        self.assertEqual(
+            "composer lint:grenze", commands["Grenzprüfung"]
         )
         self.assertEqual(
             "composer test:php", commands["Tests Gerüst PHP"]

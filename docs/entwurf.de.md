@@ -728,13 +728,15 @@ ein Ausblick.
   vorlagen/handwerk/demo-site nennt. Eine neue Demo-Site wird nur dort
   eingetragen.
 - Der Dev-Lauf richtet die Instanz und jede Demo-Site der Liste ein,
-  baut die Instanz, führt composer test und danach den Verbraucher-Test
-  (composer test:consumer, ohne Netz) aus und prüft die Instanz mit
-  HTTP-Smoke und Link-Prüfung; danach baut und prüft er jede Demo-Site
-  ebenso über scripts/site.py. Smoke- und Link-Prüfung nehmen ihre
-  Wege aus der Site-Definition der gebauten Site (build/site.yaml der
-  Vorlage aus TEMPLATE_PATH in var/config/config.json): Seiten ohne
-  Platzhalter und den Weg des Kontakt-Moduls.
+  baut die Instanz, prüft die Grenze öffentlich/intern der Laufzeit
+  (composer lint:grenze), führt composer test und danach den
+  Verbraucher-Test (composer test:consumer, ohne Netz) aus und prüft
+  die Instanz mit HTTP-Smoke und Link-Prüfung; danach baut und prüft
+  er jede Demo-Site ebenso über scripts/site.py. Smoke- und
+  Link-Prüfung nehmen ihre Wege aus der Site-Definition der gebauten
+  Site (build/site.yaml der Vorlage aus TEMPLATE_PATH in
+  var/config/config.json): Seiten ohne Platzhalter und den Weg des
+  Kontakt-Moduls.
 - Der Preview-Lauf führt zusätzlich zu den Testfällen der Instanz je
   Listeneintrag einen Testfall test-site mit CI_SITE=<Eintrag> aus: Er
   baut das Artefakt, prüft es mit Smoke- und Link-Prüfung, deployt auf
