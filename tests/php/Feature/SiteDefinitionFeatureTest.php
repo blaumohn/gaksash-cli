@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Http\SchemaValidator;
-use App\Http\SiteDefinition;
+use Gaksash\Runtime\SchemaValidator;
+use Gaksash\Runtime\SiteDefinition;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Yaml\Yaml;
 

@@ -8,7 +8,7 @@ use App\Cli\ConfigValues;
 use App\Cli\Site\BuildPlan;
 use App\Cli\Site\CommandBuilder;
 use App\Cli\Site\SiteValidateService;
-use App\Http\TemplateRoot;
+use Gaksash\Runtime\TemplateRoot;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\BufferedOutput;

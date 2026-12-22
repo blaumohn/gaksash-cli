@@ -2,9 +2,9 @@
 
 namespace Testvorlage\Runtime;
 
-use App\Http\Task\QueuedTask;
-use App\Http\Task\TaskHandler;
-use App\Http\Task\TaskResult;
+use Gaksash\Runtime\Task\QueuedTask;
+use Gaksash\Runtime\Task\TaskHandler;
+use Gaksash\Runtime\Task\TaskResult;
 
 /** Aufgabe echo: Ergebnis ist der Wert des Schlüssels argument. */
 final class EchoTaskHandler implements TaskHandler

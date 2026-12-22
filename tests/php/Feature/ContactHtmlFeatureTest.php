@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Http\Contact\ContactForm;
-use App\Http\Contact\ContactMessages;
+use Gaksash\Runtime\Contact\ContactForm;
+use Gaksash\Runtime\Contact\ContactMessages;
 use PipelineConfigSpec\PipelineConfig;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;

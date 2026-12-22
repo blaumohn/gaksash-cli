@@ -16,7 +16,8 @@ final class RuntimePackage
     private const BOOTSTRAP = 'src/Http/bootstrap.php';
 
     /**
-     * Liest nur vendor/composer/installed.php, lädt kein App\Http.
+     * Liest nur vendor/composer/installed.php, lädt nichts von
+     * Gaksash\Runtime.
      *
      * @throws \RuntimeException ohne Paket oder ohne bootstrap.php
      */

@@ -2,8 +2,8 @@
 
 namespace App\Cli\Site;
 
-use App\Http\Lang\I18nResourceInterface;
-use App\Http\Lang\LanguageProjection;
+use Gaksash\Runtime\Lang\I18nResourceInterface;
+use Gaksash\Runtime\Lang\LanguageProjection;
 
 final class LabelCatalog implements I18nResourceInterface
 {

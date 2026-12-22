@@ -4,8 +4,8 @@ namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
 use App\Cli\RuntimePackage;
-use App\Http\SiteDefinition;
-use App\Http\TemplateRoot;
+use Gaksash\Runtime\SiteDefinition;
+use Gaksash\Runtime\TemplateRoot;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
 

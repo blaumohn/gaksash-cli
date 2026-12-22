@@ -3,8 +3,8 @@
 namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
-use App\Http\Contact\ContactForm;
-use App\Http\Contact\ContactMessages;
+use Gaksash\Runtime\Contact\ContactForm;
+use Gaksash\Runtime\Contact\ContactMessages;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

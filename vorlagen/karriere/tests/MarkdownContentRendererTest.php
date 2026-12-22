@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Cli\Site\MarkdownContentRenderer;
-use App\Http\Templating\TwigFactory;
+use Gaksash\Runtime\Templating\TwigFactory;
 use PHPUnit\Framework\TestCase;
 
 final class MarkdownContentRendererTest extends TestCase

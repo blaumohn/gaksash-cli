@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Cli\Site\LabelCatalog;
-use App\Http\Lang\I18nResourceInterface;
+use Gaksash\Runtime\Lang\I18nResourceInterface;
 use PHPUnit\Framework\TestCase;
 
 final class I18nResourceTest extends TestCase

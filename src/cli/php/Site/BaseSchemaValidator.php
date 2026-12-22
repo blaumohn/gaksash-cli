@@ -3,7 +3,7 @@
 namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
-use App\Http\SchemaValidator;
+use Gaksash\Runtime\SchemaValidator;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Yaml\Exception\ParseException;

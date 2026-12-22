@@ -7,7 +7,7 @@ use App\Cli\Setup\PackageNodeDependencies;
 use App\Cli\Setup\ProjectPublicFiles;
 use App\Cli\Setup\SampleContentCopier;
 use App\Cli\Setup\TemplateNodeDependencies;
-use App\Http\TemplateRoot;
+use Gaksash\Runtime\TemplateRoot;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;

@@ -59,7 +59,7 @@ def command_error(cmd, result):
 
 
 def resolve(root_path, value=None):
-    """Kanonische Vorlagenwurzel nach App\\Http\\TemplateRoot.
+    """Kanonische Vorlagenwurzel nach Gaksash\\Runtime\\TemplateRoot.
 
     Wirft RuntimeError mit der Meldung von TemplateRoot (stderr), bei
     leerem stderr mit Befehl und Exit-Code, und wenn die Ausgabe nicht

@@ -1,9 +1,10 @@
 """CSS-Build und -Lint über bin/cli mit aufgelöster Vorlagenwurzel.
 
 bin/cli build <PIPELINE> css und bin/cli template <PIPELINE> lint-css
-lösen TEMPLATE_PATH der Pipeline mit App\\Http\\TemplateRoot auf und
-übergeben die Wurzel als Argument an scripts/template-css.mjs. Ein
-JS-Testrahmen fehlt; alles läuft echt als Subprozess in einer Temp-App,
+lösen TEMPLATE_PATH der Pipeline mit Gaksash\\Runtime\\TemplateRoot
+auf und übergeben die Wurzel als Argument an
+scripts/template-css.mjs. Ein JS-Testrahmen fehlt; alles läuft echt
+als Subprozess in einer Temp-App,
 deren Vorlage nur unter vorlagen/andere liegt.
 """
 

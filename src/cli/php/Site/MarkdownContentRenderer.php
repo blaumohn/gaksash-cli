@@ -2,7 +2,7 @@
 
 namespace App\Cli\Site;
 
-use App\Http\Url\QueryString;
+use Gaksash\Runtime\Url\QueryString;
 use League\CommonMark\Environment\Environment as MarkdownEnvironment;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;

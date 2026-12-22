@@ -2,9 +2,9 @@
 
 namespace App\Cli\Site;
 
-use App\Http\SiteHtmlCache;
-use App\Http\Storage\FileStorage;
-use App\Http\Templating\TwigFactory;
+use Gaksash\Runtime\SiteHtmlCache;
+use Gaksash\Runtime\Storage\FileStorage;
+use Gaksash\Runtime\Templating\TwigFactory;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Yaml\Yaml;
 use Twig\Environment;

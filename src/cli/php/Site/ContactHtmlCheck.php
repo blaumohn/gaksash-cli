@@ -3,7 +3,7 @@
 namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
-use App\Http\Contact\ContactHtmlMarkers;
+use Gaksash\Runtime\Contact\ContactHtmlMarkers;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
 

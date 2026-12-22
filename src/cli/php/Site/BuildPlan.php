@@ -3,9 +3,9 @@
 namespace App\Cli\Site;
 
 use App\Cli\ConfigValues;
-use App\Http\Module\ModuleRegistry;
-use App\Http\SchemaValidator;
-use App\Http\SiteDefinition;
+use Gaksash\Runtime\Module\ModuleRegistry;
+use Gaksash\Runtime\SchemaValidator;
+use Gaksash\Runtime\SiteDefinition;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;

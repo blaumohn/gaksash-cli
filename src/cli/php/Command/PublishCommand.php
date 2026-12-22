@@ -6,7 +6,7 @@ use App\Cli\ConfigValues;
 use App\Cli\Site\BuildPlan;
 use App\Cli\Site\PublicOutput;
 use App\Cli\Site\SiteBuildService;
-use App\Http\TemplateRoot;
+use Gaksash\Runtime\TemplateRoot;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;

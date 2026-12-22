@@ -6,7 +6,7 @@ use App\Cli\Setup\ProjectPublicFiles;
 use App\Cli\Site\SiteBuildService;
 use App\Cli\Site\SiteValidateService;
 use App\Cli\Util\TemplateCssScript;
-use App\Http\TemplateRoot;
+use Gaksash\Runtime\TemplateRoot;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;

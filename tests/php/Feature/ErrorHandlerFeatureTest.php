@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use App\Http\AppContext;
-use App\Http\ConfigCompiled;
-use App\Http\Contact\ContactForm;
-use App\Http\Contact\ContactMessages;
-use App\Http\ErrorHandler;
-use App\Http\Lang\ErrorTexts;
-use App\Http\Storage\StorageException;
+use Gaksash\Runtime\AppContext;
+use Gaksash\Runtime\ConfigCompiled;
+use Gaksash\Runtime\Contact\ContactForm;
+use Gaksash\Runtime\Contact\ContactMessages;
+use Gaksash\Runtime\ErrorHandler;
+use Gaksash\Runtime\Lang\ErrorTexts;
+use Gaksash\Runtime\Storage\StorageException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -325,7 +325,7 @@ final class ErrorHandlerFeatureTest extends FeatureTestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage(
             'Fehlertexte: Sprache fr fehlt in '
-                . 'App\Http\Lang\ErrorTexts.'
+                . 'Gaksash\Runtime\Lang\ErrorTexts.'
         );
 
         $this->app();

@@ -176,7 +176,7 @@ require $argv[1];
 TEMPLATE_ROOT_ERROR = r"""
 require $argv[1];
 try {
-    App\Http\TemplateRoot::resolve($argv[2], $argv[3]);
+    Gaksash\Runtime\TemplateRoot::resolve($argv[2], $argv[3]);
 } catch (RuntimeException $e) {
     echo $e->getMessage();
     exit(0);
@@ -187,7 +187,7 @@ exit(1);
 
 
 def template_root_error(app, value):
-    """Meldung von App\\Http\\TemplateRoot::resolve für value."""
+    """Meldung von Gaksash\\Runtime\\TemplateRoot::resolve für value."""
     return subprocess.run(
         [
             "php",

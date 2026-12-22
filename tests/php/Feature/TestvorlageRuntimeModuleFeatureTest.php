@@ -5,9 +5,9 @@ declare(strict_types=1);
 use App\Cli\CliContext;
 use App\Cli\Command\BuildCommand;
 use App\Cli\RuntimePackage;
-use App\Http\AppBuilder;
-use App\Http\ConfigCompiled;
-use App\Http\Module\SiteModule;
+use Gaksash\Runtime\AppBuilder;
+use Gaksash\Runtime\ConfigCompiled;
+use Gaksash\Runtime\Module\SiteModule;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -92,6 +92,18 @@ final class TestvorlageRuntimeModuleFeatureTest extends TestCase
     public function testMissingClassAbortsStart(): void
     {
         $class = 'Testvorlage\Runtime\Fehlt';
+        $this->writeModule($class);
+
+        $this->assertStartAborts(
+            "Laufzeit-Modul modules[1]: Klasse {$class} fehlt"
+        );
+    }
+
+    /** Alter Namensraum der Laufzeit: Klasse fehlt, Start bricht ab. */
+    public function testModuleWithOldRuntimeNamespaceAbortsStart(): void
+    {
+        // Zur Laufzeit zusammengesetzt: kein Treffer der Namenssuche.
+        $class = 'App' . '\\Http\\Module\\EchoModule';
         $this->writeModule($class);
 
         $this->assertStartAborts(

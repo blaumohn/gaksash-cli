@@ -2,8 +2,8 @@
 // Aufruf: node scripts/template-css.mjs build|lint WURZEL
 // WURZEL ist die kanonische Vorlagenwurzel, die der aufrufende
 // PHP-Befehl (bin/cli build <PIPELINE> css, bin/cli template
-// <PIPELINE> lint-css) mit App\Http\TemplateRoot aus TEMPLATE_PATH
-// der Pipeline aufgelöst hat.
+// <PIPELINE> lint-css) mit Gaksash\Runtime\TemplateRoot aus
+// TEMPLATE_PATH der Pipeline aufgelöst hat.
 // Das Skript löst selbst keine Konfiguration auf und startet kein PHP.
 // Werkzeuge (postcss, stylelint) und ihre Konfiguration kommen aus der
 // Paketwurzel (Ordner über scripts/); Eingaben liegen in der Vorlage,

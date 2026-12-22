@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Http\SiteDefinition;
+use Gaksash\Runtime\SiteDefinition;
 
 /** Seiten und Module der Karriere-Vorlage (build/site.yaml). */
 final class KarriereSiteDefinitionFeatureTest extends FeatureTestCase

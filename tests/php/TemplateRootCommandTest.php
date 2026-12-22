@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Cli\Application;
 use App\Cli\CliContext;
-use App\Http\TemplateRoot;
+use Gaksash\Runtime\TemplateRoot;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;

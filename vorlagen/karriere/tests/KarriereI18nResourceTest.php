@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Http\Lang\I18nResourceInterface;
+use Gaksash\Runtime\Lang\I18nResourceInterface;
 use PHPUnit\Framework\TestCase;
 use Vorlage\Karriere\Contact\ContactContent;
 use Vorlage\Karriere\Cv\CvContent;

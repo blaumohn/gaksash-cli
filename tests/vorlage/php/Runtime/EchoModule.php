@@ -2,9 +2,8 @@
 
 namespace Testvorlage\Runtime;
 
-use App\Http\AppContext;
-use App\Http\Middleware\LangMiddleware;
-use App\Http\Module\SiteModule;
+use Gaksash\Runtime\Module\SiteModule;
+use Gaksash\Runtime\Runtime;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -24,7 +23,7 @@ final class EchoModule implements SiteModule
      */
     public function register(
         RouteCollectorProxyInterface $routes,
-        AppContext $context,
+        Runtime $runtime,
         array $entry
     ): void {
         $routes->get('', static function (
@@ -35,11 +34,11 @@ final class EchoModule implements SiteModule
                 (string) $request->getAttribute('lang')
             );
             return $response->withHeader('Content-Type', 'text/plain');
-        })->add(new LangMiddleware($context));
+        })->add($runtime->lang());
     }
 
     /** @param array<string, mixed> $entry Eintrag aus modules in site.yaml */
-    public function taskHandlers(AppContext $context, array $entry): array
+    public function taskHandlers(Runtime $runtime, array $entry): array
     {
         return [new EchoTaskHandler()];
     }

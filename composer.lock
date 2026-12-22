@@ -12,12 +12,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/blaumohn/gaksash-runtime",
-                "reference": "49ec806a8d2230acd12c4ca619372e8ca19e0f5a"
+                "reference": "dd5cf3fe300b1f8e192a986901c8c4d707503c0f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/blaumohn/gaksash-runtime/zipball/49ec806a8d2230acd12c4ca619372e8ca19e0f5a",
-                "reference": "49ec806a8d2230acd12c4ca619372e8ca19e0f5a",
+                "url": "https://api.github.com/repos/blaumohn/gaksash-runtime/zipball/dd5cf3fe300b1f8e192a986901c8c4d707503c0f",
+                "reference": "dd5cf3fe300b1f8e192a986901c8c4d707503c0f",
                 "shasum": ""
             },
             "require": {
@@ -49,11 +49,11 @@
             "type": "library",
             "autoload": {
                 "psr-4": {
-                    "App\\Http\\": "src/Http/"
+                    "Gaksash\\Runtime\\": "src/Http/"
                 }
             },
             "description": "gaksash HTTP runtime library.",
-            "time": "2026-12-05T23:09:57+00:00"
+            "time": "2026-12-22T15:20:32+00:00"
         },
         {
             "name": "dflydev/dot-access-data",

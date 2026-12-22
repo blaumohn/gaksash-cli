@@ -8,7 +8,7 @@ use App\Cli\ConfigValues;
 use Vorlage\Karriere\Contact\ContactContent;
 use Vorlage\Karriere\Cv\CvContent;
 use Vorlage\Karriere\Cv\CvViewModelBuilder;
-use App\Http\SchemaValidator;
+use Gaksash\Runtime\SchemaValidator;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -20,7 +20,7 @@ final class CvContentRenderer extends BaseContentRenderer
     public const CV_SCHEMA = 'lebenslauf.schema.json';
     public const CONTACT_SCHEMA = 'kontaktdaten.schema.json';
 
-    private \App\Http\SiteHtmlCache $htmlCache;
+    private \Gaksash\Runtime\SiteHtmlCache $htmlCache;
     private SchemaValidator $validator;
     private Environment $twig;
     private CvViewModelBuilder $viewBuilder;

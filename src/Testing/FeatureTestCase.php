@@ -7,16 +7,17 @@ namespace App\Testing;
 use App\Cli\Command\BasePipelineCommand;
 use App\Cli\RuntimePackage;
 use App\Cli\Setup\ProjectPublicFiles;
-use App\Http\Captcha\CaptchaService;
-use App\Http\Security\IpHashService;
-use App\Http\Security\IpSaltService;
-use App\Http\Security\TokenService;
-use App\Http\Runtime\RuntimeAtomicWriter;
-use App\Http\Runtime\RuntimeLockRunner;
-use App\Http\Storage\FileStorage;
+use Gaksash\Runtime\Captcha\CaptchaService;
+use Gaksash\Runtime\Lang\ErrorTexts;
+use Gaksash\Runtime\Security\IpHashService;
+use Gaksash\Runtime\Security\IpSaltService;
+use Gaksash\Runtime\Security\TokenService;
+use Gaksash\Runtime\Runtime\RuntimeAtomicWriter;
+use Gaksash\Runtime\Runtime\RuntimeLockRunner;
+use Gaksash\Runtime\Storage\FileStorage;
 use PipelineConfigSpec\PipelineConfig;
-use App\Http\AppBuilder;
-use App\Http\ConfigCompiled;
+use Gaksash\Runtime\AppBuilder;
+use Gaksash\Runtime\ConfigCompiled;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Slim\App;
@@ -136,14 +137,14 @@ abstract class FeatureTestCase extends TestCase
             $section = $sections->item($i);
             self::assertInstanceOf(\DOMElement::class, $section);
             self::assertSame($lang, $section->getAttribute('lang'));
-            $title = \App\Http\Lang\ErrorTexts::text($titleKey, $lang);
+            $title = ErrorTexts::text($titleKey, $lang);
             $titles[] = $title;
             self::assertSame(
                 $title,
                 $this->childText($xpath, 'h1', $section)
             );
             self::assertSame(
-                \App\Http\Lang\ErrorTexts::text($messageKey, $lang),
+                ErrorTexts::text($messageKey, $lang),
                 $this->childText($xpath, 'p', $section)
             );
         }

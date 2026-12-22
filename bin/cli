@@ -70,7 +70,7 @@ function main(): int
         ?? project_autoload($projectRoot, $packageRoot)
         ?? __DIR__ . '/../vendor/autoload.php';
 
-    // Vor dem Laden von App\Http: ohne Laufzeit endet die CLI hier.
+    // Vor dem Laden von Gaksash\Runtime: ohne Laufzeit endet die CLI.
     try {
         App\Cli\RuntimePackage::root();
     } catch (RuntimeException $e) {

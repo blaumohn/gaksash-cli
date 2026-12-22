@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Http\TemplateRoot;
+use Gaksash\Runtime\TemplateRoot;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 

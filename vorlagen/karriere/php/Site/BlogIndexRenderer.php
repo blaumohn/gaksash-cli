@@ -3,7 +3,7 @@
 namespace Vorlage\Karriere\Site;
 
 use App\Cli\ConfigValues;
-use App\Http\Storage\FileStorage;
+use Gaksash\Runtime\Storage\FileStorage;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Path;
 use Twig\Environment;
