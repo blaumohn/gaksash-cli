@@ -11,8 +11,10 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-COMPOSE = ROOT / "docker-compose.ci.yml"
-DOCKERFILE = ROOT / "Dockerfile.ci-apache"
+CI_DIR = ROOT / "src/resources/ci"
+COMPOSE = CI_DIR / "docker-compose.ci.yml"
+DOCKERFILE = CI_DIR / "Dockerfile.ci-apache"
+REPO_VOLUME = "${CI_PROJECT_ROOT:?}:/repo:ro"
 SCRIPT = ROOT / "tests/ci/apache-tests.sh"
 APACHE_MODULE = "tests/py/test_template_slot_apache.py"
 
@@ -50,7 +52,9 @@ class ApacheServiceTest(unittest.TestCase):
 
     def test_baut_aus_eigenem_dockerfile(self):
         build = self.service["build"]
-        self.assertEqual("Dockerfile.ci-apache", build["dockerfile"])
+        self.assertEqual(
+            "src/resources/ci/Dockerfile.ci-apache", build["dockerfile"]
+        )
         self.assertEqual(".", build["context"])
         self.assertTrue(DOCKERFILE.is_file())
 
@@ -61,18 +65,18 @@ class ApacheServiceTest(unittest.TestCase):
         self.assertIn("/tmp", mounts)
 
     def test_repo_nur_lesend_unter_repo(self):
-        self.assertIn(".:/repo:ro", self.service["volumes"])
+        self.assertIn(REPO_VOLUME, self.service["volumes"])
         repo = [
             v for v in self.service["volumes"] if ":/repo" in v
         ]
-        self.assertEqual([".:/repo:ro"], repo)
+        self.assertEqual([REPO_VOLUME], repo)
 
     def test_eigene_cache_volumes(self):
         def named(service):
             return {
                 v.split(":")[0]: v.split(":")[1]
                 for v in service["volumes"]
-                if not v.startswith(".")
+                if not v.startswith("$")
             }
 
         own = named(self.service)
@@ -102,7 +106,9 @@ class ApacheServiceTest(unittest.TestCase):
 
     def test_ci_image_bleibt_ohne_apache_dienst(self):
         build = self.services["dev-smoke"]["build"]
-        self.assertEqual("Dockerfile.ci", build["dockerfile"])
+        self.assertEqual(
+            "src/resources/ci/Dockerfile.ci", build["dockerfile"]
+        )
 
 
 class ApacheDockerfileTest(unittest.TestCase):

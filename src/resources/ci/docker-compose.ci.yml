@@ -1,7 +1,7 @@
 x-ci-base: &ci-base
   build:
     context: .
-    dockerfile: Dockerfile.ci
+    dockerfile: src/resources/ci/Dockerfile.ci
   read_only: true
   tmpfs:
     - /tmp:exec,mode=1777
@@ -12,7 +12,11 @@ x-ci-env: &ci-env
   XDG_CACHE_HOME: /tmp/xdg-cache
   XDG_CONFIG_HOME: /tmp/xdg-config
 
-x-ci-repo-volume: &ci-repo-volume ".:/repo:ro"
+# Projektwurzel (CI_PROJECT_ROOT) als /repo. Relative Pfade (Build-
+# Kontext, tests/ci, scripts) gelten für die Paketwurzel: compose_runner
+# nutzt --project-directory.
+x-ci-repo-volume: &ci-repo-volume
+  "${CI_PROJECT_ROOT:?}:/repo:ro"
 
 x-ci-pipeline-env: &ci-pipeline-env
   <<: *ci-env
@@ -48,7 +52,7 @@ services:
     <<: *ci-base
     build:
       context: .
-      dockerfile: Dockerfile.ci-apache
+      dockerfile: src/resources/ci/Dockerfile.ci-apache
     volumes:
       - *ci-repo-volume
       - "composer_home_apache:/home/ci/.composer"

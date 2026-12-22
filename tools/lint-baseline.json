@@ -2,9 +2,6 @@
  ".github/workflows/deploy.yml": {
   "Zeile über 72 Zeichen": 8
  },
- "Dockerfile.ci": {
-  "Zeile über 72 Zeichen": 1
- },
  "README.en.md": {
   "Zeile über 72 Zeichen": 41
  },
@@ -22,9 +19,6 @@
  },
  "composer.json": {
   "Zeile über 72 Zeichen": 3
- },
- "docker-compose.ci.yml": {
-  "Zeile über 72 Zeichen": 4
  },
  "docs/entwurf.de.md": {
   "Zeile über 72 Zeichen": 130
@@ -407,6 +401,12 @@
  },
  "src/resources/assets/js/contact-keep.js": {
   "Zeile über 72 Zeichen": 1
+ },
+ "src/resources/ci/Dockerfile.ci": {
+  "Zeile über 72 Zeichen": 1
+ },
+ "src/resources/ci/docker-compose.ci.yml": {
+  "Zeile über 72 Zeichen": 4
  },
  "src/resources/pipeline-config/manifest.yaml": {
   "Zeile über 72 Zeichen": 13

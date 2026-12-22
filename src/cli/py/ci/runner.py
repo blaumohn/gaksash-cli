@@ -45,9 +45,13 @@ def main() -> int:
     if pipeline is None:
         logger.error(USAGE)
         return 1
-    if pipeline == "dev":
-        return run_dev()
-    return run_pipeline(pipeline)
+    try:
+        if pipeline == "dev":
+            return run_dev()
+        return run_pipeline(pipeline)
+    except RuntimeError as exc:
+        logger.error(str(exc))
+        return 1
 
 
 def resolve_pipeline(args) -> str | None:
