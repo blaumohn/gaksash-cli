@@ -1,5 +1,5 @@
 {
-  "name": "local/shared-hosting-site-toolkit",
+  "name": "blaumohn/gaksash-cli",
   "description": "Shared-hosting-friendly website toolkit.",
   "type": "library",
   "bin": [

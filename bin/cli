@@ -26,7 +26,7 @@ function project_autoload(
         return null;
     }
     $installed = require $installedFile;
-    $package = 'local/shared-hosting-site-toolkit';
+    $package = 'blaumohn/gaksash-cli';
     $path = $installed['versions'][$package]['install_path'] ?? null;
     if ($path === null || realpath($path) !== $packageRoot) {
         return null;

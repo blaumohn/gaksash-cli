@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PACKAGE = "local/shared-hosting-site-toolkit"
+PACKAGE = "blaumohn/gaksash-cli"
 GIT = ("git", "-c", "user.name=t", "-c", "user.email=t@t.invalid")
 
 

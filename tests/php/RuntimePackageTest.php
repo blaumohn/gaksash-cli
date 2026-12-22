@@ -194,7 +194,7 @@ final class RuntimePackageTest extends TestCase
         }
         $installed = [
             'root' => [
-                'name' => 'local/shared-hosting-site-toolkit',
+                'name' => 'blaumohn/gaksash-cli',
                 'install_path' => $package,
             ],
             'versions' => $versions,

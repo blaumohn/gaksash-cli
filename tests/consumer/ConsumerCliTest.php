@@ -80,6 +80,27 @@ final class ConsumerCliTest extends ConsumerTestCase
         self::assertDirectoryDoesNotExist($this->installedPackage());
     }
 
+    /** Alter Paketname beim Verbraucher: Fehler nennt ihn. */
+    public function testOldPackageNameFailsInstall(): void
+    {
+        $old = 'local/' . 'shared-hosting-site-toolkit';
+        $this->createConsumer($this->repoComposerData(), false);
+        $file = $this->consumer . '/composer.json';
+        $data = $this->readJson($file);
+        unset($data['require'][self::PACKAGE]);
+        $data['require'][$old] = '*@dev';
+        $this->writeJson($file, $data);
+
+        $install = $this->composer(['install', '--no-progress']);
+
+        self::assertNotSame(0, $install->getExitCode());
+        self::assertStringContainsString(
+            $old,
+            $this->outputOf($install)
+        );
+        self::assertDirectoryDoesNotExist($this->installedPackage());
+    }
+
     /**
      * Die Bibliothek kommt aus dem vendor des Repos, und zwar nur über
      * das path-Repository. Die Gerüst-Kopie verlangt dieselbe Quelle

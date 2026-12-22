@@ -14,7 +14,7 @@ use Symfony\Component\Process\Process;
  */
 abstract class ConsumerTestCase extends TestCase
 {
-    protected const PACKAGE = 'local/shared-hosting-site-toolkit';
+    protected const PACKAGE = 'blaumohn/gaksash-cli';
     protected const LIBRARY = 'pipeline-config-spec/lib';
     /** Laufzeit als eigenes Paket, wie LIBRARY aus dem Repo-vendor. */
     protected const RUNTIME = 'blaumohn/gaksash-runtime';

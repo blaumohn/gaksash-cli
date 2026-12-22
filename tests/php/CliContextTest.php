@@ -14,7 +14,7 @@ use Symfony\Component\Process\Process;
  */
 final class CliContextTest extends TestCase
 {
-    private const PACKAGE = 'local/shared-hosting-site-toolkit';
+    private const PACKAGE = 'blaumohn/gaksash-cli';
 
     private ?string $base = null;
 
