@@ -2,23 +2,24 @@
 
 declare(strict_types=1);
 
-use App\Cli\RuntimePackage;
 use App\Cli\Setup\ProjectPublicFiles;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
- * Front-Controller und .htaccess aus src/resources/project-public: der
- * Platzhalter wird zum Paketnamen der Laufzeit, die Zeile mit $vendorDir
- * bleibt der Marker des Uploaders, vorhandene Dateien gelten als erzeugt.
+ * Front-Controller und .htaccess aus src/resources/project-public:
+ * index.php startet die Laufzeit über den Composer-Autoload, die Zeile
+ * mit $vendorDir bleibt der Marker des Uploaders, vorhandene Dateien
+ * gelten als erzeugt.
  */
 final class ProjectPublicFilesTest extends TestCase
 {
     private const UPLOADER =
         'src/cli/py/deploy/sftp_deploy_uploader.py';
-    private const BOOTSTRAP_LINE = "require \$vendorDir . '/"
-        . RuntimePackage::NAME . "/src/Http/bootstrap.php';";
+    private const AUTOLOAD_LINE =
+        "require \$vendorDir . '/autoload.php';";
+    private const RUN_LINE =
+        '\\Gaksash\\Runtime\\Runtime::run($appSlot);';
 
     private string $base;
     private string $project;
@@ -49,11 +50,7 @@ final class ProjectPublicFilesTest extends TestCase
         );
         self::assertStringEqualsFile(
             $public . '/index.php',
-            str_replace(
-                ProjectPublicFiles::PLACEHOLDER,
-                RuntimePackage::NAME,
-                $this->source('index.php')
-            )
+            $this->source('index.php')
         );
         self::assertStringEqualsFile(
             $public . '/.htaccess',
@@ -65,19 +62,19 @@ final class ProjectPublicFilesTest extends TestCase
         );
     }
 
-    /** Bootstrap-Zeile und Marker des Uploaders je genau einmal. */
-    public function testIndexHasBootstrapAndUploaderMarkerOnce(): void
+    /** Autoload, Runtime::run und Marker des Uploaders je genau einmal. */
+    public function testIndexRunsRuntimeAndHasUploaderMarkerOnce(): void
     {
         $this->files()->write();
         $index = (string) file_get_contents(
             $this->project . '/public/index.php'
         );
 
-        self::assertSame(1, substr_count($index, self::BOOTSTRAP_LINE));
-        self::assertStringNotContainsString(
-            ProjectPublicFiles::PLACEHOLDER,
-            $index
-        );
+        self::assertSame(1, substr_count($index, self::AUTOLOAD_LINE));
+        self::assertSame(1, substr_count($index, self::RUN_LINE));
+        self::assertStringNotContainsString('{{', $index);
+        self::assertStringNotContainsString('blaumohn', $index);
+        self::assertStringNotContainsString('bootstrap', $index);
         $marker = $this->uploaderMarker();
         self::assertSame(1, substr_count($index, $marker));
         self::assertSame(
@@ -114,49 +111,13 @@ final class ProjectPublicFilesTest extends TestCase
 
         self::assertContains($index, $written);
         self::assertStringContainsString(
-            self::BOOTSTRAP_LINE,
+            self::AUTOLOAD_LINE,
             (string) file_get_contents($index)
         );
         self::assertStringEqualsFile(
             $this->project . '/public/robots.txt',
             "x\n"
         );
-    }
-
-    /** @return iterable<string, array{string, int}> */
-    public static function wrongPlaceholders(): iterable
-    {
-        yield 'fehlt' => ["<?php\n", 0];
-        yield 'doppelt' => [
-            "<?php\n// " . ProjectPublicFiles::PLACEHOLDER . "\n// "
-                . ProjectPublicFiles::PLACEHOLDER . "\n",
-            2,
-        ];
-    }
-
-    #[DataProvider('wrongPlaceholders')]
-    public function testWrongPlaceholderCountFails(
-        string $index,
-        int $count
-    ): void {
-        $package = $this->base . '/paket';
-        $source = $package . '/' . ProjectPublicFiles::SOURCE_DIR;
-        $fs = new Filesystem();
-        $fs->dumpFile($source . '/index.php', $index);
-        $fs->dumpFile($source . '/.htaccess', "RewriteEngine On\n");
-
-        try {
-            (new ProjectPublicFiles($package, $this->project))->write();
-            self::fail('Keine Ausnahme');
-        } catch (\RuntimeException $exception) {
-            self::assertSame(
-                'Platzhalter ' . ProjectPublicFiles::PLACEHOLDER
-                    . " {$count}× in {$source}/index.php, erwartet "
-                    . 'genau einmal.',
-                $exception->getMessage()
-            );
-        }
-        self::assertDirectoryDoesNotExist($this->project . '/public');
     }
 
     public function testMissingSourceFails(): void

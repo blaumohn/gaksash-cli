@@ -6,10 +6,10 @@ use Gaksash\Runtime\Task\QueuedTask;
 use Gaksash\Runtime\Task\TaskHandler;
 use Gaksash\Runtime\Task\TaskResult;
 
-/** Aufgabe echo: Ergebnis ist der Wert des Schlüssels argument. */
-final class EchoTaskHandler implements TaskHandler
+/** Aufgabe angebot: Ergebnis ist der Wert des Schlüssels argument. */
+final class AngebotTaskHandler implements TaskHandler
 {
-    public const TYPE = 'echo';
+    public const TYPE = 'angebot';
     public const ARGUMENT = 'argument';
 
     public function types(): array
@@ -22,8 +22,10 @@ final class EchoTaskHandler implements TaskHandler
         return $type === self::TYPE;
     }
 
-    public function handle(QueuedTask $task, string $appRoot): TaskResult
-    {
+    public function handle(
+        QueuedTask $task,
+        string $appRoot
+    ): TaskResult {
         return TaskResult::ok($task->get(self::ARGUMENT));
     }
 }

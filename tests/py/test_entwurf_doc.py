@@ -21,7 +21,7 @@ EXCLUDED_PREFIXES = (
 EXTERNAL_PREFIXES = ("vorlagen/",)
 # Laufzeit als Composer-Paket: Ein im Repo fehlender Pfad gilt, wenn er
 # im Paket unter demselben Pfad liegt.
-RUNTIME_PACKAGE = "vendor/blaumohn/gaksash-runtime"
+LAUFZEIT_PAKET_DIR = "vendor/blaumohn/gaksash-runtime"
 PATH_SUFFIXES = (".php", ".py", ".yaml", ".json", ".md")
 
 HEADING_RE = re.compile(r"^(#{2,3}) (.+?)\s*$", re.MULTILINE)
@@ -135,7 +135,7 @@ def check_path(path, heading, root):
     )
     if external and not (root / external).is_dir():
         return []
-    package = root / RUNTIME_PACKAGE / path
+    package = root / LAUFZEIT_PAKET_DIR / path
     if path.endswith("/"):
         if not (target.is_dir() or package.is_dir()):
             return [f"{heading}: Verzeichnis {path} existiert nicht"]
@@ -231,7 +231,7 @@ class EntwurfDocCheckTest(unittest.TestCase):
     def test_path_only_in_runtime_package_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            package = root / RUNTIME_PACKAGE
+            package = root / LAUFZEIT_PAKET_DIR
             (package / "src/Http").mkdir(parents=True)
             (package / "src/Http/Routes.php").write_text("<?php\n")
 
@@ -243,7 +243,7 @@ class EntwurfDocCheckTest(unittest.TestCase):
     def test_path_in_neither_repo_nor_package_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / RUNTIME_PACKAGE / "src/Http").mkdir(parents=True)
+            (root / LAUFZEIT_PAKET_DIR / "src/Http").mkdir(parents=True)
 
             for path in ["src/Http/Fehlt.php", "src/Http/Fehlt/"]:
                 problems = check_path(path, "V2", root)

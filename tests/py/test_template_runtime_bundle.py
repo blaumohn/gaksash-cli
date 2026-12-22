@@ -17,6 +17,7 @@ import tempfile
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -107,6 +108,32 @@ def fetch(url, lang):
         return error.code, error.read().decode()
 
 
+def post(url, fields):
+    data = urllib.parse.urlencode(fields).encode()
+    request = urllib.request.Request(
+        url, data=data, headers={"Accept-Language": "de"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return response.status, response.read().decode()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode()
+
+
+CHALLENGE = r"""
+require $argv[1] . '/vendor/autoload.php';
+use Gaksash\Runtime\AppContext;
+use Gaksash\Runtime\ConfigCompiled;
+$root = $argv[1];
+$context = AppContext::fromConfig(
+    new ConfigCompiled($root), $root, dirname($root), ''
+);
+$hash = $context->ipHashService->hashIp('127.0.0.1');
+$captcha = $context->captchaService->createChallenge($hash);
+echo json_encode([$captcha['captcha_id'], $captcha['solution_text']]);
+"""
+
+
 class TemplateRuntimeBundleTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -144,7 +171,7 @@ class TemplateRuntimeBundleTest(unittest.TestCase):
             p.name for p in (template / "php/Runtime").iterdir()
         )
         self.assertEqual(
-            ["EchoModule.php", "EchoTaskHandler.php"], runtime
+            ["AngebotModule.php", "AngebotTaskHandler.php"], runtime
         )
         self.assertEqual(["Runtime"],
                          [p.name for p in (template / "php").iterdir()])
@@ -250,17 +277,44 @@ class TemplateRuntimeBundleTest(unittest.TestCase):
             self.assertEqual(200, status, body)
             self.assertIn(f'<html lang="{lang}"', body)
 
-    def test_bundle_answers_echo(self):
+    def test_bundle_guards_angebot(self):
+        """Das Modul der Vorlage ist im Bündel registriert: Angebot
+        ansehen verlangt ein Token (403, nicht 404 oder 500); Angebot
+        annehmen kennt das mitgelieferte Formular angebot: falsche
+        CAPTCHA-Antwort 400, gültige 200 mit den Formularfeldern."""
         port = self._start_server()
+        base = f"http://127.0.0.1:{port}"
 
         for lang in ["de", "en"]:
-            status, body = fetch(f"http://127.0.0.1:{port}/echo", lang)
+            status, body = fetch(f"{base}/angebot", lang)
 
-            self.assertEqual(200, status, body)
-            self.assertEqual(lang, body)
+            self.assertEqual(403, status, body)
+
+        fields = {"firma": "Muster GmbH", "umfang": "zehn Stück"}
+        captcha_id, _ = self._challenge()
+        status, body = post(f"{base}/angebot/annehmen", fields | {
+            "captcha_id": captcha_id, "captcha_answer": "falsch",
+        })
+        self.assertEqual(400, status, body)
+
+        captcha_id, solution = self._challenge()
+        status, body = post(f"{base}/angebot/annehmen", fields | {
+            "captcha_id": captcha_id, "captcha_answer": solution,
+        })
+        self.assertEqual(200, status, body)
+        self.assertEqual(
+            ["firma", "umfang", "rueckruf"], json.loads(body)["felder"]
+        )
+
+    def test_bundle_has_all_forms(self):
+        template = self.slot / TEMPLATE
+        for rel in ["build/contact-form.yaml",
+                    "build/angebot-form.yaml",
+                    "contact/contact.yaml"]:
+            self.assertTrue((template / rel).is_file(), rel)
 
     def test_verify_reports_missing_runtime_php(self):
-        for rel in ["autoload.php", "php/Runtime/EchoModule.php"]:
+        for rel in ["autoload.php", "php/Runtime/AngebotModule.php"]:
             with self.subTest(rel=rel):
                 copy = self.tmp / "verify" / rel.replace("/", "-")
                 shutil.copytree(self.slot, copy, symlinks=True)
@@ -270,6 +324,16 @@ class TemplateRuntimeBundleTest(unittest.TestCase):
 
                 self.assertNotEqual(0, result.returncode)
                 self.assertIn("[verify]", result.stderr)
+
+    def _challenge(self):
+        """Neue CAPTCHA-Aufgabe für 127.0.0.1, im Bündel erzeugt wie
+        beim Server; Kennung und Lösung."""
+        result = subprocess.run(
+            ["php", "-r", CHALLENGE, str(self.slot)],
+            cwd=self.tmp, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        return json.loads(result.stdout)
 
     def _start_server(self):
         # Port 0: das System wählt einen freien Port; der Server

@@ -24,10 +24,10 @@ APP_FILES = {
     "var/cache/html/home/de/index.html": "<p>Start</p>\n",
     f"{TEMPLATE}/build/site.yaml": "pages: []\n",
 }
-BOOTSTRAP = "vendor/blaumohn/gaksash-runtime/src/Http/bootstrap.php"
+AUTOLOAD = "vendor/autoload.php"
 CLI_PACKAGE = "probe/cli"
 SLOT_FILES = [
-    BOOTSTRAP,
+    AUTOLOAD,
     "var/.htaccess",
     f"{TEMPLATE}/.htaccess",
 ]
@@ -89,13 +89,13 @@ class VerifyArtifactPublicTest(unittest.TestCase):
         self.assertIn(MESSAGE, result.stderr)
 
     def test_fehlender_bootstrap_der_laufzeit_scheitert(self):
-        (self.slot / BOOTSTRAP).unlink()
+        (self.slot / AUTOLOAD).unlink()
 
         result = self.verify()
 
         self.assertNotEqual(0, result.returncode)
         self.assertIn(
-            f"[verify] Artefakt fehlt: {BOOTSTRAP}", result.stderr
+            f"[verify] Artefakt fehlt: {AUTOLOAD}", result.stderr
         )
 
     def add_cli_package(self, section):

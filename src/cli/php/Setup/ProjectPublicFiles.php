@@ -2,27 +2,22 @@
 
 namespace App\Cli\Setup;
 
-use App\Cli\RuntimePackage;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 
 /**
  * Front-Controller und .htaccess unter public/ des Projekts. Quelle ist
- * src/resources/project-public des Pakets; in index.php steht an der
- * Stelle des Laufzeit-Pakets ein Platzhalter, für den
- * RuntimePackage::NAME eingesetzt wird. Die Dateien gelten als erzeugt:
- * abweichender Inhalt wird ersetzt, gleicher Inhalt bleibt unberührt.
+ * src/resources/project-public des Pakets; index.php startet die
+ * Laufzeit über den Composer-Autoload (Runtime::run), ohne Paketpfad.
+ * Die Dateien gelten als erzeugt: abweichender Inhalt wird ersetzt,
+ * gleicher Inhalt bleibt unberührt.
  */
 final class ProjectPublicFiles
 {
     public const SOURCE_DIR = 'src/resources/project-public';
-    public const PLACEHOLDER = '{{RUNTIME_PACKAGE}}';
-    /** Dateiname relativ zu public/; true: mit Platzhalter. */
-    private const FILES = [
-        'index.php' => true,
-        '.htaccess' => false,
-    ];
+    /** Dateinamen relativ zu public/. */
+    private const FILES = ['index.php', '.htaccess'];
 
     public function __construct(
         private readonly string $packageRoot,
@@ -34,9 +29,8 @@ final class ProjectPublicFiles
      * Schreibt beide Dateien, soweit ihr Inhalt abweicht.
      *
      * @return list<string> geschriebene Pfade
-     * @throws \RuntimeException bei fehlender Quelle, falschem
-     *         Platzhalter oder nicht beschreibbarem Ziel (Meldung nennt
-     *         den Pfad)
+     * @throws \RuntimeException bei fehlender Quelle oder nicht
+     *         beschreibbarem Ziel (Meldung nennt den Pfad)
      */
     public function write(): array
     {
@@ -67,13 +61,12 @@ final class ProjectPublicFiles
      * Erzeugter Inhalt je Dateiname.
      *
      * @return array<string, string>
-     * @throws \RuntimeException bei fehlender Quelle oder falschem
-     *         Platzhalter
+     * @throws \RuntimeException bei fehlender Quelle
      */
     public function contents(): array
     {
         $contents = [];
-        foreach (self::FILES as $name => $hasPlaceholder) {
+        foreach (self::FILES as $name) {
             $source = Path::join(
                 $this->packageRoot,
                 self::SOURCE_DIR,
@@ -85,9 +78,7 @@ final class ProjectPublicFiles
                     'Quelle für public/ fehlt: ' . $source
                 );
             }
-            $contents[$name] = $hasPlaceholder
-                ? self::render($text, $source)
-                : $text;
+            $contents[$name] = $text;
         }
         return $contents;
     }
@@ -95,26 +86,6 @@ final class ProjectPublicFiles
     public function targetDir(): string
     {
         return Path::join($this->projectRoot, 'public');
-    }
-
-    /**
-     * @throws \RuntimeException wenn der Platzhalter nicht genau einmal
-     *         vorkommt
-     */
-    private static function render(string $text, string $source): string
-    {
-        $count = substr_count($text, self::PLACEHOLDER);
-        if ($count !== 1) {
-            throw new \RuntimeException(
-                'Platzhalter ' . self::PLACEHOLDER . " {$count}× in "
-                    . $source . ', erwartet genau einmal.'
-            );
-        }
-        return str_replace(
-            self::PLACEHOLDER,
-            RuntimePackage::NAME,
-            $text
-        );
     }
 
     /**

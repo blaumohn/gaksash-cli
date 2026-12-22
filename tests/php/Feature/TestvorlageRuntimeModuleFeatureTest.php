@@ -19,12 +19,12 @@ use Symfony\Component\Yaml\Yaml;
 
 /**
  * Laufzeit-Modul der Testvorlage (php/Runtime, Klassenname in modules):
- * Weg und Task-Handler kommen aus der Vorlage, ohne Gerüst-Datei. Die
+ * Wege und Task-Handler kommen aus der Vorlage, ohne Gerüst-Datei. Die
  * Projektwurzel ist ein Temp-Ordner wie in TestvorlageFeatureTest.
  */
 final class TestvorlageRuntimeModuleFeatureTest extends TestCase
 {
-    private const MODULE = 'Testvorlage\Runtime\EchoModule';
+    private const MODULE = 'Testvorlage\Runtime\AngebotModule';
 
     private string $project;
 
@@ -54,25 +54,36 @@ final class TestvorlageRuntimeModuleFeatureTest extends TestCase
         (new Filesystem())->remove($this->project);
     }
 
-    public function testEchoAnswersWithLangOfRequest(): void
+    /** Angebot ansehen: ohne Token 403 (mit Token: Verbrauchertest). */
+    public function testAngebotPageNeedsToken(): void
     {
-        $app = $this->app();
+        $response = $this->get($this->app(), '/angebot', 'de');
 
-        foreach (['de', 'en'] as $lang) {
-            $response = $this->get($app, '/echo', $lang);
-
-            self::assertSame(200, $response->getStatusCode());
-            self::assertSame($lang, (string) $response->getBody());
-        }
+        self::assertSame(403, $response->getStatusCode());
     }
 
-    public function testEchoTaskRunsHandlerOfModule(): void
+    /** Angebot annehmen: ohne CAPTCHA-Antwort 400. */
+    public function testAngebotAcceptNeedsCaptchaAnswer(): void
+    {
+        $app = $this->app();
+        $request = (new ServerRequestFactory())
+            ->createServerRequest('POST', '/angebot/annehmen')
+            ->withHeader('Accept-Language', 'de')
+            ->withParsedBody(['firma' => 'Muster GmbH']);
+
+        $response = $app->handle($request);
+
+        self::assertSame(400, $response->getStatusCode());
+    }
+
+    public function testAngebotTaskRunsHandlerOfModule(): void
     {
         $app = $this->app();
         $tasks = $this->project . '/var/tasks';
         (new Filesystem())->dumpFile(
-            $tasks . '/20261205T000000Z-echo.ini',
-            "[task]\ntype=echo\ntask_id=echo-1\nargument=hallo welt\n"
+            $tasks . '/20261205T000000Z-angebot.ini',
+            "[task]\ntype=angebot\ntask_id=angebot-1\n"
+                . "argument=hallo welt\n"
         );
 
         ob_start();
@@ -84,7 +95,7 @@ final class TestvorlageRuntimeModuleFeatureTest extends TestCase
 
         self::assertSame("ok:1\n", (string) $response->getBody());
         self::assertStringEqualsFile(
-            $tasks . '/results/echo-1.result',
+            $tasks . '/results/angebot-1.result',
             "ok\nhallo welt"
         );
     }
@@ -103,7 +114,7 @@ final class TestvorlageRuntimeModuleFeatureTest extends TestCase
     public function testModuleWithOldRuntimeNamespaceAbortsStart(): void
     {
         // Zur Laufzeit zusammengesetzt: kein Treffer der Namenssuche.
-        $class = 'App' . '\\Http\\Module\\EchoModule';
+        $class = 'App' . '\\Http\\Module\\AngebotModule';
         $this->writeModule($class);
 
         $this->assertStartAborts(
@@ -164,7 +175,7 @@ final class TestvorlageRuntimeModuleFeatureTest extends TestCase
         }
     }
 
-    /** Ersetzt die Klasse des Eintrags mit Pfad /echo. */
+    /** Ersetzt die Klasse des Eintrags mit Pfad /angebot. */
     private function writeModule(string $class): void
     {
         $path = $this->project . '/vorlage/build/site.yaml';

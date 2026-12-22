@@ -9,21 +9,23 @@ use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * public/index.php des Verbrauchers erzeugt vendor/bin/cli setup: Sie
- * lädt den Bootstrap aus dem installierten Paket, ohne Handarbeit, und
- * mit der Ersetzung des Uploaders auch mit vendor neben dem Projekt.
- * Geprüft werden die Wege der Testvorlage: Startseite, Token-Seite,
- * Kontaktformular und der Weg ihres Laufzeit-Moduls (/echo).
+ * startet die Laufzeit über den Composer-Autoload (Runtime::run), ohne
+ * Handarbeit und ohne Paketpfad, und mit der Ersetzung des Uploaders
+ * auch mit vendor neben dem Projekt. Geprüft werden die Wege der
+ * Testvorlage: Startseite, Token-Seite, Kontaktformular und die Wege
+ * ihres Laufzeit-Moduls (/angebot).
  */
 final class ConsumerFrontControllerTest extends ConsumerServerTestCase
 {
-    /** Zeile der index.php, die auf die Laufzeit im vendor zeigt. */
-    private const BOOTSTRAP_LINE =
-        "require \$vendorDir . '/" . self::RUNTIME
-        . "/src/Http/bootstrap.php';";
+    /** Zeilen der index.php, die die Laufzeit starten. */
+    private const AUTOLOAD_LINE =
+        "require \$vendorDir . '/autoload.php';";
+    private const RUN_LINE =
+        '\\Gaksash\\Runtime\\Runtime::run($appSlot);';
     private const UPLOADER =
         'src/cli/py/deploy/sftp_deploy_uploader.py';
 
-    public function testFrontControllerLoadsBootstrapOfPackage(): void
+    public function testFrontControllerRunsRuntimeViaAutoload(): void
     {
         $this->createConsumer($this->repoComposerData(), false);
         $this->install();
@@ -33,18 +35,18 @@ final class ConsumerFrontControllerTest extends ConsumerServerTestCase
         $this->build();
         $this->token = $this->addToken();
         self::assertDirectoryDoesNotExist($this->consumer . '/src');
-        self::assertFileExists(
-            $this->consumer . '/vendor/' . self::RUNTIME
-                . '/src/Http/bootstrap.php'
-        );
         $this->assertPublicLikeRepo();
         $index = (string) file_get_contents(
             $this->consumer . '/public/index.php'
         );
-        self::assertSame(1, substr_count($index, self::BOOTSTRAP_LINE));
+        self::assertSame(1, substr_count($index, self::AUTOLOAD_LINE));
+        self::assertSame(1, substr_count($index, self::RUN_LINE));
+        self::assertStringNotContainsString('{{', $index);
+        self::assertStringNotContainsString(self::RUNTIME, $index);
         self::assertSame(1, substr_count($index, self::VENDOR_LINE));
 
         $this->assertPages();
+        $this->assertAngebotAnnehmen();
 
         (new Filesystem())->rename(
             $this->consumer . '/vendor',
@@ -52,8 +54,7 @@ final class ConsumerFrontControllerTest extends ConsumerServerTestCase
         );
         $this->assertFatal(
             $index,
-            $this->consumer . '/vendor/' . self::RUNTIME
-                . '/src/Http/bootstrap.php'
+            $this->consumer . '/vendor/autoload.php'
         );
         $this->assertPages($this->injectVendorDir($index));
     }

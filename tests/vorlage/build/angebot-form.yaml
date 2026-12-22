@@ -1,0 +1,13 @@
+# Zweites Formular der Testvorlage (Fall H3): Angebot annehmen, mit
+# eigenen Feldern neben dem Kontakt.
+# Schema: contact-form.schema.json im Laufzeit-Paket
+# blaumohn/gaksash-runtime (src/resources/schemas)
+fields:
+  - name: firma
+    type: text
+    required: true
+  - name: umfang
+    type: textarea
+    required: true
+  - name: rueckruf
+    type: email

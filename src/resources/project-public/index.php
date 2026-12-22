@@ -16,8 +16,8 @@ function main(): void
     ini_set('error_log', $deployRoot . ERROR_LOG_PATH);
     registerShutdownTrap($deployRoot);
 
-    require $vendorDir . '/{{RUNTIME_PACKAGE}}/src/Http/bootstrap.php';
-    run_bootstrap($appSlot, $vendorDir);
+    require $vendorDir . '/autoload.php';
+    \Gaksash\Runtime\Runtime::run($appSlot);
 }
 
 function registerShutdownTrap(string $deployRoot): void

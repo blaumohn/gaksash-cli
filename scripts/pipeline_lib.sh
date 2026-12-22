@@ -314,6 +314,22 @@ write_bundle_composer_files() {
   ' > "$stage.lock"
 }
 
+# Formulardateien der Vorlage, relativ zu ihr: je Schema
+# build/NAME-form.yaml das Schema selbst und die Meldungsdatei NAME.yaml
+# in einem Nachbarordner (Pfad ergibt sich aus der Vorlage, nicht fest).
+template_form_files() {
+  local template_path="${1:?template_path fehlt}" schema name file
+  for schema in "$template_path"/build/*-form.yaml; do
+    [[ -f "$schema" ]] || continue
+    name="$(basename "$schema" -form.yaml)"
+    echo "build/$name-form.yaml"
+    for file in "$template_path"/*/"$name.yaml"; do
+      [[ -f "$file" && "$file" != "$template_path/build/"* ]] || continue
+      echo "${file#"$template_path"/}"
+    done
+  done
+}
+
 # Vorlage aus der vom Build kompilierten Runtime-Konfiguration: Site-
 # Definition und, falls vorhanden, Twig-Quellen unter demselben relativen
 # Pfad, gesperrt per .htaccess wie src/ und var/.
@@ -322,15 +338,13 @@ copy_template_runtime() {
   template_path="$(compiled_template_path)" || return 1
   mkdir -p "$deploy_dir/$template_path/build"
   cp -a "$template_path/build/site.yaml" "$deploy_dir/$template_path/build/"
-  if [[ -f "$template_path/build/contact-form.yaml" ]]; then
-    cp -a "$template_path/build/contact-form.yaml" \
-      "$deploy_dir/$template_path/build/"
-  fi
-  if [[ -f "$template_path/contact/contact.yaml" ]]; then
-    mkdir -p "$deploy_dir/$template_path/contact"
-    cp -a "$template_path/contact/contact.yaml" \
-      "$deploy_dir/$template_path/contact/"
-  fi
+  # Formulare der Laufzeit-Module mit ihren Meldungen, soweit die
+  # Vorlage sie hat.
+  local rel
+  while IFS= read -r rel; do
+    mkdir -p "$deploy_dir/$template_path/$(dirname "$rel")"
+    cp -a "$template_path/$rel" "$deploy_dir/$template_path/$rel"
+  done < <(template_form_files "$template_path")
   # Twig-Quellen nur, wenn die Vorlage welche hat (Twig ist optional).
   if [[ -d "$template_path/templates" ]]; then
     cp -a "$template_path/templates" "$deploy_dir/$template_path/"
@@ -412,19 +426,18 @@ verify_artifact() {
   local files=(
     "$deploy_dir/public/index.php"
     "$deploy_dir/public/.htaccess"
-    "$deploy_dir/vendor/blaumohn/gaksash-runtime/src/Http/bootstrap.php"
+    "$deploy_dir/vendor/autoload.php"
     "$deploy_dir/var/config/config.json"
     "$deploy_dir/var/.htaccess"
     "$deploy_dir/$template_path/.htaccess"
     "$deploy_dir/$template_path/build/site.yaml"
   )
-  # Kontakt-Modul: Formularschema und Meldungen, wenn die Vorlage sie hat.
+  # Formulare der Laufzeit-Module: Schema und Meldungen, wenn die
+  # Vorlage sie hat.
   local rel
-  for rel in build/contact-form.yaml contact/contact.yaml; do
-    if [[ -f "$template_path/$rel" ]]; then
-      files+=("$deploy_dir/$template_path/$rel")
-    fi
-  done
+  while IFS= read -r rel; do
+    files+=("$deploy_dir/$template_path/$rel")
+  done < <(template_form_files "$template_path")
   # Laufzeit-PHP der Vorlage, wenn site.yaml runtime_php erklärt.
   local runtime
   runtime="$(template_runtime_php "$template_path")" || return 1

@@ -8,8 +8,8 @@ use Symfony\Component\Process\Process;
 /**
  * Verbraucher-Projekt mit setup, build und PHP-Server. Geprüft werden
  * die Wege der Testvorlage: Startseite, Token-Seite, Kontaktformular
- * und der Weg ihres Laufzeit-Moduls (/echo). Ausgeliefert wird
- * $served, zu Beginn das Projekt selbst.
+ * und die Wege ihres Laufzeit-Moduls Angebot annehmen (/angebot).
+ * Ausgeliefert wird $served, zu Beginn das Projekt selbst.
  */
 abstract class ConsumerServerTestCase extends ConsumerTestCase
 {
@@ -54,7 +54,7 @@ abstract class ConsumerServerTestCase extends ConsumerTestCase
             $pages[$lang] = $this->assertHomePage($lang);
             $this->assertTokenPage($lang);
             $this->assertContactForm($lang);
-            $this->assertEchoModule($lang);
+            $this->assertAngebotPage($lang);
         }
         self::assertSame($pages, array_unique($pages));
         $this->assertLangSelect($langs);
@@ -110,16 +110,114 @@ abstract class ConsumerServerTestCase extends ConsumerTestCase
         self::assertStringContainsString('name="captcha_id"', $body);
     }
 
-    /** Laufzeit-Modul der Vorlage (php/Runtime): antwortet mit Sprache. */
-    protected function assertEchoModule(string $lang): void
+    /**
+     * Laufzeit-Modul der Vorlage (php/Runtime), Angebot ansehen: ohne
+     * oder mit falschem Token 403, mit gültigem Token 200 in der
+     * Sprache der Anfrage.
+     */
+    protected function assertAngebotPage(string $lang): void
     {
+        $header = "Accept-Language: {$lang}\r\n";
+        foreach (['/angebot', '/angebot?token=falsch'] as $path) {
+            [$status, $body] = $this->get($header, $path);
+
+            self::assertSame(403, $status, "{$lang} {$path}: {$body}");
+        }
+
         [$status, $body] = $this->get(
-            "Accept-Language: {$lang}\r\n",
-            '/echo'
+            $header,
+            '/angebot?token=' . rawurlencode($this->token)
         );
 
         self::assertSame(200, $status, "{$lang}: {$body}");
-        self::assertSame($lang, $body);
+        self::assertSame("Angebot ansehen: {$lang}", $body);
+    }
+
+    /**
+     * Angebot annehmen (POST /angebot/annehmen) mit der Grenze zwei je
+     * Absender und Minute: falsche CAPTCHA-Antwort 400, gültige 200 mit
+     * den Feldern des Formulars angebot, die dritte Anfrage 429. Der
+     * Zähler liegt in var/ und bleibt; die Methode läuft darum je
+     * Projekt einmal.
+     */
+    protected function assertAngebotAnnehmen(): void
+    {
+        [$id] = $this->challenge();
+        $fields = ['firma' => 'Muster GmbH', 'umfang' => 'zehn Stück'];
+        $this->startServer(null);
+
+        [$status, $body] = $this->post('/angebot/annehmen', $fields + [
+            'captcha_id' => $id,
+            'captcha_answer' => 'falsch',
+        ]);
+        self::assertSame(400, $status, $body);
+
+        [$id, $solution] = $this->challenge();
+        [$status, $body] = $this->post('/angebot/annehmen', $fields + [
+            'captcha_id' => $id,
+            'captcha_answer' => $solution,
+        ]);
+        self::assertSame(200, $status, $body);
+        $answer = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(
+            ['firma', 'umfang', 'rueckruf'],
+            $answer['felder']
+        );
+        self::assertSame(
+            $fields + ['rueckruf' => ''],
+            $answer['werte']
+        );
+
+        [$id, $solution] = $this->challenge();
+        [$status, $body] = $this->post('/angebot/annehmen', $fields + [
+            'captcha_id' => $id,
+            'captcha_answer' => $solution,
+        ]);
+        self::assertSame(429, $status, $body);
+        $this->stopServer();
+    }
+
+    /**
+     * Neue CAPTCHA-Aufgabe für den Absender des Servers (127.0.0.1),
+     * erzeugt im Projekt wie beim Server, mit denselben Ordnern.
+     *
+     * @return array{string, string} Kennung und Lösung
+     */
+    private function challenge(): array
+    {
+        $script = <<<'PHP'
+            require $argv[1] . '/vendor/autoload.php';
+            use Gaksash\Runtime\AppContext;
+            use Gaksash\Runtime\ConfigCompiled;
+            $root = $argv[1];
+            $context = AppContext::fromConfig(
+                new ConfigCompiled($root),
+                $root,
+                dirname($root),
+                ''
+            );
+            $hash = $context->ipHashService->hashIp('127.0.0.1');
+            $captcha = $context->captchaService->createChallenge($hash);
+            echo json_encode([
+                $captcha['captcha_id'],
+                $captcha['solution_text'],
+            ]);
+            PHP;
+        $process = $this->runProcess(
+            [PHP_BINARY, '-r', $script, $this->served],
+            $this->foreign
+        );
+        self::assertSame(
+            0,
+            $process->getExitCode(),
+            $this->outputOf($process)
+        );
+        $pair = json_decode(
+            $process->getOutput(),
+            true,
+            flags: JSON_THROW_ON_ERROR
+        );
+        return [(string) $pair[0], (string) $pair[1]];
     }
 
     /** @param list<string> $langs */
@@ -293,6 +391,33 @@ abstract class ConsumerServerTestCase extends ConsumerTestCase
         $port = $this->portIn($output);
         $context = stream_context_create(['http' => [
             'header' => $header,
+            'ignore_errors' => true,
+            'follow_location' => 0,
+            'timeout' => self::TIMEOUT,
+        ]]);
+        $body = file_get_contents(
+            "http://127.0.0.1:{$port}{$path}",
+            false,
+            $context
+        );
+        self::assertIsString($body);
+        $status = explode(' ', $http_response_header[0])[1];
+        return [(int) $status, $body];
+    }
+
+    /**
+     * @param array<string, string> $fields
+     * @return array{int, string} Status und Text der Antwort
+     */
+    protected function post(string $path, array $fields): array
+    {
+        $output = (string) $this->server?->getErrorOutput();
+        $port = $this->portIn($output);
+        $context = stream_context_create(['http' => [
+            'method' => 'POST',
+            'header' => "Accept-Language: de\r\n"
+                . "Content-Type: application/x-www-form-urlencoded\r\n",
+            'content' => http_build_query($fields),
             'ignore_errors' => true,
             'follow_location' => 0,
             'timeout' => self::TIMEOUT,

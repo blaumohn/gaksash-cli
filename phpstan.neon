@@ -2,15 +2,11 @@ parameters:
     level: 6
     parallel:
         maximumNumberOfProcesses: 1
-    # run_bootstrap() der Laufzeit für die Quelle des Front-Controllers
-    # (src/resources/project-public/index.php).
-    scanFiles:
-        - vendor/blaumohn/gaksash-runtime/src/Http/bootstrap.php
     paths:
         - src
         - tests/php
     excludePaths:
         analyse:
-            - vendor
+            - vendor (?)
             - var (?)
     reportUnmatchedIgnoredErrors: true

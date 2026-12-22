@@ -24,10 +24,8 @@ from cli.py.deploy.sftp_deploy_templates import resource_path
 from cli.py.deploy.sftp_deploy_uploader import SftpDeployUploader
 
 PUBLIC_SOURCE = REPO_ROOT / "src/resources/project-public"
-BOOTSTRAP_REQUIRE = (
-    "require $vendorDir . "
-    "'/blaumohn/gaksash-runtime/src/Http/bootstrap.php';"
-)
+AUTOLOAD_REQUIRE = "require $vendorDir . '/autoload.php';"
+RUNTIME_RUN = "\\Gaksash\\Runtime\\Runtime::run($appSlot);"
 VENDOR_INJECT_LINE = "$vendorDir  = $appSlot . '/vendor';"
 VENDOR_INJECTED = (
     "$vendorDir  = dirname(__DIR__, 2) . '/vendor-a';"
@@ -120,7 +118,7 @@ class BootstrapInjectTest(unittest.TestCase):
         )
 
     def test_vendor_regex_matches_injected(self):
-        """Vendor-Muster trifft auf injizierte bootstrap.php-Zeile."""
+        """Vendor-Muster trifft auf injizierte $vendorDir-Zeile."""
         match = slot_patterns()[1].search(VENDOR_INJECTED)
         self.assertIsNotNone(
             match,
@@ -180,12 +178,14 @@ class DeploymentPlanTest(unittest.TestCase):
 
 
 class DeployResourceTest(unittest.TestCase):
-    def test_public_entry_bootstrap(self):
-        """Erzeugte public/index.php bindet bootstrap.php der Laufzeit
-        genau einmal ein."""
+    def test_public_entry_runs_runtime(self):
+        """Erzeugte public/index.php bindet den Composer-Autoload ein
+        und startet die Laufzeit mit Runtime::run, ohne Paketpfad."""
         content = generated_public()["index.php"]
-        self.assertEqual(content.count(BOOTSTRAP_REQUIRE), 1, content)
-        self.assertNotIn("{{RUNTIME_PACKAGE}}", content)
+        self.assertEqual(content.count(AUTOLOAD_REQUIRE), 1, content)
+        self.assertEqual(content.count(RUNTIME_RUN), 1, content)
+        for fremd in ("{{", "blaumohn", "bootstrap"):
+            self.assertNotIn(fremd, content)
 
     def test_public_htaccess_routing(self):
         """Erzeugte public/.htaccess leitet Anfragen an index.php

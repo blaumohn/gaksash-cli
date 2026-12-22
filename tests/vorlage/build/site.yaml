@@ -6,8 +6,8 @@ runtime_php: php/Runtime
 modules:
   - module: contact
     path: /kontakt
-  - module: Testvorlage\Runtime\EchoModule
-    path: /echo
+  - module: Testvorlage\Runtime\AngebotModule
+    path: /angebot
 pages:
   - path: /
     artifact: start/{lang}/index.html
