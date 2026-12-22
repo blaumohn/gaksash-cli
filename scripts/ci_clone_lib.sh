@@ -5,9 +5,51 @@ prepare_repo_dir() {
   if [[ -z "$dir" ]]; then
     dir="$(mktemp -d "$CI_WORK_BASE/${prefix}-XXXXXX")"
   fi
+  mkdir -p "$dir"
+  dir="$(cd "$dir" && pwd -P)"
+  # Der Ordner kann im Container einem anderen Benutzer gehören
+  # (tmpfs am Pfad der Projektwurzel): git braucht safe.directory.
+  trust_work_repo "$dir"
   git clone --local --no-hardlinks "$SOURCE_REPO_DIR" "$dir"
   (cd "$dir" && apply_working_state && commit_working_state)
   echo "$dir"
+}
+
+# Arbeitskopie für die Schritte von bin/ci: Pfad in WORK_REPO_DIR,
+# safe.directory für sie in der Umgebung (auch für Kindprozesse). Nicht
+# in $(...) aufrufen, sonst geht die Umgebung verloren.
+prepare_work_repo() {
+  local dir
+  dir="$(prepare_repo_dir "$@")"
+  # Gelesen von bin/ci.
+  # shellcheck disable=SC2034
+  WORK_REPO_DIR="$dir"
+  trust_work_repo "$dir"
+}
+
+# safe.directory nur für DIR, über GIT_CONFIG_COUNT/KEY/VALUE im
+# Prozess und seinen Kindern. Vorhandene Werte zählen weiter; globale
+# und Repo-Konfiguration des Menschen bleiben unberührt.
+trust_work_repo() {
+  local dir="${1:?dir fehlt}" count="${GIT_CONFIG_COUNT:-0}"
+  export "GIT_CONFIG_KEY_${count}=safe.directory"
+  export "GIT_CONFIG_VALUE_${count}=$dir"
+  export GIT_CONFIG_COUNT=$((count + 1))
+}
+
+# Test-Commit in der Arbeitskopie ohne deren Hooks: Die Hooks (aus
+# composer install) brauchen .venv, die setup erst später anlegt. Der
+# Hook-Pfad gilt nur für diesen Aufruf; Hooks des Menschen bleiben.
+# commit_test_case TESTFALL NACHRICHT: bei Fehler Exit 1 mit Testfall.
+commit_test_case() {
+  local test_case="${1:?testfall fehlt}" message="${2:?nachricht fehlt}"
+  git -c core.hooksPath=/dev/null \
+    -c user.name="CI Test" -c user.email="ci@test.invalid" \
+    commit -q -m "$message" >&2 \
+    || {
+      echo "bin/ci: Testfall $test_case: Test-Commit gescheitert" >&2
+      exit 1
+    }
 }
 
 apply_working_state() {
@@ -18,7 +60,8 @@ apply_working_state() {
 commit_working_state() {
   [[ -z "$(git status --porcelain)" ]] && return 0
   git add -A
-  git -c user.name="CI Test" -c user.email="ci@test.invalid" \
+  git -c core.hooksPath=/dev/null \
+    -c user.name="CI Test" -c user.email="ci@test.invalid" \
     commit -m "tmp: lokaler Arbeitsstand" >&2
 }
 

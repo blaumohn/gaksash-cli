@@ -285,5 +285,306 @@ class WorkCopyTest(TempTestCase):
         )
 
 
+# Git soll jeden Ordner als fremd ansehen (Eigentümer-Prüfung ohne
+# zweiten Benutzer nachgestellt, wie im Container mit tmpfs).
+FOREIGN_OWNER = {
+    "GIT_TEST_ASSUME_DIFFERENT_OWNER": "1",
+    "GIT_CONFIG_GLOBAL": os.devnull,
+}
+
+
+@unittest.skipUnless(
+    all(shutil.which(tool) for tool in ("git", "php")),
+    "git und php nötig",
+)
+class WorkCopyTrustTest(TempTestCase):
+    """Arbeitskopie in fremdem Ordner und Test-Commits mit Hooks."""
+
+    def source(self) -> Path:
+        source = self.folder("quelle")
+        (source / "composer.json").write_text(
+            json.dumps({"name": "local/verbraucher"}), encoding="utf-8"
+        )
+        (source / "composer.lock").write_text("{}\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=source, check=True)
+        subprocess.run(["git", "add", "-A"], cwd=source, check=True)
+        subprocess.run(
+            [*GIT, "commit", "-q", "-m", "x"], cwd=source, check=True
+        )
+        return source
+
+    def source_copy(self, name: str) -> Path:
+        other = self.folder(name)
+        subprocess.run(["git", "init", "-q"], cwd=other, check=True)
+        return other
+
+    def lib(self, source: Path, body: str, env=None, foreign=True):
+        """foreign: alle Ordner fremd, nur die Quelle vertraut."""
+        if foreign:
+            # Systemkonfiguration: erreicht auch den Kindprozess des
+            # lokalen Klons (GIT_CONFIG_COUNT erreicht ihn nicht).
+            system = self.base / "gitconfig-system"
+            system.write_text(
+                f"[safe]\n\tdirectory = {source}\n"
+                f"\tdirectory = {source}/.git\n",
+                encoding="utf-8",
+            )
+            env = {
+                **FOREIGN_OWNER,
+                "GIT_CONFIG_SYSTEM": str(system),
+                **(env or {}),
+            }
+        return bash(
+            f"""
+            set -euo pipefail
+            . {ROOT}/scripts/ci_clone_lib.sh
+            SOURCE_REPO_DIR={source}
+            CI_WORK_BASE={self.base}
+            {body}
+            """,
+            source,
+            {"GIT_CONFIG_GLOBAL": os.devnull, **(env or {})},
+        )
+
+    def test_arbeitskopie_ohne_dubious_ownership(self):
+        source = self.source()
+        target = self.base / "container" / "projekt"
+
+        result = self.lib(
+            source,
+            f"""
+            prepare_work_repo ci {target}
+            git -C "$WORK_REPO_DIR" ls-files
+            """,
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn("dubious ownership", result.stderr)
+        self.assertIn("composer.json", result.stdout)
+
+    def test_fremder_ordner_scheitert(self):
+        # Gegenprobe: Ohne safe.directory gilt der Ordner als fremd.
+        source = self.source()
+        other = self.source_copy("fremd")
+
+        result = self.lib(source, f"git -C {other} ls-files")
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("dubious ownership", result.stderr)
+
+    def test_vertrauen_gilt_nur_fuer_arbeitskopie(self):
+        source = self.source()
+        other = self.source_copy("fremd")
+        target = self.base / "container" / "projekt"
+
+        result = self.lib(
+            source,
+            f"""
+            prepare_work_repo ci {target}
+            git -C {other} ls-files
+            """,
+        )
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("dubious ownership", result.stderr)
+
+    def test_git_umgebung_zaehlt_weiter(self):
+        source = self.source()
+        target = self.base / "container" / "projekt"
+
+        result = self.lib(
+            source,
+            f"""
+            prepare_work_repo ci {target}
+            printf '%s %s %s %s\\n' "$GIT_CONFIG_COUNT" \\
+              "$GIT_CONFIG_KEY_0" "$GIT_CONFIG_KEY_1" \\
+              "$GIT_CONFIG_VALUE_1"
+            """,
+            {
+                "GIT_CONFIG_COUNT": "1",
+                "GIT_CONFIG_KEY_0": "url.x.insteadOf",
+                "GIT_CONFIG_VALUE_0": "y",
+            },
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(
+            f"2 url.x.insteadOf safe.directory {target}",
+            result.stdout.strip(),
+        )
+
+    def hooked_work_copy(self) -> Path:
+        """Arbeitskopie, deren pre-commit-Hook ohne .venv scheitert."""
+        work = self.source()
+        hook = work / ".git/hooks/pre-commit"
+        hook.write_text(
+            "#!/bin/sh\n.venv/bin/python scripts/gen-readme.py\n",
+            encoding="utf-8",
+        )
+        hook.chmod(0o755)
+        return work
+
+    def test_commit_laeuft_trotz_hook(self):
+        work = self.hooked_work_copy()
+        (work / "composer.lock").write_text("{\"a\": 1}\n")
+
+        plain = bash(
+            f"git -C {work} commit -q -am y",
+            work,
+            {"GIT_CONFIG_GLOBAL": os.devnull, "HOME": str(self.base)},
+        )
+        self.assertNotEqual(0, plain.returncode)
+
+        result = self.lib(
+            work,
+            f"""
+            cd {work}
+            git add composer.lock
+            commit_test_case test-composer-lock-changed msg
+            """,
+            foreign=False,
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        log = subprocess.run(
+            ["git", "log", "-1", "--format=%s"],
+            cwd=work,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual("msg", log.stdout.strip())
+
+    def test_hooks_des_menschen_bleiben_wirksam(self):
+        work = self.hooked_work_copy()
+        self.lib(work, "true", foreign=False)
+        (work / "composer.lock").write_text("{\"a\": 1}\n")
+        subprocess.run(["git", "add", "-A"], cwd=work, check=True)
+
+        plain = subprocess.run(
+            [*GIT, "commit", "-q", "-m", "z"],
+            cwd=work,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertNotEqual(0, plain.returncode)
+        self.assertIn(".venv/bin/python: not found", plain.stderr)
+        config = subprocess.run(
+            ["git", "config", "--get", "core.hooksPath"],
+            cwd=work,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual("", config.stdout)
+
+    def test_fehler_nennt_testfall(self):
+        work = self.source()
+
+        result = self.lib(
+            work,
+            f"""
+            cd {work}
+            commit_test_case test-composer-lock-changed msg
+            echo nicht-erreicht
+            """,
+            foreign=False,
+        )
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertNotIn("nicht-erreicht", result.stdout)
+        self.assertIn("test-composer-lock-changed", result.stderr)
+
+
+@unittest.skipUnless(
+    all(shutil.which(tool) for tool in ("git", "php")),
+    "git und php nötig",
+)
+class CiTestCaseSetupTest(TempTestCase):
+    """setup_*-Testfälle aus bin/ci in einer Arbeitskopie mit Hook."""
+
+    def setUp(self):
+        super().setUp()
+        app = self.folder("app")
+        (app / "bin").mkdir()
+        text = (ROOT / "bin/ci").read_text(encoding="utf-8").rstrip()
+        self.assertTrue(text.endswith('main "$@"'))
+        (app / "bin/ci").write_text(text[: -len('main "$@"')])
+        (app / "scripts").symlink_to(ROOT / "scripts")
+        self.ci = app / "bin/ci"
+        self.work = self.folder("arbeitskopie")
+        (self.work / "composer.lock").write_text("{}\n")
+        subprocess.run(["git", "init", "-q"], cwd=self.work, check=True)
+        subprocess.run(["git", "add", "-A"], cwd=self.work, check=True)
+        subprocess.run(
+            [*GIT, "commit", "-q", "-m", "x"], cwd=self.work, check=True
+        )
+        hook = self.work / ".git/hooks/pre-commit"
+        hook.write_text("#!/bin/sh\n.venv/bin/python x.py\n")
+        hook.chmod(0o755)
+
+    def env(self):
+        return {
+            "PIPELINE": "preview",
+            "CI_WORK_BASE": str(self.base),
+            "PIPELINE_RUN_ID": "probe",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+        }
+
+    def run_setup(self, test_case: str):
+        return bash(
+            f"""
+            . {self.ci}
+            cd {self.work}
+            setup_{test_case}
+            """,
+            self.work,
+            self.env(),
+        )
+
+    def test_composer_lock_commit_trotz_hook(self):
+        result = self.run_setup("composer_lock_test")
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        log = subprocess.run(
+            ["git", "log", "-1", "--format=%s"],
+            cwd=self.work,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("composer-lock-changed", log.stdout)
+
+    def test_push_deploy_und_rollback_trotz_hook(self):
+        for name in ("push_deploy_test", "rollback_test"):
+            result = self.run_setup(name)
+
+            self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_fehler_im_setup_nennt_testfall(self):
+        result = bash(
+            f"""
+            . {self.ci}
+            cd {self.work}
+            git() {{
+              case " $* " in
+                *" commit "*) return 1 ;;
+              esac
+              command git "$@"
+            }}
+            setup_composer_lock_test
+            echo nicht-erreicht
+            """,
+            self.work,
+            self.env(),
+        )
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertNotIn("nicht-erreicht", result.stdout)
+        self.assertIn("test-composer-lock-changed", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

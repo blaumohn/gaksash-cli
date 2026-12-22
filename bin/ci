@@ -32,7 +32,7 @@ main() {
   cli_package="$(package_name "$SCRIPT_PACKAGE_ROOT")"
   # CI_WORK_REPO_DIR: Ort der Arbeitskopie, im Container der Pfad der
   # Projektwurzel auf dem Rechner (relative url in path-Repositories).
-  WORK_REPO_DIR="$(prepare_repo_dir ci "${CI_WORK_REPO_DIR:-}")"
+  prepare_work_repo ci "${CI_WORK_REPO_DIR:-}"
   cd "$WORK_REPO_DIR"
   unset APP_PROJECT_ROOT
   export PATH="$WORK_REPO_DIR/bin:$WORK_REPO_DIR/vendor/bin:$PATH"
@@ -199,8 +199,8 @@ setup_push_deploy_test() {
 setup_composer_lock_test() {
   mutate_composer_lock_for_vendor_test
   git add composer.lock
-  git -c user.name="CI Test" -c user.email="ci@test.invalid" \
-    commit -m "test: diff-deploy composer-lock-changed ci-test" >&2
+  commit_test_case test-composer-lock-changed \
+    "test: diff-deploy composer-lock-changed ci-test"
 }
 
 mutate_composer_lock_for_vendor_test() {
