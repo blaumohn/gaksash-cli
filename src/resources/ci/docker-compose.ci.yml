@@ -37,6 +37,16 @@ x-ci-runner: &ci-runner
 services:
   dev-smoke:
     <<: *ci-base
+    # bin/ci klont die Projektwurzel (Arbeitsordner) und arbeitet in
+    # der Kopie unter dem Pfad der Projektwurzel auf dem Rechner: Dort
+    # liegt ein beschreibbarer tmpfs, relative url in path-Repositories
+    # gelten so unverändert. Das Skript (CI_DEV_SCRIPT, Pfad im
+    # Container) kommt aus dem Projekt: bin/ci im Gerüst-Repo, sonst
+    # vendor/<Paket>/bin/ci (echter Pfad bei path-Repository).
+    working_dir: /repo
+    tmpfs:
+      - /tmp:exec,mode=1777
+      - "${CI_PROJECT_ROOT:?}:exec,mode=1777"
     volumes:
       - *ci-repo-volume
       - "composer_home_dev:/home/ci/.composer"
@@ -44,9 +54,10 @@ services:
     environment:
       <<: *ci-env
       PIPELINE: dev
+      CI_WORK_REPO_DIR: "${CI_PROJECT_ROOT:?}"
       # Tests mit Marker apache laufen im Dienst apache-test.
       PYTEST_ADDOPTS: "-m 'not apache'"
-    command: bash /repo/bin/ci
+    command: bash ${CI_DEV_SCRIPT:-/repo/bin/ci}
 
   apache-test:
     <<: *ci-base
@@ -63,6 +74,7 @@ services:
 
   ci-driver:
     <<: *ci-runner
+    working_dir: /repo
     volumes:
       - *ci-repo-volume
       - "composer_home_ci:/home/ci/.composer"

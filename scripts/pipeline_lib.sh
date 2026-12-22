@@ -47,14 +47,7 @@ run_pipeline() {
   # run_step "Tests" run_unit_and_feature_tests
 
   if [[ $is_dev ]]; then
-    # Gerüst-Suite (PHP, Python) und Suiten der Vorlagen (PHP, Python).
-    run_step "Tests Gerüst PHP" composer test:php
-    run_step "Tests Gerüst Python" \
-      env CI_REQUIRE_TEMPLATE_DEPS=1 composer test:python
-    run_step "Tests Vorlagen" \
-      env CI_REQUIRE_TEMPLATE_DEPS=1 composer test:vorlagen
-    run_step "Verbraucher-Test" composer test:consumer
-    run_step "QA-Tooling-Selbsttest" package_npm run qa:tooling
+    run_dev_test_steps
     run_step "HTTP-Smoke lokal" with_dev_server "public" run_smoke_checks \
       var/config/config.json
     run_step "Link-Check lokal" with_dev_server "public" run_link_checks
@@ -74,6 +67,63 @@ run_pipeline() {
   run_step "Artefakt-Link-Check" with_dev_server "$deploy_dir/public" run_link_checks
   run_step "SFTP-Deploy"           deploy
   reset_content_sftp_if_used
+}
+
+# Tests des Dev-Laufs: Ist das Gerüst das Wurzelpaket, seine Suite
+# (PHP, Python), die Suiten der Vorlagen und der Verbraucher-Test;
+# sonst die eigenen Tests des Projekts.
+run_dev_test_steps() {
+  if geruest_is_root_package; then
+    run_geruest_suite
+  else
+    run_project_tests
+  fi
+}
+
+# Das Gerüst ist das Wurzelpaket, wenn die Paketwurzel der
+# Arbeitsordner ist (scripts/package_root.sh); unter vendor/ eines
+# Projekts nicht.
+geruest_is_root_package() {
+  [[ "$PACKAGE_ROOT" == "$(pwd -P)" ]]
+}
+
+run_geruest_suite() {
+  run_step "Tests Gerüst PHP" composer test:php
+  run_step "Tests Gerüst Python" \
+    env CI_REQUIRE_TEMPLATE_DEPS=1 composer test:python
+  run_step "Tests Vorlagen" \
+    env CI_REQUIRE_TEMPLATE_DEPS=1 composer test:vorlagen
+  run_step "Verbraucher-Test" composer test:consumer
+  run_step "QA-Tooling-Selbsttest" package_npm run qa:tooling
+}
+
+# Eigene Tests des Projekts: das composer-Skript test, wenn es die
+# composer.json des Arbeitsordners führt, sonst Hinweis und weiter.
+run_project_tests() {
+  if ! project_has_composer_script test; then
+    ci_note "Hinweis: composer-Skript test fehlt," \
+      "Schritt Tests Projekt übersprungen" >&2
+    return 0
+  fi
+  run_step "Tests Projekt" \
+    env COMPOSER_PROCESS_TIMEOUT=0 composer run-script test
+}
+
+# Führt die composer.json des Arbeitsordners das Skript NAME?
+project_has_composer_script() {
+  local name="${1:?name fehlt}"
+  [[ -f composer.json ]] || return 1
+  # PHP-Code: $-Variablen gehören PHP, nicht der Shell.
+  # shellcheck disable=SC2016
+  php -d display_errors=stderr -r '
+    $data = json_decode(
+        (string) file_get_contents("composer.json"),
+        true,
+        flags: JSON_THROW_ON_ERROR
+    );
+    $scripts = is_array($data) ? ($data["scripts"] ?? null) : null;
+    exit(is_array($scripts) && isset($scripts[$argv[1]]) ? 0 : 1);
+  ' "$name"
 }
 
 # Demo-Sites der CI: versionierte Liste außerhalb des Gerüsts, je Zeile

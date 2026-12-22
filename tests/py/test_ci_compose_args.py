@@ -4,6 +4,7 @@ Alle Tests prüfen nur die erzeugten Argumente, ohne Docker.
 """
 
 import json
+import os
 import re
 import sys
 import tempfile
@@ -20,6 +21,7 @@ from cli.py.ci import runner  # noqa: E402
 from cli.py.util import compose_runner  # noqa: E402
 
 RELATIVE = "src/resources/ci/docker-compose.ci.yml"
+PACKAGE_NAME = "vendor-x/paket"
 
 
 def write_manifest(root: Path, repositories) -> None:
@@ -42,6 +44,11 @@ class ComposeArgsBase(unittest.TestCase):
         return path
 
     def use_roots(self, package: Path, project: Path):
+        manifest = package / "composer.json"
+        if not manifest.exists():
+            manifest.write_text(
+                json.dumps({"name": PACKAGE_NAME}), encoding="utf-8"
+            )
         for target, value in (
             ("package_root", package),
             ("project_root", project),
@@ -70,6 +77,7 @@ class GeruestRepoTest(ComposeArgsBase):
         self.assertEqual(
             str(REPO_ROOT), env[compose_runner.PROJECT_ROOT_VAR]
         )
+        self.assertEqual("/repo/bin/ci", env["CI_DEV_SCRIPT"])
         self.assertTrue((REPO_ROOT / RELATIVE).is_file())
 
     def test_ci_dev_ruft_compose_mit_paketdatei(self):
@@ -294,6 +302,143 @@ class PathRepositoryTest(ComposeArgsBase):
             sys, "argv", ["runner.py", "dev"]
         ), self.assertLogs(runner.logger, "ERROR"):
             self.assertEqual(1, runner.main())
+
+
+class DevSkriptTest(ComposeArgsBase):
+    """Dev-Lauf: Skript des Pakets, Arbeitskopie, Schritte."""
+
+    def setUp(self):
+        super().setUp()
+        self.package = self.folder("paket")
+        self.project = self.folder("projekt")
+        self.use_roots(self.package, self.project)
+        patcher = patch.object(
+            runner, "project_root", return_value=self.project
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def installed_script(self) -> Path:
+        script = self.project / "vendor" / PACKAGE_NAME / "bin/ci"
+        script.parent.mkdir(parents=True)
+        script.write_text("", encoding="utf-8")
+        return script
+
+    def run_dev(self):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            return type("R", (), {"returncode": 0})()
+
+        with patch.object(
+            compose_runner.subprocess, "run", side_effect=fake_run
+        ):
+            rc = runner.run_dev()
+        return rc, calls
+
+    def test_skript_aus_vendor_des_projekts(self):
+        self.installed_script()
+
+        env = compose_runner.compose_env({})
+
+        self.assertEqual(
+            f"/repo/vendor/{PACKAGE_NAME}/bin/ci", env["CI_DEV_SCRIPT"]
+        )
+
+    def test_skript_symlink_ausserhalb(self):
+        # Composer legt path-Repositories als relativen Symlink an; im
+        # Container wäre das Ziel unter /repo leer. Der Pfad ist der
+        # echte Pfad auf dem Rechner (dort eingebunden).
+        script = self.package / "bin/ci"
+        script.parent.mkdir(parents=True)
+        script.write_text("", encoding="utf-8")
+        link = self.project / "vendor" / PACKAGE_NAME
+        link.parent.mkdir(parents=True)
+        link.symlink_to(
+            os.path.relpath(self.package, link.parent),
+            target_is_directory=True,
+        )
+
+        env = compose_runner.compose_env({})
+
+        self.assertEqual(
+            str(self.package / "bin/ci"), env["CI_DEV_SCRIPT"]
+        )
+        self.assertEqual(
+            str(self.package / "bin/ci"),
+            compose_runner.require_dev_script(),
+        )
+
+    def test_skript_symlink_innerhalb(self):
+        real = self.project / "pakete/paket/bin/ci"
+        real.parent.mkdir(parents=True)
+        real.write_text("", encoding="utf-8")
+        link = self.project / "vendor" / PACKAGE_NAME
+        link.parent.mkdir(parents=True)
+        link.symlink_to(
+            os.path.relpath(self.project / "pakete/paket", link.parent),
+            target_is_directory=True,
+        )
+
+        self.assertEqual(
+            "/repo/pakete/paket/bin/ci",
+            compose_runner.dev_script(),
+        )
+
+    def test_fehlendes_skript_exit_1_mit_pfad(self):
+        expected = self.project / "vendor" / PACKAGE_NAME / "bin/ci"
+
+        with patch.object(
+            sys, "argv", ["runner.py", "dev"]
+        ), patch.object(
+            compose_runner.subprocess, "run"
+        ) as called, self.assertLogs(runner.logger, "ERROR") as logs:
+            self.assertEqual(1, runner.main())
+
+        self.assertIn(str(expected), "\n".join(logs.output))
+        called.assert_not_called()
+
+    def test_ohne_gerueststuecke_nur_dev_smoke(self):
+        self.installed_script()
+
+        rc, calls = self.run_dev()
+
+        self.assertEqual(0, rc)
+        self.assertEqual(1, len(calls))
+        self.assertIn("dev-smoke", calls[0])
+        self.assertNotIn("apache-test", calls[0])
+
+    def test_readme_ablauf_wenn_projekt_ihn_hat(self):
+        self.installed_script()
+        flow = self.project / "tests/ci/readme-dev-user-flow.sh"
+        flow.parent.mkdir(parents=True)
+        flow.write_text("", encoding="utf-8")
+
+        rc, calls = self.run_dev()
+
+        self.assertEqual(0, rc)
+        self.assertEqual(2, len(calls))
+        self.assertEqual(
+            ["bash", "/repo/tests/ci/readme-dev-user-flow.sh"],
+            calls[1][-2:],
+        )
+
+    def test_dev_smoke_arbeitskopie_projektpfad(self):
+        path = REPO_ROOT / RELATIVE
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        service = data["services"]["dev-smoke"]
+
+        self.assertEqual("/repo", service["working_dir"])
+        self.assertIn(
+            "${CI_PROJECT_ROOT:?}:exec,mode=1777", service["tmpfs"]
+        )
+        self.assertIn("/tmp:exec,mode=1777", service["tmpfs"])
+        self.assertEqual(
+            "${CI_PROJECT_ROOT:?}",
+            service["environment"]["CI_WORK_REPO_DIR"],
+        )
+        self.assertIn("${CI_DEV_SCRIPT", service["command"])
 
 
 if __name__ == "__main__":

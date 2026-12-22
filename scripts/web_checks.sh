@@ -69,7 +69,8 @@ run_accessibility_checks() {
 site_paths_json() {
   local config="${1:?config fehlt}" script
   script="$(package_file scripts/site-paths.py)" || return 1
-  .venv/bin/python "$script" "$config"
+  APP_PROJECT_ROOT="${APP_PROJECT_ROOT:-$PWD}" \
+    .venv/bin/python "$script" "$config"
 }
 
 # Wert KEY aus den values einer kompilierten Konfiguration.

@@ -8,6 +8,8 @@ from cli.py.util.compose_runner import (
     build_run_id,
     compose,
     compose_cmd,
+    geruest_is_root,
+    require_dev_script,
     run,
     runner_env,
 )
@@ -65,17 +67,18 @@ def resolve_pipeline(args) -> str | None:
 
 CI_SERVICE_DEV = "dev-smoke"
 CI_SERVICE_APACHE = "apache-test"
-CI_README_DEV_UX_CMD = (
-    "bash",
-    "/repo/tests/ci/readme-dev-user-flow.sh",
-)
+CI_README_DEV_UX_SCRIPT = "tests/ci/readme-dev-user-flow.sh"
 
 
 def run_dev() -> int:
     """dev-smoke, dann apache-test, dann README-Ablauf.
 
-    Der erste Schritt mit Fehler beendet den Lauf mit seinem Exit-Code.
+    Das Skript des Pakets muss im Projekt liegen. apache-test (Tests
+    des Gerüsts) läuft nur im Gerüst-Repo, der README-Ablauf nur, wenn
+    das Projekt tests/ci/readme-dev-user-flow.sh hat. Der erste Schritt
+    mit Fehler beendet den Lauf mit seinem Exit-Code.
     """
+    require_dev_script()
     rc = compose(
         "up",
         "--remove-orphans",
@@ -87,22 +90,26 @@ def run_dev() -> int:
     ).returncode
     if rc != 0:
         return rc
-    rc = compose(
-        "up",
-        "--build",
-        "--exit-code-from",
-        CI_SERVICE_APACHE,
-        CI_SERVICE_APACHE,
-        check=False,
-    ).returncode
-    if rc != 0:
-        return rc
+    if geruest_is_root():
+        rc = compose(
+            "up",
+            "--build",
+            "--exit-code-from",
+            CI_SERVICE_APACHE,
+            CI_SERVICE_APACHE,
+            check=False,
+        ).returncode
+        if rc != 0:
+            return rc
+    if not (project_root() / CI_README_DEV_UX_SCRIPT).is_file():
+        return 0
     return compose(
         "run",
         "--rm",
         "--no-deps",
         CI_SERVICE_DEV,
-        *CI_README_DEV_UX_CMD,
+        "bash",
+        f"/repo/{CI_README_DEV_UX_SCRIPT}",
         check=False,
     ).returncode
 

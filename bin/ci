@@ -8,28 +8,44 @@ fi
 
 # shellcheck source=scripts/package_root.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../scripts/package_root.sh"
-SOURCE_REPO_DIR="$PACKAGE_ROOT"
+# Projektwurzel als Quelle des Klons: APP_PROJECT_ROOT, sonst der
+# Arbeitsordner (im Container /repo, im Gerüst-Repo die Paketwurzel).
+SCRIPT_PACKAGE_ROOT="$PACKAGE_ROOT"
+SOURCE_REPO_DIR="$(cd "${APP_PROJECT_ROOT:-$PWD}" && pwd -P)"
 require_package_file scripts/shell_env.sh
 # shellcheck source=scripts/shell_env.sh
 . "$PACKAGE_ROOT/scripts/shell_env.sh"
 require_package_file scripts/ci_clone_lib.sh
 # shellcheck source=scripts/ci_clone_lib.sh
 . "$PACKAGE_ROOT/scripts/ci_clone_lib.sh"
+require_package_file scripts/pipeline_output.sh
+# shellcheck source=scripts/pipeline_output.sh
+. "$PACKAGE_ROOT/scripts/pipeline_output.sh"
 
 require_nonempty PIPELINE CI_WORK_BASE
 
 [ "$PIPELINE" != dev ] && require_nonempty PIPELINE_RUN_ID
 
 main() {
-  local test_case="${1:-}" deploy_dir=
+  local test_case="${1:-}" deploy_dir='' cli_package
 
-  # Ohne Argument gewollt: das Argument ist optional.
-  # shellcheck disable=SC2119
-  WORK_REPO_DIR="$(prepare_repo_dir)"
+  cli_package="$(package_name "$SCRIPT_PACKAGE_ROOT")"
+  # CI_WORK_REPO_DIR: Ort der Arbeitskopie, im Container der Pfad der
+  # Projektwurzel auf dem Rechner (relative url in path-Repositories).
+  WORK_REPO_DIR="$(prepare_repo_dir ci "${CI_WORK_REPO_DIR:-}")"
   cd "$WORK_REPO_DIR"
-  export PATH="$WORK_REPO_DIR/bin:$PATH"
-  # Paket und Daten des Laufs: der Klon (scripts/ci_clone_lib.sh).
-  PACKAGE_ROOT="$WORK_REPO_DIR"
+  unset APP_PROJECT_ROOT
+  export PATH="$WORK_REPO_DIR/bin:$WORK_REPO_DIR/vendor/bin:$PATH"
+
+  # stdin (Konfiguration des Preview-Laufs) bleibt für
+  # write_pipeline_config_from_stdin.
+  run_step "Abhängigkeiten installieren" \
+    composer install --optimize-autoloader --no-interaction -q \
+    < /dev/null
+
+  # Paket und Daten des Laufs: der Klon (scripts/ci_clone_lib.sh); das
+  # Paket ist der Klon selbst oder dessen vendor.
+  PACKAGE_ROOT="$(work_package_root "$WORK_REPO_DIR" "$cli_package")"
   require_package_file scripts/pipeline_lib.sh
   # shellcheck source=scripts/pipeline_lib.sh
   . "$PACKAGE_ROOT/scripts/pipeline_lib.sh"
@@ -40,8 +56,6 @@ main() {
     setup_deploy_test_case "$test_case"
     deploy_dir="var/deploy"
   fi
-
-  run_step "Abhängigkeiten installieren" composer install:ci
 
   run_pipeline "$deploy_dir" --ci-ca-cert
   run_post_deploy_checks "$test_case" "$deploy_dir"

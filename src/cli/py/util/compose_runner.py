@@ -15,6 +15,9 @@ from cli.py.util.roots import package_root, project_root
 
 COMPOSE_RELATIVE = "src/resources/ci/docker-compose.ci.yml"
 PROJECT_ROOT_VAR = "CI_PROJECT_ROOT"
+DEV_SCRIPT_VAR = "CI_DEV_SCRIPT"
+# Skript des Dev-Laufs relativ zur Paketwurzel.
+DEV_SCRIPT_IN_PACKAGE = "bin/ci"
 # Dienste der Compose-Datei, die die Projektwurzel als /repo sehen.
 REPO_SERVICES = ("dev-smoke", "apache-test", "ci-driver")
 logger = logging.getLogger(__name__)
@@ -112,10 +115,67 @@ def override_file(root: Path) -> str | None:
     return _overrides[key]
 
 
+def package_name() -> str:
+    """Name des Pakets aus der composer.json der Paketwurzel."""
+    manifest = package_root() / "composer.json"
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        name = data["name"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError(f"[runner] {manifest}: {exc}") from exc
+    if not isinstance(name, str) or not name:
+        raise RuntimeError(f"[runner] {manifest}: name fehlt")
+    return name
+
+
+def geruest_is_root() -> bool:
+    """Ist das Gerüst selbst die Projektwurzel (Gerüst-Repo)?"""
+    return project_root() == package_root()
+
+
+def dev_script() -> str:
+    """Pfad des Dev-Skripts im Container.
+
+    Im Gerüst-Repo (Projekt ist das Paket) bin/ci, sonst
+    vendor/<Paket>/bin/ci des Projekts. Composer legt path-Repositories
+    als Symlink an; im Container wäre dessen Ziel leer. Deshalb zählt
+    der echte Pfad: innerhalb der Projektwurzel /repo/<rel>, sonst der
+    absolute Pfad auf dem Rechner (dort bindet override_file das Paket
+    am realpath ein).
+    """
+    root = project_root()
+    if geruest_is_root():
+        relative = DEV_SCRIPT_IN_PACKAGE
+    else:
+        relative = f"vendor/{package_name()}/{DEV_SCRIPT_IN_PACKAGE}"
+    real = Path(os.path.realpath(root / relative))
+    try:
+        inside = real.relative_to(os.path.realpath(root))
+    except ValueError:
+        return str(real)
+    return f"/repo/{inside.as_posix()}"
+
+
+def require_dev_script() -> str:
+    """dev_script(); fehlt die Datei, RuntimeError mit Pfad."""
+    expected = project_root() / (
+        DEV_SCRIPT_IN_PACKAGE
+        if geruest_is_root()
+        else f"vendor/{package_name()}/{DEV_SCRIPT_IN_PACKAGE}"
+    )
+    if not expected.is_file():
+        raise RuntimeError(
+            f"[runner] Skript des Pakets fehlt: {expected} "
+            "(composer install im Projekt ausführen)"
+        )
+    return dev_script()
+
+
 def compose_env(env=None) -> dict[str, str]:
-    """Umgebung mit der Projektwurzel für die Compose-Datei."""
+    """Umgebung mit Projektwurzel und Dev-Skript für Compose."""
     result = dict(os.environ if env is None else env)
     result[PROJECT_ROOT_VAR] = str(project_root())
+    result[DEV_SCRIPT_VAR] = dev_script()
     return result
 
 
