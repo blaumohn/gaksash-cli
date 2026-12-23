@@ -20,7 +20,7 @@
     "php": "^8.2",
     "ext-dom": "*",
     "pipeline-config-spec/lib": "dev-ki-dev-ziel-geruest@dev",
-    "blaumohn/gaksash-runtime": "dev-ki-dev-ziel-geruest@dev",
+    "blaumohn/gaksash-runtime": "dev-main@dev",
     "league/commonmark": "^2.7",
     "slim/slim": "^4.12",
     "slim/psr7": "^1.6",

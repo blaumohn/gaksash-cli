@@ -4,11 +4,11 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ea6562ca7262cc6109de6037796f54d9",
+    "content-hash": "be641bae3adb2048107094cdf8d50e79",
     "packages": [
         {
             "name": "blaumohn/gaksash-runtime",
-            "version": "dev-ki-dev-ziel-geruest",
+            "version": "dev-main",
             "source": {
                 "type": "git",
                 "url": "https://github.com/blaumohn/gaksash-runtime",
