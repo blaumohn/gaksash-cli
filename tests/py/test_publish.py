@@ -55,7 +55,16 @@ def _make_sftp_ctx():
 def _ok_response():
     resp = MagicMock()
     resp.status_code = 200
-    resp.text = "<html>" + "x" * 600
+    resp.text = (
+        "<html><head><title>Titel</title></head><body>" + "x" * 600
+    )
+    return resp
+
+
+def _response(status_code=200, text=""):
+    resp = MagicMock()
+    resp.status_code = status_code
+    resp.text = text
     return resp
 
 
@@ -173,9 +182,13 @@ class UploadAndDispatchTest(unittest.TestCase):
 
 class SmokeCheckTest(unittest.TestCase):
     def test_ueberspringt_wenn_url_fehlt(self):
+        logs = []
         with patch.object(publish.requests, "get") as mock_get:
-            publish._smoke_check({}, {}, lambda m: None)
+            publish._smoke_check({}, {}, logs.append)
         mock_get.assert_not_called()
+        self.assertEqual(len(logs), 1)
+        self.assertIn("APP_ROOT_URL nicht konfiguriert", logs[0])
+        self.assertIn("Warnung", logs[0])
 
     def test_ueberspringt_wenn_url_leer(self):
         with patch.object(publish.requests, "get") as mock_get:
@@ -198,40 +211,49 @@ class SmokeCheckTest(unittest.TestCase):
         with self.assertRaises(KeyError):
             publish._smoke_check({"APP_ROOT_URL": "http://example.com"}, {}, lambda m: None)
 
-    def test_wirft_fehler_bei_nicht_200(self):
-        resp = MagicMock()
-        resp.status_code = 503
+    def test_besteht_bei_kurzer_gueltiger_seite(self):
+        text = "<html><head><title>Hallo</title></head></html>"
+        self.assertLess(len(text), 500)
+        logs = []
+        resp = _response(200, text)
         with patch.object(publish.requests, "get", return_value=resp):
-            with self.assertRaises(RuntimeError):
-                publish._smoke_check(
-                    {"APP_ROOT_URL": "http://example.com"},
-                    {"CONTENT_LANGS": "de"},
-                    lambda m: None,
-                )
+            publish._smoke_check(
+                {"APP_ROOT_URL": "http://example.com"},
+                {"CONTENT_LANGS": "de"},
+                logs.append,
+            )
+        self.assertEqual(logs, ["Smoke bestanden: http://example.com"])
 
-    def test_wirft_fehler_bei_zu_kurzem_inhalt(self):
-        resp = MagicMock()
-        resp.status_code = 200
-        resp.text = "<html>kurz"
+    def _assert_scheitert(self, resp, teil):
         with patch.object(publish.requests, "get", return_value=resp):
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(RuntimeError) as ctx:
                 publish._smoke_check(
                     {"APP_ROOT_URL": "http://example.com"},
                     {"CONTENT_LANGS": "de"},
                     lambda m: None,
                 )
+        self.assertIn("http://example.com", str(ctx.exception))
+        self.assertIn(teil, str(ctx.exception))
+
+    def test_wirft_fehler_bei_nicht_200(self):
+        self._assert_scheitert(
+            _response(500, "<html><title>x</title>"), "HTTP 500"
+        )
+        self._assert_scheitert(_response(503), "HTTP 503")
 
     def test_wirft_fehler_bei_fehlendem_html_tag(self):
-        resp = MagicMock()
-        resp.status_code = 200
-        resp.text = "kein-tag-" + "x" * 600
-        with patch.object(publish.requests, "get", return_value=resp):
-            with self.assertRaises(RuntimeError):
-                publish._smoke_check(
-                    {"APP_ROOT_URL": "http://example.com"},
-                    {"CONTENT_LANGS": "de"},
-                    lambda m: None,
-                )
+        self._assert_scheitert(
+            _response(200, "<title>x</title>" + "x" * 600), "<html"
+        )
+
+    def test_wirft_fehler_bei_leerem_title(self):
+        text = "<html><head><title> </title></head></html>"
+        self._assert_scheitert(_response(200, text), "<title>")
+
+    def test_wirft_fehler_bei_fehlendem_title(self):
+        self._assert_scheitert(
+            _response(200, "<html><body>x</body></html>"), "<title>"
+        )
 
 
 def npm_args(script):

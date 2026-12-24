@@ -7,6 +7,7 @@ nach <app>/var/tmp/publish/public/<ziel> und sendet den Task publish.
 """
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -106,6 +107,12 @@ def _public_sources(public_targets) -> list[tuple[str, Path]]:
     return sources
 
 
+_HTML_RE = re.compile(r"<html", re.IGNORECASE)
+_TITLE_RE = re.compile(
+    r"<title[^>]*>(.*?)</title\s*>", re.IGNORECASE | re.DOTALL
+)
+
+
 def _smoke_check(cfg, smoke_cfg, log) -> None:
     url = cfg.get("APP_ROOT_URL", "")
     if not url:
@@ -116,8 +123,15 @@ def _smoke_check(cfg, smoke_cfg, log) -> None:
                         headers={"Accept-Language": lang})
     if resp.status_code != 200:
         raise RuntimeError(f"Smoke fehlgeschlagen: HTTP {resp.status_code} — {url}")
-    if len(resp.text) < 500 or "<html" not in resp.text:
-        raise RuntimeError(f"Smoke: Inhalt ungültig — {url}")
+    if not _HTML_RE.search(resp.text):
+        raise RuntimeError(
+            f"Smoke: <html fehlt — {url}"
+        )
+    title = _TITLE_RE.search(resp.text)
+    if title is None or not title.group(1).strip():
+        raise RuntimeError(
+            f"Smoke: <title> fehlt oder ist leer — {url}"
+        )
     log(f"Smoke bestanden: {url}")
 
 
