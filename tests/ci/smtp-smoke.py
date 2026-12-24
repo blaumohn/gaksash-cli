@@ -8,9 +8,10 @@ import urllib.request
 
 from cli.py.mail.smtp_lib import send_notify
 from cli.py.pipeline_cfg import PipelineCfg
+from cli.py.util.roots import package_root
 
 MAILPIT_API_URL = "http://mailpit:8025"
-CI_CA_FILE = "tests/ci/ca.crt"
+CI_CA_FILE = str(package_root() / "tests/ci/ca.crt")
 
 
 def main():

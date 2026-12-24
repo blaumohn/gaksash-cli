@@ -133,22 +133,25 @@ def geruest_is_root() -> bool:
     return project_root() == package_root()
 
 
-def dev_script() -> str:
-    """Pfad des Dev-Skripts im Container.
+def _script_relative(script: str) -> str:
+    """Pfad des Paket-Skripts relativ zur Projektwurzel."""
+    if geruest_is_root():
+        return script
+    return f"vendor/{package_name()}/{script}"
 
-    Im Gerüst-Repo (Projekt ist das Paket) bin/ci, sonst
-    vendor/<Paket>/bin/ci des Projekts. Composer legt path-Repositories
-    als Symlink an; im Container wäre dessen Ziel leer. Deshalb zählt
-    der echte Pfad: innerhalb der Projektwurzel /repo/<rel>, sonst der
-    absolute Pfad auf dem Rechner (dort bindet override_file das Paket
-    am realpath ein).
+
+def dev_script(script: str = DEV_SCRIPT_IN_PACKAGE) -> str:
+    """Pfad eines Skripts des Pakets im Container (Standard: bin/ci).
+
+    SCRIPT ist relativ zur Paketwurzel. Im Gerüst-Repo (Projekt ist das
+    Paket) /repo/<SCRIPT>, sonst vendor/<Paket>/<SCRIPT> des Projekts.
+    Composer legt path-Repositories als Symlink an; im Container wäre
+    dessen Ziel leer. Deshalb zählt der echte Pfad: innerhalb der
+    Projektwurzel /repo/<rel>, sonst der absolute Pfad auf dem Rechner
+    (dort bindet override_file das Paket am realpath ein).
     """
     root = project_root()
-    if geruest_is_root():
-        relative = DEV_SCRIPT_IN_PACKAGE
-    else:
-        relative = f"vendor/{package_name()}/{DEV_SCRIPT_IN_PACKAGE}"
-    real = Path(os.path.realpath(root / relative))
+    real = Path(os.path.realpath(root / _script_relative(script)))
     try:
         inside = real.relative_to(os.path.realpath(root))
     except ValueError:
@@ -156,19 +159,15 @@ def dev_script() -> str:
     return f"/repo/{inside.as_posix()}"
 
 
-def require_dev_script() -> str:
-    """dev_script(); fehlt die Datei, RuntimeError mit Pfad."""
-    expected = project_root() / (
-        DEV_SCRIPT_IN_PACKAGE
-        if geruest_is_root()
-        else f"vendor/{package_name()}/{DEV_SCRIPT_IN_PACKAGE}"
-    )
+def require_dev_script(script: str = DEV_SCRIPT_IN_PACKAGE) -> str:
+    """dev_script(SCRIPT); fehlt die Datei, RuntimeError mit Pfad."""
+    expected = project_root() / _script_relative(script)
     if not expected.is_file():
         raise RuntimeError(
             f"[runner] Skript des Pakets fehlt: {expected} "
             "(composer install im Projekt ausführen)"
         )
-    return dev_script()
+    return dev_script(script)
 
 
 def compose_env(env=None) -> dict[str, str]:

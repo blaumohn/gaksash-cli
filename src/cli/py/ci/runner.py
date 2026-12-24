@@ -6,6 +6,7 @@ from cli.py.util.compose_runner import (
     build_run_id,
     compose,
     compose_cmd,
+    dev_script,
     geruest_is_root,
     require_dev_script,
     run,
@@ -57,6 +58,8 @@ def resolve_pipeline(args) -> str | None:
 CI_SERVICE_DEV = "dev-smoke"
 CI_SERVICE_APACHE = "apache-test"
 CI_README_DEV_UX_SCRIPT = "tests/ci/readme-dev-user-flow.sh"
+# Skript der Vorbereitung im Preview-Lauf, relativ zur Paketwurzel.
+CI_PREPARE_SCRIPT = "bin/content-vorbereiten"
 
 
 def run_dev() -> int:
@@ -104,6 +107,9 @@ def run_dev() -> int:
 
 
 def run_pipeline(pipeline: str) -> int:
+    # Vor dem ersten Container: beide Skripte des Pakets müssen da sein.
+    require_dev_script(CI_PREPARE_SCRIPT)
+    require_dev_script()
     try:
         build_image()
         reset_deploy()
@@ -151,7 +157,7 @@ def run_test_prepare(
     pipeline: str, content_path: str | None = None
 ) -> None:
     env = pipeline_test_env(pipeline, "test-prepare")
-    env["CI_CONTENT_PREPARE_SCRIPT"] = "bin/content-vorbereiten"
+    env["CI_CONTENT_PREPARE_SCRIPT"] = dev_script(CI_PREPARE_SCRIPT)
     if content_path is not None:
         env["CI_CONTENT_PATH"] = content_path
     result = compose(

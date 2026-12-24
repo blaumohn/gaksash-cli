@@ -109,7 +109,7 @@ services:
           SMTP_PASS: "ci-pass"
           SMTP_FROM_EMAIL: "noreply@ci.invalid"
         YAML
-        } | exec bash /repo/${CI_CONTENT_PREPARE_SCRIPT:-bin/ci} "$${CI_TEST_CASE:-}"
+        } | exec bash ${CI_CONTENT_PREPARE_SCRIPT:-${CI_DEV_SCRIPT:-/repo/bin/ci}} "$${CI_TEST_CASE:-}"
       - --
     depends_on:
       sftp-server:

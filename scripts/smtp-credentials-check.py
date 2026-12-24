@@ -3,9 +3,10 @@ import sys
 
 from cli.py.mail.smtp_lib import verify_auth
 from cli.py.pipeline_cfg import PipelineCfg
+from cli.py.util.roots import package_root
 
 TAG = "[smtp-credentials-check]"
-CI_CA_FILE = "tests/ci/ca.crt"
+CI_CA_FILE = str(package_root() / "tests/ci/ca.crt")
 
 
 def main():

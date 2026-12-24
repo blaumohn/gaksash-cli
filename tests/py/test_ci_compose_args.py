@@ -3,6 +3,7 @@
 Alle Tests prüfen nur die erzeugten Argumente, ohne Docker.
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -439,6 +440,189 @@ class DevSkriptTest(ComposeArgsBase):
             service["environment"]["CI_WORK_REPO_DIR"],
         )
         self.assertIn("${CI_DEV_SCRIPT", service["command"])
+
+
+PREPARE = "bin/content-vorbereiten"
+
+
+def recorded_prepare_env() -> dict:
+    """Umgebung des Compose-Aufrufs von run_test_prepare."""
+    seen = []
+
+    def fake_run(cmd, **kwargs):
+        seen.append(kwargs["env"])
+        return type("R", (), {"returncode": 0})()
+
+    with patch.object(
+        compose_runner.subprocess, "run", side_effect=fake_run
+    ):
+        runner.run_test_prepare("preview")
+    assert len(seen) == 1
+    return seen[0]
+
+
+class PreviewSkriptGeruestTest(ComposeArgsBase):
+    """Preview-Lauf im Gerüst-Repo: Skripte unter /repo/bin."""
+
+    def setUp(self):
+        super().setUp()
+        self.use_roots(REPO_ROOT, REPO_ROOT)
+        patcher = patch.object(
+            runner, "project_root", return_value=REPO_ROOT
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_vorbereitung_und_testfaelle(self):
+        env = recorded_prepare_env()
+
+        self.assertEqual(
+            "/repo/bin/content-vorbereiten",
+            env["CI_CONTENT_PREPARE_SCRIPT"],
+        )
+        self.assertEqual("/repo/bin/ci", env["CI_DEV_SCRIPT"])
+        # Testfälle setzen kein Vorbereitungsskript: Compose nimmt
+        # CI_DEV_SCRIPT.
+        test_env = runner.pipeline_test_env("preview", "test-rollback")
+        self.assertNotIn("CI_CONTENT_PREPARE_SCRIPT", test_env)
+        self.assertEqual(
+            "/repo/bin/ci",
+            compose_runner.compose_env(test_env)["CI_DEV_SCRIPT"],
+        )
+
+    def test_compose_command_nutzt_variablen(self):
+        data = yaml.safe_load(
+            (REPO_ROOT / RELATIVE).read_text(encoding="utf-8")
+        )
+        command = "\n".join(data["services"]["ci-driver"]["command"])
+
+        self.assertIn(
+            "exec bash ${CI_CONTENT_PREPARE_SCRIPT:-"
+            "${CI_DEV_SCRIPT:-/repo/bin/ci}}",
+            command,
+        )
+        self.assertNotIn("/repo/${", command)
+
+
+class PreviewSkriptVerbraucherTest(ComposeArgsBase):
+    """Preview-Lauf im Verbraucher-Projekt: Skripte aus vendor."""
+
+    def setUp(self):
+        super().setUp()
+        self.package = self.folder("paket")
+        self.project = self.folder("projekt")
+        self.use_roots(self.package, self.project)
+        patcher = patch.object(
+            runner, "project_root", return_value=self.project
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def install(self, *names: str) -> Path:
+        """Pakete unter vendor des Projekts, Skripte je Name."""
+        base = self.project / "vendor" / PACKAGE_NAME
+        for name in names:
+            script = base / name
+            script.parent.mkdir(parents=True, exist_ok=True)
+            script.write_text("", encoding="utf-8")
+        return base
+
+    def test_skripte_aus_vendor(self):
+        self.install("bin/ci", PREPARE)
+
+        env = recorded_prepare_env()
+
+        self.assertEqual(
+            f"/repo/vendor/{PACKAGE_NAME}/{PREPARE}",
+            env["CI_CONTENT_PREPARE_SCRIPT"],
+        )
+        self.assertEqual(
+            f"/repo/vendor/{PACKAGE_NAME}/bin/ci",
+            env["CI_DEV_SCRIPT"],
+        )
+
+    def test_symlink_nach_aussen_echter_pfad(self):
+        for name in ("bin/ci", PREPARE):
+            script = self.package / name
+            script.parent.mkdir(parents=True, exist_ok=True)
+            script.write_text("", encoding="utf-8")
+        link = self.project / "vendor" / PACKAGE_NAME
+        link.parent.mkdir(parents=True)
+        link.symlink_to(
+            os.path.relpath(self.package, link.parent),
+            target_is_directory=True,
+        )
+
+        env = recorded_prepare_env()
+
+        self.assertEqual(
+            str(self.package / PREPARE),
+            env["CI_CONTENT_PREPARE_SCRIPT"],
+        )
+        self.assertEqual(
+            str(self.package / "bin/ci"), env["CI_DEV_SCRIPT"]
+        )
+
+    def test_fehlende_vorbereitung_ohne_start(self):
+        self.install("bin/ci")
+        expected = self.project / "vendor" / PACKAGE_NAME / PREPARE
+
+        with patch.object(
+            sys, "argv", ["runner.py", "preview"]
+        ), patch.object(
+            compose_runner.subprocess, "run"
+        ) as called, self.assertLogs(runner.logger, "ERROR") as logs:
+            self.assertEqual(1, runner.main())
+
+        self.assertIn(str(expected), "\n".join(logs.output))
+        called.assert_not_called()
+
+    def test_fehlendes_testskript_ohne_start(self):
+        self.install(PREPARE)
+        expected = self.project / "vendor" / PACKAGE_NAME / "bin/ci"
+
+        with patch.object(
+            sys, "argv", ["runner.py", "preview"]
+        ), patch.object(
+            compose_runner.subprocess, "run"
+        ) as called, self.assertLogs(runner.logger, "ERROR") as logs:
+            self.assertEqual(1, runner.main())
+
+        self.assertIn(str(expected), "\n".join(logs.output))
+        called.assert_not_called()
+
+
+class CaDateiTest(unittest.TestCase):
+    """Testzertifikat aus der Paketwurzel, nicht dem Arbeitsordner."""
+
+    SCRIPTS = (
+        REPO_ROOT / "scripts/smtp-credentials-check.py",
+        REPO_ROOT / "tests/ci/smtp-smoke.py",
+    )
+
+    def load(self, path: Path):
+        spec = importlib.util.spec_from_file_location(
+            "ca_probe_" + path.stem.replace("-", "_"), path
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_arbeitsordner_ist_anderes_projekt(self):
+        other = tempfile.TemporaryDirectory()
+        self.addCleanup(other.cleanup)
+        previous = os.getcwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(other.name)
+
+        for path in self.SCRIPTS:
+            with self.subTest(script=path.name):
+                module = self.load(path)
+                self.assertEqual(
+                    str(REPO_ROOT / "tests/ci/ca.crt"),
+                    module.CI_CA_FILE,
+                )
+                self.assertTrue(Path(module.CI_CA_FILE).is_file())
 
 
 if __name__ == "__main__":
