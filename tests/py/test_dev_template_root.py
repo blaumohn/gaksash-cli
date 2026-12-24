@@ -840,7 +840,9 @@ class ContentPreparationTest(unittest.TestCase):
             )
             # Demo-Inhalt der Vorlage: Inhalte der Testinstanz.
             fixtures = app / TEMPLATE / "fixtures"
-            shutil.copytree(INSTANCE / CONTENT, fixtures)
+            shutil.copytree(
+                INSTANCE / CONTENT, fixtures, dirs_exist_ok=True
+            )
             subprocess.run(
                 [
                     "bash",

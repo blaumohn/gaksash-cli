@@ -136,32 +136,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
   bestehenden .local/prod.yaml bricht cli config prod init ab und lässt sie
   unverändert; cli config prod lint meldet dann den fehlenden Wert, und der
   Mensch ergänzt SITE_NAME selbst.
-  Zweite Site im selben Repo (nur Stufe 2): Eine Site unterscheidet sich
-  von einer anderen nur in Werten wie TEMPLATE_PATH, SITE_NAME und
-  CONTENT_PATH. Der Wrapper scripts/site.py (Aufruf mit dem Python aus
-  .venv: site.py ORDNER BEFEHL PIPELINE [ARGUMENTE]) liest die
-  versionierte Site-Datei ORDNER/<pipeline>.yaml und ruft bin/cli BEFEHL PIPELINE mit diesen
-  Werten als --overrides auf; Gerüst, Manifest und Bibliothek bleiben
-  unverändert. Die Site-Datei ist eine flache YAML-Zuordnung KEY: WERT
-  ohne Gruppen, nur mit Variablen des Manifests und nur mit Werten vom
-  Typ Zeichenkette oder Zahl (Zahlen gehen als Zeichenkette an bin/cli);
-  bool (auch yes, no, on, off), null, Liste, Zuordnung, Datum, eine leere
-  Datei oder eine Datei ohne Zuordnung lehnt der Wrapper mit Exit 1 ab,
-  ohne bin/cli zu starten. Sie enthält keine Geheimnisse. Die Site-Werte
-  kommen als Quelle cli und gewinnen daher über die Pipeline-Datei und
-  die lokale Schicht (cli > local > file); Schlüssel, die die Site-Datei
-  nicht setzt, kommen weiter aus der Pipeline-Datei und aus
-  .local/<pipeline>.yaml des App-Roots. Die lokale Schicht ist für alle
-  Sites eines App-Roots gemeinsam. Ein im Aufruf angegebenes --overrides
-  (flaches JSON-Objekt mit Zeichenketten- oder Zahlwerten) führt der
-  Wrapper mit den Site-Werten zusammen, dessen Werte gewinnen; so kommen
-  Geheimnisse und Deploy-Werte aus dem Aufruf oder aus .local. bin/cli
-  erhält genau ein --overrides; Exit-Code, stdout und stderr stammen von
-  bin/cli. Die Ausgaben bleiben gemeinsam: var/config/config.json,
-  var/cache/html und public/ gehören zum App-Root, ein Build über den
-  Wrapper ersetzt die Ausgaben des vorigen Builds, je App-Root ist eine
-  Site zur Zeit gebaut. start lehnt der Wrapper ab, weil dev.py bei
-  Änderungen ohne Site-Werte neu baut (Durchreichen in app-844.4.6).
+  Eine zweite Site im selben Repo gibt es nicht mehr: Der Wrapper für
+  Site-Werte und die Demo-Sites sind entfernt (app-844.5.62); Gerüst,
+  Vorlage und Instanz liegen getrennt.
   Quelle der Bibliothek pipeline-config-spec/lib (Entwicklerwerkzeug):
   `scripts/set-config-spec-repo.py` patcht im Ordner der composer.json
   require (je Paket gemischt) und repositories (ersetzt) aus einem
@@ -185,8 +162,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
   - Code: Manifest mit Standardwerten im Paket
     `src/resources/pipeline-config/manifest.yaml`; Werte der Instanz in
     `pipeline-config/dev.yaml`, `pipeline-config/preview.yaml`,
-    `pipeline-config/prod.yaml` (Projektwurzel), Geheimnisse in
-    .local/<pipeline>.yaml; Paket pipeline-config-spec/lib
+    Geheimnisse in .local/<pipeline>.yaml; Paket pipeline-config-spec/lib
     in `composer.json`.
     Auflösung der Vorlagenwurzel in `src/Http/TemplateRoot.php` (Paket
     blaumohn/gaksash-runtime),
@@ -195,7 +171,6 @@ die CI-Geheimnisse und das Deploy-Ziel.
     Kopfzeile aus SITE_NAME in
     `vorlagen/karriere/php/Site/SiteHeaderRenderer.php`, Weitergabe im Deploy
     in `.github/workflows/deploy.yml`.
-    Wahl einer zweiten Site in `scripts/site.py`.
     Quelle der Bibliothek in `scripts/set-config-spec-repo.py` mit
     dem Beispiel `scripts/config-spec-repos.example.json`.
   - Test: `tests/php/ConfigCompiledTest.php`, `tests/php/ConfigCommandTest.php`,
@@ -204,8 +179,6 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `vorlagen/karriere/tests/SiteHeaderRendererTest.php`,
     `tests/php/Setup/TemplateNodeDependenciesTest.php`,
     `tests/php/Feature/SetupTemplateNodeFeatureTest.php`,
-    `tests/py/test_site_wrapper.py` mit der Test-Site
-    `tests/py/fixtures/site-wahl/preview.yaml`,
     `tests/py/test_set_config_spec_repo.py`
 
 ### V2 Build → Runtime
@@ -474,8 +447,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
   beendet dev.py vor dem Start des PHP-Servers mit Exit 1 und der
   Meldung. Ein --overrides von bin/cli start geht an dev.py und an jeden
   seiner Aufrufe von bin/cli, so dass Neubauten dieselben Site-Werte
-  verwenden wie der Start; scripts/site.py ORDNER start dev startet so
-  eine zweite Site. Lese-Ereignisse lösen keinen Neubau aus, und ein
+  verwenden wie der Start.
+  Lese-Ereignisse lösen keinen Neubau aus, und ein
   Build schreibt nichts unter die beobachteten Pfade.
   Das Kontakt-Modul liest Felder und Regeln aus dem Formularschema der
   Vorlage (je Feld Name, Art text, email oder textarea, Pflicht). Die
@@ -604,7 +577,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `tests/php/Feature/RuntimeHtmlBuildFeatureTest.php`,
     `tests/py/test_template_boundary.py`,
     `tests/py/test_template_slot_apache.py`, `tests/py/test_dev_template_root.py`,
-    `tests/py/test_site_wrapper.py`, `tests/py/test_verify_artifact.py`
+    `tests/py/test_verify_artifact.py`
 
 ### V5 Deploy
 
@@ -643,22 +616,12 @@ Jede Vorlage durchläuft denselben Ablauf: Einrichten, Bauen, lokale
 Vorschau, Tests, CI und Deploy. Die Karriere-Site ist die Instanz des
 Repos; ihre Befehle laufen direkt über bin/cli mit den Werten der
 Pipeline (TEMPLATE_PATH ist dort vorlagen/karriere) und aus
-.local/<pipeline>.yaml. Eine Demo-Site im selben Repo wählt eine zweite
-Vorlage über versionierte Site-Werte (Stufe 2): Der Ordner
-`vorlagen/handwerk/demo-site/` enthält je Pipeline eine Datei
-<PIPELINE>.yaml mit TEMPLATE_PATH, SITE_NAME, CONTENT_PATH und
-CONTENT_LANGS (`vorlagen/handwerk/demo-site/dev.yaml`,
-`vorlagen/handwerk/demo-site/preview.yaml`). `scripts/site.py` reicht
-diese Werte als --overrides an bin/cli weiter; Exit-Code und Ausgaben
-stammen von bin/cli. Die Aufrufe von scripts/site.py unten laufen aus
-der Repo-Wurzel mit .venv/bin/python davor (PyYAML), also nach dem
-Einrichten der Karriere-Site. Getrennte Repos je Site (Stufe 3) sind nur
-ein Ausblick.
+.local/<pipeline>.yaml. Demo-Sites im selben Repo gibt es nicht mehr
+(app-844.5.62). Getrennte Repos je Site (Stufe 3) sind nur ein Ausblick.
 
 ### Einrichten
 
 - Karriere: php bin/cli setup dev
-- Demo-Site: scripts/site.py vorlagen/handwerk/demo-site setup dev
 - Das Einrichten legt .venv an, installiert die Abhängigkeiten des
   Gerüsts und, wenn die Vorlage eine package.json hat, ihre
   Node-Abhängigkeiten mit npm ci in der Vorlagenwurzel (bei der
@@ -673,28 +636,23 @@ ein Ausblick.
 ### Bauen
 
 - Karriere: php bin/cli build dev
-- Demo-Site: scripts/site.py vorlagen/handwerk/demo-site build dev
 - Der Build liest den Build-Plan der gewählten Vorlage, prüft die
   Inhaltsbindungen, führt die Builder aus und kopiert die erklärten
   Dateien nach public/ (V2, V4).
 - Beleg: `src/cli/php/Site/SiteBuildService.php`,
   `src/cli/php/Site/BuildPlan.php`,
   `src/cli/php/Site/CommandBuilder.php`; Test:
-  `tests/php/Feature/BuildPlanFeatureTest.php`,
-  `tests/py/test_site_wrapper.py`, `vorlagen/handwerk/tests/test_handwerk_demo.py`
+  `tests/php/Feature/BuildPlanFeatureTest.php`
 
 ### Lokale Vorschau
 
 - Karriere: php bin/cli start dev
-- Demo-Site: scripts/site.py vorlagen/handwerk/demo-site start dev,
-  weitere Argumente wie --port 8090 gehen unverändert mit
 - Der Dev-Server beobachtet den Ordner CONTENT_PATH rekursiv,
   templates/ der Vorlage (*.twig), falls vorhanden (Karriere), die
   CSS-Eingänge aus build/assets/css/entries.json und die Pfade aus
   watch im Build-Plan (php bin/cli template dev watch; Handwerk: src/,
-  build/, build.mjs und astro.config.mjs). Jede Änderung baut neu; die
-  Site-Werte der Demo-Site gelten auch für die Neubauten. Einzelheiten
-  stehen in V4.
+  build/, build.mjs und astro.config.mjs). Jede Änderung baut neu.
+  Einzelheiten stehen in V4.
 - Beleg: `src/cli/php/Command/StartCommand.php`,
   `src/cli/py/dev/dev.py`, `src/cli/py/dev/watchers/`,
   `src/cli/php/Command/TemplateCommand.php`; Test:
@@ -705,12 +663,9 @@ ein Ausblick.
 ### Tests
 
 - Karriere: composer test (PHPUnit und pytest)
-- Demo-Site: dieselbe Suite composer test; sie prüft Gerüst und beide
-  Vorlagen, ein eigener Testbefehl je Site entfällt.
 - Die Tests der Handwerk-Vorlage mit echtem Build
-  (`vorlagen/handwerk/tests/Feature/HandwerkRuntimeFeatureTest.php`,
-  `vorlagen/handwerk/tests/test_handwerk_demo.py`) brauchen
-  vorlagen/handwerk/node_modules aus dem Einrichten der Demo-Site.
+  (`vorlagen/handwerk/tests/Feature/HandwerkRuntimeFeatureTest.php`) brauchen
+  vorlagen/handwerk/node_modules aus dem Einrichten der Vorlage.
   Fehlt der Ordner, werden sie lokal mit Grund übersprungen; mit
   CI_REQUIRE_TEMPLATE_DEPS=1, das der Dev-Lauf der CI setzt, schlagen
   sie stattdessen fehl.
@@ -722,28 +677,24 @@ ein Ausblick.
 
 - Karriere: php bin/cli ci dev bzw. php bin/cli ci preview; der Runner
   `src/cli/py/ci/runner.py` startet `bin/ci` im Container.
-- Demo-Site: derselbe Lauf php bin/cli ci dev bzw. php bin/cli ci
-  preview; die Demo-Site läuft mit, weil die Liste
-  `pipeline-config/demo-sites.txt` ihren Site-Ordner
-  vorlagen/handwerk/demo-site nennt. Eine neue Demo-Site wird nur dort
-  eingetragen.
-- Der Dev-Lauf richtet die Instanz und jede Demo-Site der Liste ein,
-  baut die Instanz, prüft die Grenze öffentlich/intern der Laufzeit
-  (composer lint:grenze), führt composer test und danach den
-  Verbraucher-Test (composer test:consumer, ohne Netz) aus und prüft
-  die Instanz mit HTTP-Smoke und Link-Prüfung; danach baut und prüft
-  er jede Demo-Site ebenso über scripts/site.py. Smoke- und
-  Link-Prüfung nehmen ihre Wege aus der Site-Definition der gebauten
+- Die CI baut und prüft die Testvorlage tests/vorlage mit dem Inhalt der
+  Testinstanz tests/instanz/inhalt (TEMPLATE_PATH und CONTENT_PATH in
+  pipeline-config/dev.yaml und preview.yaml); Demo-Sites gibt es nicht
+  mehr.
+- Der Dev-Lauf richtet die Instanz ein, baut sie, prüft die Grenze
+  öffentlich/intern der Laufzeit (composer lint:grenze), führt composer
+  test und danach den Verbraucher-Test (composer test:consumer, ohne
+  Netz) aus und prüft die Instanz mit HTTP-Smoke und Link-Prüfung. Smoke-
+  und Link-Prüfung nehmen ihre Wege aus der Site-Definition der gebauten
   Site (build/site.yaml der Vorlage aus TEMPLATE_PATH in
   var/config/config.json): Seiten ohne Platzhalter und den Weg des
   Kontakt-Moduls.
-- Der Preview-Lauf führt zusätzlich zu den Testfällen der Instanz je
-  Listeneintrag einen Testfall test-site mit CI_SITE=<Eintrag> aus: Er
-  baut das Artefakt, prüft es mit Smoke- und Link-Prüfung, deployt auf
-  das Testziel der CI und prüft den Kontakt.
+- Der Preview-Lauf baut das Artefakt, prüft es mit Smoke- und
+  Link-Prüfung, deployt auf das Testziel der CI und führt Contact-,
+  Token- und Publish-Smoke an der Testvorlage aus.
 - Beleg: `scripts/pipeline_lib.sh`, `scripts/web_checks.sh`,
   `scripts/site-paths.py`, `tests/ci/smoke.spec.js`; Test:
-  `tests/py/test_ci_demo_sites.py`, `tests/py/test_ci_runner.py`,
+  `tests/py/test_ci_runner.py`,
   `tests/py/test_web_checks.py`, `tests/py/test_contact_smoke.py`
 
 ### Deploy
@@ -751,9 +702,8 @@ ein Ausblick.
 - Karriere: `bin/cd` aus `.github/workflows/deploy.yml` beim Push auf
   preview oder prod; es baut das Artefakt, prüft es und deployt atomar
   per SFTP in Slots (V5).
-- Demo-Site: kein Befehl, im selben Repo hat sie kein eigenes
-  Deploy-Ziel; deployt wird sie nur im Testfall test-site des
-  Preview-Laufs (php bin/cli ci preview) auf das Testziel der CI.
+- Testvorlage: kein Befehl; deployt wird sie nur im Preview-Lauf
+  (php bin/cli ci preview) auf das Testziel der CI.
 - Beleg: `bin/cd`, `.github/workflows/deploy.yml`,
   `src/cli/py/deploy/`; Test: `tests/py/test_deploy_machine.py`,
   `tests/py/test_sftp_deploy.py`
@@ -766,10 +716,7 @@ build/build-plan.yaml (mit watch für die Quellen, die der Dev-Server
 beobachten soll), build/site.yaml, build/assets/css/entries.json,
 build/assets/static.json, bei Kontakt build/contact-form.yaml mit
 contact/contact.yaml, ihre Schemas und Demo-Inhalt sowie bei
-Node-Abhängigkeiten package.json mit package-lock.json. Für eine
-Demo-Site kommen ein Site-Ordner mit <PIPELINE>.yaml je Pipeline (dev,
-für die CI auch preview) und ein Eintrag in `pipeline-config/demo-sites.txt`
-hinzu. Eine neue Vorlage ändert keine Datei des Gerüsts;
+Node-Abhängigkeiten package.json mit package-lock.json. Eine neue Vorlage ändert keine Datei des Gerüsts;
 `tests/py/test_template_boundary.py` prüft, dass das Gerüst keine
 konkrete Vorlage nennt.
 

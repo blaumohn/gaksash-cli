@@ -1,7 +1,5 @@
 import logging
-import os
 import sys
-from pathlib import Path
 
 from cli.py.ci import log_filter
 from cli.py.util.compose_runner import (
@@ -26,15 +24,6 @@ CI_TEST_CASES = (
     ("test-composer-lock-changed", None),
     ("test-rollback", '{"APP_ROOT_URL":"http://smoke-unreachable"}'),
 )
-
-# Demo-Sites der CI: versionierte Liste außerhalb des Gerüsts (je
-# Zeile ein Site-Ordner relativ zur Projektwurzel, # und Leerzeilen
-# zählen nicht); je Eintrag ein Testfall CI_SITE_TEST_CASE mit
-# CI_SITE=<Eintrag>. Eine relative Liste gilt ebenfalls relativ zur
-# Projektwurzel.
-DEMO_SITES_FILE = "pipeline-config/demo-sites.txt"
-DEMO_SITES_ENV = "CI_DEMO_SITES_FILE"
-CI_SITE_TEST_CASE = "test-site"
 
 SUPPRESS_ERROR_TYPES: dict[str, set[str]] = {
     "test-rollback": {"ConnectionError", "RuntimeError"},
@@ -116,17 +105,12 @@ def run_dev() -> int:
 
 def run_pipeline(pipeline: str) -> int:
     try:
-        sites = demo_sites(pipeline)
-    except RuntimeError as exc:
-        logger.error(str(exc))
-        return 1
-    try:
         build_image()
         reset_deploy()
         start_helpers()
         run_content_sftp_relative_test(pipeline)
         run_content_sftp_absolute_test(pipeline)
-        run_tests(pipeline, sites)
+        run_tests(pipeline)
         return 0
     except RuntimeError as exc:
         logger.error(str(exc))
@@ -157,47 +141,10 @@ def start_helpers() -> None:
     )
 
 
-def demo_sites_file() -> Path:
-    path = Path(os.environ.get(DEMO_SITES_ENV) or DEMO_SITES_FILE)
-    return path if path.is_absolute() else project_root() / path
-
-
-def demo_sites(pipeline: str) -> list[str]:
-    """Einträge der Demo-Site-Liste mit Ordner und Site-Datei."""
-    path = demo_sites_file()
-    if not path.is_file():
-        logger.info(
-            "[runner] Hinweis: Demo-Site-Liste fehlt (%s)",
-            path,
-        )
-        return []
-    root = project_root()
-    sites = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        site = raw.strip()
-        if not site or site.startswith("#"):
-            continue
-        folder = root / site
-        if not folder.is_dir():
-            raise RuntimeError(
-                f"[runner] {path}: Site-Ordner fehlt: {site}"
-            )
-        if not (folder / f"{pipeline}.yaml").is_file():
-            raise RuntimeError(
-                f"[runner] {path}: Site-Datei fehlt: "
-                f"{site}/{pipeline}.yaml"
-            )
-        sites.append(site)
-    return sites
-
-
-def run_tests(pipeline: str, sites: list[str]) -> None:
+def run_tests(pipeline: str) -> None:
     for test_case, overrides in CI_TEST_CASES:
         run_test_prepare(pipeline)
         run_test_case(pipeline, test_case, overrides)
-    for site in sites:
-        run_test_prepare(pipeline)
-        run_test_case(pipeline, CI_SITE_TEST_CASE, None, site)
 
 
 def run_test_prepare(
@@ -224,25 +171,24 @@ def run_test_prepare(
 
 
 def run_test_case(
-    pipeline: str, test_case: str, overrides: str | None, site: str = ""
+    pipeline: str, test_case: str, overrides: str | None
 ) -> None:
     suppress_types = SUPPRESS_ERROR_TYPES.get(test_case, set())
-    label = f"{test_case} ({site})" if site else test_case
-    print(f"[runner] Testfall: {label}", flush=True)
+    print(f"[runner] Testfall: {test_case}", flush=True)
     if suppress_types:
         returncode = _run_filtered_test(
             pipeline, test_case, overrides, suppress_types
         )
     else:
         returncode = _compose_test(
-            pipeline, test_case, overrides, site
+            pipeline, test_case, overrides
         ).returncode
     if returncode != 0:
         raise RuntimeError(
-            f"[runner] Fehlgeschlagen: Testfall: {label} "
+            f"[runner] Fehlgeschlagen: Testfall: {test_case} "
             f"(Exit-Code: {returncode})"
         )
-    print(f"[runner] Testfall OK: {label}", flush=True)
+    print(f"[runner] Testfall OK: {test_case}", flush=True)
 
 
 def _run_filtered_test(
@@ -264,9 +210,9 @@ def _run_filtered_test(
 
 
 def _compose_test(
-    pipeline: str, test_case: str, overrides: str | None, site: str = ""
+    pipeline: str, test_case: str, overrides: str | None
 ):
-    env = pipeline_test_env(pipeline, test_case, overrides, site)
+    env = pipeline_test_env(pipeline, test_case, overrides)
     return compose(
         "run",
         "--rm",
@@ -324,12 +270,10 @@ def pipeline_test_env(
     pipeline: str,
     test_case: str,
     overrides: str | None = None,
-    site: str = "",
 ) -> dict[str, str]:
     env = runner_env(f"ci-{test_case}")
     env["PIPELINE"] = pipeline
     env["CI_CONTENT_PATH"] = ""
-    env["CI_SITE"] = site
     if overrides is not None:
         env["SFTP_DEPLOY_OVERRIDES"] = overrides
     if test_case in SUPPRESS_ERROR_TYPES:

@@ -1,7 +1,5 @@
-import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -93,105 +91,6 @@ class CiRunnerTest(unittest.TestCase):
         self.assertEqual("content-absolut", test_case)
         self.assertEqual(expected_path, env["CI_CONTENT_PATH"])
         self.assertEqual([], vol_args)
-
-
-class CiRunnerDemoSitesTest(unittest.TestCase):
-    """Je Eintrag der Demo-Site-Liste ein Testfall test-site."""
-
-    def list_file(self, text):
-        base = tempfile.TemporaryDirectory()
-        self.addCleanup(base.cleanup)
-        path = Path(base.name) / "sites.txt"
-        path.write_text(text, encoding="utf-8")
-        return path
-
-    def site_dir(self, name, pipelines=("preview",)):
-        base = tempfile.TemporaryDirectory()
-        self.addCleanup(base.cleanup)
-        folder = Path(base.name) / name
-        folder.mkdir()
-        for pipeline in pipelines:
-            (folder / f"{pipeline}.yaml").write_text(
-                "SITE_NAME: Probe\n"
-            )
-        return str(folder)
-
-    def run_tests_with(self, path):
-        calls = []
-
-        def fake_compose(*args, env=None, **kwargs):
-            calls.append((args, dict(env or {})))
-            return subprocess.CompletedProcess(args, 0)
-
-        with patch.dict(os.environ, {runner.DEMO_SITES_ENV: str(path)}):
-            sites = runner.demo_sites("preview")
-            with (
-                patch.object(runner, "run_test_prepare"),
-                patch.object(
-                    runner, "compose", side_effect=fake_compose
-                ),
-                patch.object(
-                    runner, "_run_filtered_test", return_value=0
-                ),
-            ):
-                runner.run_tests("preview", sites)
-        return [
-            env["CI_SITE"]
-            for args, env in calls
-            if f"CI_TEST_CASE={runner.CI_SITE_TEST_CASE}" in args
-        ]
-
-    def test_zwei_eintraege_ergeben_zwei_testfaelle(self):
-        first = self.site_dir("eins")
-        second = self.site_dir("zwei")
-        path = self.list_file(
-            f"# Kopf\n\n{first}\n  \n# {second}x\n{second}\n"
-        )
-
-        self.assertEqual([first, second], self.run_tests_with(path))
-
-    def test_bestehende_testfaelle_ohne_ci_site(self):
-        env = runner.pipeline_test_env("preview", "test-admin-deploy")
-
-        self.assertEqual("", env["CI_SITE"])
-
-    def test_eintrag_ohne_site_ordner_nennt_pfad(self):
-        path = self.list_file("vorlagen/gibt-es-nicht/site\n")
-
-        with (
-            patch.dict(os.environ, {runner.DEMO_SITES_ENV: str(path)}),
-            self.assertRaisesRegex(
-                RuntimeError, "vorlagen/gibt-es-nicht/site"
-            ),
-        ):
-            runner.demo_sites("preview")
-
-    def test_eintrag_ohne_site_datei_der_pipeline_bricht_ab(self):
-        folder = self.site_dir("nur-dev", pipelines=("dev",))
-        path = self.list_file(f"{folder}\n")
-
-        with (
-            patch.dict(os.environ, {runner.DEMO_SITES_ENV: str(path)}),
-            self.assertRaisesRegex(RuntimeError, "preview.yaml"),
-        ):
-            runner.demo_sites("preview")
-
-    def test_fehlerhafte_liste_startet_keinen_stack(self):
-        path = self.list_file("vorlagen/gibt-es-nicht/site\n")
-
-        with (
-            patch.dict(os.environ, {runner.DEMO_SITES_ENV: str(path)}),
-            patch.object(runner, "build_image") as build,
-            patch.object(runner, "down_stack"),
-        ):
-            self.assertEqual(1, runner.run_pipeline("preview"))
-        build.assert_not_called()
-
-    def test_fehlende_liste_ergibt_keine_demo_sites(self):
-        with patch.dict(
-            os.environ, {runner.DEMO_SITES_ENV: "/gibt-es-nicht.txt"}
-        ):
-            self.assertEqual([], runner.demo_sites("preview"))
 
 
 if __name__ == "__main__":

@@ -23,9 +23,8 @@ final class HandwerkTemplateFolderFeatureTest extends TestCase
     private const OTHER = 'eigene/werkstatt';
     private const SKIPPED = ['node_modules', '.astro', 'dist', 'tests'];
     private const OUTPUT_DIRS = ['var/cache/html', 'public'];
-    private const SETUP_HINT = 'einmal vorab: .venv/bin/python'
-        . ' scripts/site.py vorlagen/handwerk/demo-site setup preview'
-        . ' (cli setup, npm ci in vorlagen/handwerk)';
+    private const SETUP_HINT = 'einmal vorab: npm ci'
+        . ' in vorlagen/handwerk';
 
     private string $base;
 

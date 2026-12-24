@@ -87,7 +87,7 @@ class RunPublishSmokeTest(unittest.TestCase):
             "set -euo pipefail\n"
             + shell_function(BIN_CI, "publish_smoke_site_name")
             + shell_function(BIN_CI, "run_publish_smoke")
-            + 'pipeline_cli() { printf "%s\\n" "$*" >> "$LOG"; }\n'
+            + 'cli() { printf "%s\\n" "$*" >> "$LOG"; }\n'
             + "run_publish_smoke\n"
         )
         result = subprocess.run(

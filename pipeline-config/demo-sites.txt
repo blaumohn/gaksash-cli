@@ -1,8 +1,0 @@
-# Demo-Sites, die die CI zusätzlich zur Instanz baut und prüft.
-# Gelesen von scripts/pipeline_lib.sh (Dev-Lauf: Setup, Build, HTTP-Smoke,
-# Link-Check je Eintrag) und src/cli/py/ci/runner.py (Preview-Lauf: je
-# Eintrag ein Testfall test-site mit CI_SITE=<Eintrag>).
-# Format: je Zeile ein Site-Ordner relativ zum App-Root, der die Site-Dateien
-# <PIPELINE>.yaml für scripts/site.py enthält. Leerzeilen und Zeilen mit #
-# am Anfang zählen nicht.
-vorlagen/handwerk/demo-site

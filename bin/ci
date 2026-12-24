@@ -68,7 +68,6 @@ setup_deploy_test_case() {
     test-push-deploy)           setup_push_deploy_test ;;
     test-composer-lock-changed) setup_composer_lock_test ;;
     test-rollback)              setup_rollback_test ;;
-    test-site)                  require_nonempty CI_SITE ;;
     "")                         ;;
     *)  echo "bin/ci: unbekannter Testfall: $test_case" >&2; exit 1 ;;
   esac
@@ -88,7 +87,7 @@ run_post_deploy_checks() {
 }
 
 read_deploy_history() {
-  pipeline_cli python "$PIPELINE" --phase deploy scripts/sftp-read-deploy-history.py
+  cli python "$PIPELINE" --phase deploy scripts/sftp-read-deploy-history.py
 }
 
 run_deploy_test_case_checks() {
@@ -110,7 +109,7 @@ run_deploy_test_case_checks() {
 
 run_push_deploy_checks() {
   local history="$1" root_url url
-  root_url="$(pipeline_cli config "$PIPELINE" get APP_ROOT_URL --phase deploy)"
+  root_url="$(cli config "$PIPELINE" get APP_ROOT_URL --phase deploy)"
   url="${root_url%/}/ci-diff-test.html"
   smoke_http_page_contains "$url" "ci-diff-test"
   check_vendor_not_reuploaded "$history"
@@ -121,8 +120,6 @@ run_composer_lock_checks() {
   check_vendor_reuploaded "$history"
 }
 
-# SMTP-Werte ohne Site-Werte: bin/cli direkt (site.py hängt --overrides
-# hinten an, nach -- ginge es an das Skript).
 run_smtp_smoke() {
   cli python "$PIPELINE" --phase runtime -- tests/ci/smtp-smoke.py --ci-ca-cert
 }
@@ -130,7 +127,7 @@ run_smtp_smoke() {
 # Kontaktweg aus der Site-Definition des Deploy-Artefakts.
 run_contact_smoke() {
   local deploy_dir="${1:?deploy_dir fehlt}"
-  pipeline_cli python "$PIPELINE" --phase deploy --phase runtime \
+  cli python "$PIPELINE" --phase deploy --phase runtime \
     tests/ci/contact_smoke.py "$deploy_dir/var/config/config.json"
 }
 
@@ -151,18 +148,18 @@ run_publish_smoke() {
   local value
   value="$(publish_smoke_site_name "$PIPELINE_RUN_ID")"
 
-  pipeline_cli publish "$PIPELINE" \
+  cli publish "$PIPELINE" \
     --overrides "{\"SITE_NAME\": \"${value}\"}"
-  pipeline_cli python "$PIPELINE" --phase deploy --phase runtime \
+  cli python "$PIPELINE" --phase deploy --phase runtime \
     tests/ci/publish_smoke.py var/config/config.json "$value"
-  pipeline_cli publish "$PIPELINE"
+  cli publish "$PIPELINE"
 }
 
 # Token-Seite aus der Site-Definition des Deploy-Artefakts; ohne
 # Token-Seite meldet der Smoke „keine Token-Seite“ und endet mit 0.
 run_token_smoke() {
   local deploy_dir="${1:?deploy_dir fehlt}"
-  pipeline_cli python "$PIPELINE" --phase deploy --phase runtime \
+  cli python "$PIPELINE" --phase deploy --phase runtime \
     tests/ci/token_smoke.py "$deploy_dir/var/config/config.json"
 }
 
@@ -178,7 +175,7 @@ setup_rollback_test() {
 
 run_rollback_checks() {
   local root_url url
-  root_url="$(pipeline_cli config "$PIPELINE" get APP_ROOT_URL --phase deploy)"
+  root_url="$(cli config "$PIPELINE" get APP_ROOT_URL --phase deploy)"
   url="${root_url%/}/rollback-sentinel.html"
   if curl --fail --silent --show-error "$url" > /dev/null 2>&1; then
     echo "[rollback-check] Fehler: Sentinel erreichbar — Rollback nicht erfolgt" >&2

@@ -45,8 +45,7 @@ FORBIDDEN = [
 # gegen seine eigene Paketwurzel auf (PythonRunner), package_file und
 # require_package_file gegen PACKAGE_ROOT.
 PACKAGE_RELATIVE = re.compile(
-    r"cli\s+python\b|\bsite_cli\s+\S+\s+python\b"
-    r"|\b(?:require_)?package_file\s"
+    r"cli\s+python\b|\b(?:require_)?package_file\s"
 )
 
 
@@ -96,9 +95,6 @@ def make_package(base):
     slot.mkdir(parents=True)
     write(slot / ".htaccess", "paket-htaccess\n")
     write_config(package, "aus-dem-paket")
-    lists = package / "pipeline-config"
-    lists.mkdir()
-    write(lists / "demo-sites.txt", "paket/site\n")
     return package
 
 
@@ -106,12 +102,6 @@ def make_project(base):
     """Arbeitsordner eines Projekts ohne bin/ und scripts/."""
     project = base / "projekt"
     write_config(project, "vorlagen/probe")
-    site = project / "vorlagen/probe/site"
-    site.mkdir(parents=True)
-    write(site / "dev.yaml", "SITE_NAME: Probe\n")
-    lists = project / "pipeline-config"
-    lists.mkdir()
-    write(lists / "demo-sites.txt", "# Probe\nvorlagen/probe/site\n")
     return project
 
 
@@ -185,21 +175,14 @@ class PackageElsewhereTest(TempDirs):
     def test_daten_aus_dem_arbeitsordner(self):
         result = bash(
             'set -euo pipefail; . "$1"\n'
-            "compiled_template_path; echo\n"
-            "demo_sites\n"
-            "PIPELINE=dev load_demo_sites\n"
-            'printf "%s\\n" "${DEMO_SITES[@]}"\n',
+            "compiled_template_path; echo\n",
             self.project,
             str(self.lib),
         )
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(
-            [
-                "vorlagen/probe",
-                "vorlagen/probe/site",
-                "vorlagen/probe/site",
-            ],
+            ["vorlagen/probe"],
             result.stdout.splitlines(),
         )
 
@@ -219,7 +202,7 @@ class PackageElsewhereTest(TempDirs):
             ),
         )
 
-    def test_site_py_und_cli_des_pakets(self):
+    def test_cli_des_pakets(self):
         fake = self.base / "fake-bin"
         fake.mkdir()
         php = fake / "php"
@@ -232,9 +215,7 @@ class PackageElsewhereTest(TempDirs):
 
         result = bash(
             'set -euo pipefail; . "$1"\n'
-            "site_python() { printf 'echo\\n'; }\n"
-            "site_cli vorlagen/probe/site build dev\n"
-            'PATH="$2:$PATH" site_cli "" build dev\n',
+            'PATH="$2:$PATH" cli build dev\n',
             self.project,
             str(self.lib),
             str(fake),
@@ -243,8 +224,6 @@ class PackageElsewhereTest(TempDirs):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(
             [
-                f"{self.package}/scripts/site.py vorlagen/probe/site "
-                "build dev",
                 f"php {self.project}|{self.package}/bin/cli build dev",
             ],
             result.stdout.splitlines(),
@@ -290,21 +269,6 @@ class MissingPackageFileTest(TempDirs):
 
                     self.assert_missing(result, missing)
                     missing.write_bytes(saved)
-
-    def test_site_py_fehlt(self):
-        missing = self.package / "scripts/site.py"
-        missing.unlink()
-
-        result = bash(
-            '. "$1"\n'
-            "site_python() { printf 'echo\\n'; }\n"
-            "site_cli vorlagen/probe/site build dev || exit\n"
-            "echo weiter\n",
-            self.project,
-            str(self.lib),
-        )
-
-        self.assert_missing(result, missing)
 
     def test_slot_htaccess_fehlt(self):
         missing = (
@@ -359,7 +323,7 @@ class NoWorkdirRelativeLoadTest(unittest.TestCase):
             "source scripts/web_checks.sh",
             "  . ./scripts/x.sh",
             '.venv/bin/python scripts/site-paths.py "$1"',
-            '"$(site_python)" scripts/site.py "$site" "$@"',
+            'python3 scripts/gen-readme.py "$x"',
             'sh scripts/validate-commit-msg.sh "$1"',
             'php -S "0.0.0.0:${port}" \\\n  -t "$docroot" \\\n'
             "  scripts/php-dev-server-router.php \\\n  > log &",
@@ -373,14 +337,14 @@ class NoWorkdirRelativeLoadTest(unittest.TestCase):
         samples = [
             '. "$PACKAGE_ROOT/scripts/pipeline_output.sh"',
             '. "$(dirname "${BASH_SOURCE[0]}")/package_root.sh"',
-            'pipeline_cli python "$PIPELINE" --phase deploy '
+            'cli python "$PIPELINE" --phase deploy '
             "scripts/sftp-deploy.py",
             'cli python "$PIPELINE" --phase runtime -- \\\n'
             "  tests/ci/smtp-smoke.py --ci-ca-cert",
             'echo "bin/ci: unbekannter Testfall" >&2',
             "# . scripts/kommentar.sh",
             "require_package_file scripts/web_checks.sh",
-            'site_py="$(package_file scripts/site.py)" || return 1',
+            'tool="$(package_file scripts/publish.py)" || return 1',
             'cp -a "$template_path/build/site.yaml" "$deploy_dir/"',
         ]
         for sample in samples:

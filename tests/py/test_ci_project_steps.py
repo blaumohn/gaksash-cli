@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -594,3 +595,89 @@ class CiTestCaseSetupTest(TempTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PreviewLaufTest(TempTestCase):
+    """Preview-Lauf: Smoke-Schritte an der Testvorlage, ohne Docker."""
+
+    SMOKE_STEPS = [
+        "SMTP-Smoke",
+        "Contact-Smoke",
+        "Token-Smoke",
+        "Publish-Smoke",
+    ]
+
+    def preview_werte(self) -> dict:
+        import yaml
+
+        path = ROOT / "pipeline-config/preview.yaml"
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    def site_wege(self) -> dict:
+        werte = self.preview_werte()
+        config = self.base / "config.json"
+        vorlage = werte["app"]["TEMPLATE_PATH"]
+        config.write_text(
+            json.dumps({"values": {"TEMPLATE_PATH": vorlage}}),
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts/site-paths.py"),
+                str(config),
+            ],
+            env={**os.environ, "APP_PROJECT_ROOT": str(ROOT)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_preview_werte_der_testinstanz(self):
+        werte = self.preview_werte()
+
+        self.assertEqual("tests/vorlage", werte["app"]["TEMPLATE_PATH"])
+        self.assertEqual(
+            "tests/instanz/inhalt", werte["content"]["CONTENT_PATH"]
+        )
+
+    def test_preview_smoke_schritte(self):
+        app = self.folder("app")
+        (app / "bin").mkdir()
+        text = (ROOT / "bin/ci").read_text(encoding="utf-8").rstrip()
+        self.assertTrue(text.endswith('main "$@"'))
+        (app / "bin/ci").write_text(text[: -len('main "$@"')])
+        (app / "scripts").symlink_to(ROOT / "scripts")
+
+        result = bash(
+            f"""
+            set -euo pipefail
+            . {app}/bin/ci
+            run_step() {{ printf 'SCHRITT %s\\n' "$1"; }}
+            run_deploy_test_case_checks() {{ :; }}
+            run_post_deploy_checks "" var/deploy
+            """,
+            self.base,
+            {
+                "PIPELINE": "preview",
+                "CI_WORK_BASE": str(self.base),
+                "PIPELINE_RUN_ID": "probe",
+            },
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(
+            [f"SCHRITT {name}" for name in self.SMOKE_STEPS],
+            result.stdout.splitlines(),
+        )
+
+    def test_testvorlage_kontakt_und_token(self):
+        wege = self.site_wege()
+
+        self.assertEqual("/kontakt", wege["contact"])
+        self.assertIn("/", wege["pages"])
+        site = ROOT / "tests/vorlage/build/site.yaml"
+        text = site.read_text(encoding="utf-8")
+        self.assertIn("private_artifact:", text)

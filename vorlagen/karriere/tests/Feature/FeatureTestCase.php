@@ -30,6 +30,42 @@ abstract class FeatureTestCase extends PackageFeatureTestCase
         return VORLAGE_ROOT;
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->pinTemplateValues();
+    }
+
+    /**
+     * Die Pipeline-Dateien des Gerüsts tragen Werte der Testvorlage;
+     * die Tests dieser Vorlage setzen ihre eigenen im Test-Root.
+     */
+    private function pinTemplateValues(): void
+    {
+        $values = [
+            'TEMPLATE_PATH' => self::TEMPLATE_PATH,
+            'CONTENT_PATH' => self::TEMPLATE_PATH . '/fixtures',
+            'CONTENT_LANGS' => '"de,es"',
+            'SITE_NAME' => '"Alex B."',
+        ];
+        foreach (['dev', 'preview'] as $pipeline) {
+            $file = $this->pipelineFile($pipeline);
+            $yaml = (string) file_get_contents($file);
+            foreach ($values as $key => $value) {
+                $yaml = (string) preg_replace(
+                    '/^(\s*' . $key . ':\s*).*$/m',
+                    '${1}' . $value,
+                    $yaml,
+                    1,
+                    $count
+                );
+                self::assertSame(1, $count, $pipeline . ' ' . $key);
+            }
+            file_put_contents($file, $yaml);
+        }
+        $this->pipelineConfig()->compile('dev', 'runtime');
+    }
+
     protected function prepareTemplate(): void
     {
         $config = new ConfigValues([

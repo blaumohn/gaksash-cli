@@ -35,9 +35,8 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
 {
     private const HANDWERK = 'vorlagen/handwerk';
     private const SKIPPED = ['node_modules', '.astro', 'dist', 'tests'];
-    private const SETUP_HINT = 'einmal vorab: .venv/bin/python'
-        . ' scripts/site.py vorlagen/handwerk/demo-site setup preview'
-        . ' (cli setup, npm ci in vorlagen/handwerk)';
+    private const SETUP_HINT = 'einmal vorab: npm ci'
+        . ' in vorlagen/handwerk';
     private const LANGS = ['de', 'en'];
     private const FIELDS = 'name email telefon message';
 
@@ -73,6 +72,7 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
             'TEMPLATE_PATH' => self::HANDWERK,
             'CONTENT_PATH' => self::HANDWERK . '/fixtures',
             'CONTENT_LANGS' => '"de,en"',
+            'SITE_NAME' => '"Alex B."',
             'APP_LOG_CHANNEL' => 'file',
         ]);
         if (self::$snapshot === null) {

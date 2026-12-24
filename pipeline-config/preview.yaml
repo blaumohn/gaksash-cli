@@ -1,15 +1,15 @@
 app:
   APP_BASE_PATH: "/"
-  TEMPLATE_PATH: vorlagen/karriere
+  TEMPLATE_PATH: tests/vorlage
   TRUST_PROXY: 1
   APP_LOG_CHANNEL: stack
 
 site:
-  SITE_NAME: "Alex B."
+  SITE_NAME: "Testseite"
 
 content:
-  CONTENT_PATH: vorlagen/karriere/fixtures
-  CONTENT_LANGS: "de,es"
+  CONTENT_PATH: tests/instanz/inhalt
+  CONTENT_LANGS: "de,en"
 
 captcha:
   CAPTCHA_MAX_GET: 20

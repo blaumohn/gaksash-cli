@@ -84,6 +84,28 @@ final class TestvorlageFeatureTest extends TestCase
         );
     }
 
+    public function testMissingContentPathStopsBuildAndNamesPath(): void
+    {
+        $values = $this->project . '/pipeline-config/dev.yaml';
+        $text = file_get_contents($values);
+        self::assertIsString($text);
+        $changed = str_replace(
+            'CONTENT_PATH: inhalt',
+            'CONTENT_PATH: gibt-es-nicht',
+            $text
+        );
+        self::assertNotSame($text, $changed);
+        file_put_contents($values, $changed);
+
+        $tester = $this->build();
+
+        self::assertSame(1, $tester->getStatusCode());
+        self::assertStringContainsString(
+            $this->project . '/gibt-es-nicht',
+            $tester->getDisplay()
+        );
+    }
+
     /** @return array<string, array{string}> */
     public static function contentFiles(): array
     {
