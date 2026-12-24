@@ -60,7 +60,7 @@ variable-groups:
       meta:
         desc: "Wurzelpfad aller Inhaltsdaten"
         notes: >-
-          Unterverzeichnisnamen (z. B. lebenslauf/, blog/, home/home.yaml)
+          Unterverzeichnisnamen (z. B. profil/, blog/, home/home.yaml)
           sind Konvention der jeweiligen Vorlage, hart codiert in ihren
           Renderer-Klassen, keine hier abgebildete generische Auflösung.
           Absoluter oder relativer Pfad (relativ zu app-root).
@@ -178,7 +178,7 @@ variable-groups:
         notes: >-
           Nur relevant bei echtem SMTP-Betrieb zusammen mit
           SMTP_FROM_EMAIL.
-        example: "Lebenslauf"
+        example: "Meine Seite"
 
   sftp:
     SFTP_SERVER_DIR:

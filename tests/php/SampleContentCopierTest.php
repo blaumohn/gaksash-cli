@@ -32,7 +32,7 @@ final class SampleContentCopierTest extends TestCase
         $target = $copier->copy();
 
         self::assertSame($this->root . '/.local/content', $target);
-        self::assertFileExists($target . '/lebenslauf/daten-demo.yaml');
+        self::assertFileExists($target . '/seiten/daten-demo.yaml');
         self::assertFileExists($target . '/home/home.yaml');
     }
 
@@ -53,7 +53,7 @@ final class SampleContentCopierTest extends TestCase
     private function seedFixtures(): void
     {
         $fixtures = [
-            'lebenslauf/daten-demo.yaml' => "titel: Beispiel\n",
+            'seiten/daten-demo.yaml' => "titel: Beispiel\n",
             'home/home.yaml'             => "titel: Startseite\n",
         ];
         foreach ($fixtures as $rel => $content) {

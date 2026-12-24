@@ -24,10 +24,11 @@ Deploy und Aufgabenkanal. Beispiele: `src/resources/pipeline-config/manifest.yam
 `src/cli/php/Site/SiteBuildService.php`, `src/cli/py/deploy/`,
 `src/Http/Task/TaskRunner.php`, `src/Http/TemplateRoot.php`
 (Pfade unter src/Http/ im Paket blaumohn/gaksash-runtime). Die
-Renderer-Liste steht in der Vorlage-Datei `vorlagen/karriere/build/build-plan.yaml`. Die
-Seiten stehen in der Vorlage-Datei `vorlagen/karriere/build/site.yaml`.
+Renderer-Liste steht in der Vorlage-Datei `tests/vorlage/build/build-plan.yaml`
+(Testvorlage des Gerüsts). Die Seiten stehen in der Vorlage-Datei
+`tests/vorlage/build/site.yaml`.
 `src/Http/Routes.php` registriert daraus die Seiten und den Kontakt-Weg
-(Eintrag modules, bei der Karriere-Vorlage /contact); fest bleiben nur
+(Eintrag modules, bei der Testvorlage /kontakt); fest bleiben nur
 /captcha.png und /tasks/dispatch. Das ausführbare Gerüst nennt keine
 konkrete Vorlage und keinen Kontakt-Pfad;
 `tests/py/test_template_boundary.py` prüft beides.
@@ -36,18 +37,15 @@ konkrete Vorlage und keinen Kontakt-Pfad;
 
 Eine Vorlage bringt mit, was eine Art von Website ausmacht: Builder,
 Seiten, Schemas, Beschriftungen, Assets und Demo-Inhalte. Alle Teile
-liegen unter einer Wurzel, die TEMPLATE_PATH wählt. Mitgeliefert sind
-zwei Vorlagen:
-
-- `vorlagen/karriere/` mit Lebenslauf, Blog, Startseite und Kontakt
-  baut mit PHP-Renderern und Twig, z. B.
-  `vorlagen/karriere/php/Site/CvContentRenderer.php`,
-  `vorlagen/karriere/php/Site/BlogPostRenderer.php` und
-  `vorlagen/karriere/templates/`.
-- `vorlagen/handwerk/` mit Startseite, Leistungen, Werkstücken und
-  Kontakt eines erfundenen Schuh-Studios baut alle Seiten mit einem
-  Befehls-Builder (command) ohne Twig: `vorlagen/handwerk/build.mjs`
-  ruft Astro auf.
+liegen unter einer Wurzel, die TEMPLATE_PATH wählt. Fertige Vorlagen
+liegen in eigenen Repositories (gaksash-career-template und
+gaksash-craft-template) und importieren das Gerüst per Composer; das
+Gerüst enthält keine Vorlage für Nutzer. Es bringt nur die Testvorlage
+`tests/vorlage/` mit, an der seine Tests und seine CI laufen: Renderer
+`tests/vorlage/php/SeitenRenderer.php` und Twig-Templates unter
+`tests/vorlage/templates/`, ein Befehls-Builder (command) ohne Twig
+(`tests/vorlage/bin/notizen.php`) und ein Laufzeitmodul
+(`tests/vorlage/php/Runtime/AngebotModule.php`).
 
 Gemeinsame Teile jeder Vorlage, relativ zur Vorlagenwurzel:
 
@@ -63,26 +61,23 @@ Gemeinsame Teile jeder Vorlage, relativ zur Vorlagenwurzel:
 - optional package.json mit package-lock.json: Node-Abhängigkeiten der
   Vorlage, die das Einrichten mit npm ci installiert
 
-Beispiele: `vorlagen/handwerk/build/build-plan.yaml`,
-`vorlagen/handwerk/build/site.yaml`,
-`vorlagen/handwerk/build/contact-form.yaml`,
-`vorlagen/handwerk/build/schemas/`, `vorlagen/handwerk/fixtures/`,
-`vorlagen/handwerk/package.json`, `vorlagen/handwerk/package-lock.json`.
-Die Karriere-Vorlage hat keine package.json; sie bringt zusätzlich
-Beschriftungen in `vorlagen/karriere/build/labels.json` mit, ihr
-Demo-Inhalt liegt in `vorlagen/karriere/fixtures/`. Die folgenden
-Einzelheiten der Karriere-Vorlage stehen als Beispiel.
+Beispiele: `tests/vorlage/build/build-plan.yaml`,
+`tests/vorlage/build/site.yaml`,
+`tests/vorlage/build/contact-form.yaml`,
+`tests/vorlage/build/schemas/`, `tests/vorlage/fixtures/`. Die
+Testvorlage hat keine package.json. Die folgenden Einzelheiten stehen als
+Beispiel.
 
-Der Einstieg `vorlagen/karriere/autoload.php` registriert den Namensraum
-Vorlage\Karriere für den PHP-Baum der Vorlage; der Build-Plan bindet ihn
+Der Einstieg `tests/vorlage/autoload.php` registriert den Namensraum
+der Testvorlage für ihren PHP-Baum; der Build-Plan bindet ihn
 vor der Prüfung der Renderer-Klassen ein. CSS-Eingänge stehen als
-input/output-Liste in `vorlagen/karriere/build/assets/css/entries.json`, öffentliche
-statische Dateien in `vorlagen/karriere/build/assets/static.json`; build site kopiert
+input/output-Liste in `tests/vorlage/build/assets/css/entries.json`, öffentliche
+statische Dateien in `tests/vorlage/build/assets/static.json`; build site kopiert
 nur diese Dateien nach public/. Ein Eintrag der Liste trägt optional source:
 template (Standard, Eingang relativ zur Vorlagenwurzel) oder scaffold
 (Eingang relativ zum Asset-Ordner des Gerüsts `src/resources/assets/`). So
-bindet die Karriere-Vorlage das Gerüst-Skript
-`src/resources/assets/js/contact-keep.js` ein, ohne es zu kopieren. Das
+kann eine Vorlage das Gerüst-Skript
+`src/resources/assets/js/contact-keep.js` einbinden, ohne es zu kopieren. Das
 Skript bewahrt die Eingaben des Kontaktformulars beim Neuladen im
 sessionStorage des Tabs: Es liest die Feldnamen aus data-contact-fields am
 form[data-contact-form] (vom Gerüst gesetzt, ohne CAPTCHA-Felder) und
@@ -107,11 +102,11 @@ die CI-Geheimnisse und das Deploy-Ziel.
   in pipeline-config/<pipeline>.yaml der Projektwurzel (versioniert) und
   in .local/<pipeline>.yaml (Geheimnisse, überschreibt die Pipeline-Datei).
   Fehlt ein Pflichtwert, endet der Befehl mit „Fehlende Pflicht-Variable“
-  und dem Namen. Bis zum Schnitt ist das Repo selbst die Karriere-Instanz.
+  und dem Namen. Das Gerüst-Repo selbst führt die Testinstanz (`tests/instanz/`).
   TEMPLATE_PATH wählt für setup, build und runtime die Vorlagenwurzel:
   relativer Verzeichnispfad im App-Root außerhalb von public/, ohne
-  Standardwert; dev, preview und prod wählen die mitgelieferte Vorlage
-  explizit. CONTENT_PATH bleibt die eigenständige Wahl der Instanzdaten.
+  Standardwert; dev, preview und prod wählen die Vorlage
+  explizit (im Gerüst: `tests/vorlage/`). CONTENT_PATH bleibt die eigenständige Wahl der Instanzdaten.
   Liegt in der Vorlagenwurzel eine package.json, installiert cli setup nach
   den Node-Abhängigkeiten des App-Roots deren Abhängigkeiten mit npm ci aus
   der package-lock.json in der Vorlagenwurzel; fehlt die Lockdatei, bricht
@@ -123,21 +118,21 @@ die CI-Geheimnisse und das Deploy-Ziel.
   Installationsschritt mit Exit 1 und einer Meldung ab, die die Datei
   nennt.
   SITE_NAME (Gruppe site) ist der Anzeigename der Site, den Vorlagen zeigen;
-  die Karriere-Vorlage setzt ihn in die Kopfzeile, name_kurz bleibt Inhalt
-  der Vorlage für Lebenslauf, Fußzeile und Markdown. SITE_NAME gilt nur in
+  eine Vorlage setzt ihn z. B. in die Kopfzeile, name_kurz bleibt Inhalt
+  der Vorlage. SITE_NAME gilt nur in
   der Phase build und hat keinen Standardwert. Ein Befehls-Builder (V4)
   erhält SITE_NAME als Umgebungsvariable BUILD_SITE_NAME. dev und preview
-  tragen den Demo-Wert „Alex B.“ in den Pipeline-Dateien; prod hat im Repo
+  tragen den Wert „Testseite“ in den Pipeline-Dateien; prod hat im Repo
   keinen Wert, der Mensch setzt ihn in .local/prod.yaml, per CLI oder als
-  GitHub-Variable SITE_NAME der Umgebung (deploy.yml reicht sie in der
-  Gruppe site an bin/cd weiter). Fehlt der prod-Wert, bricht der Deploy im
+  GitHub-Variable SITE_NAME der Umgebung (der Deploy-Ablauf der Instanz
+  reicht sie in der Gruppe site an bin/cd weiter). Fehlt der prod-Wert, bricht der Deploy im
   ersten Schritt „Setup (prod)“ mit „Fehlende Pflicht-Variable: SITE_NAME“
   ab, weil die Bibliothek den Snapshot aller Phasen prüft. Bei einer
   bestehenden .local/prod.yaml bricht cli config prod init ab und lässt sie
   unverändert; cli config prod lint meldet dann den fehlenden Wert, und der
   Mensch ergänzt SITE_NAME selbst.
   Eine zweite Site im selben Repo gibt es nicht mehr: Der Wrapper für
-  Site-Werte und die Demo-Sites sind entfernt (app-844.5.62); Gerüst,
+  Site-Werte, die Demo-Sites und vorlagen/ sind entfernt; Gerüst,
   Vorlage und Instanz liegen getrennt.
   Quelle der Bibliothek pipeline-config-spec/lib (Entwicklerwerkzeug):
   `scripts/set-config-spec-repo.py` patcht im Ordner der composer.json
@@ -169,14 +164,13 @@ die CI-Geheimnisse und das Deploy-Ziel.
     Node-Abhängigkeiten der Vorlage in
     `src/cli/php/Setup/TemplateNodeDependencies.php`.
     Kopfzeile aus SITE_NAME in
-    `vorlagen/karriere/php/Site/SiteHeaderRenderer.php`, Weitergabe im Deploy
-    in `.github/workflows/deploy.yml`.
+    `tests/vorlage/php/SeitenRenderer.php`, Weitergabe im Deploy
+    durch den Deploy-Ablauf der Instanz an `bin/cd`.
     Quelle der Bibliothek in `scripts/set-config-spec-repo.py` mit
     dem Beispiel `scripts/config-spec-repos.example.json`.
   - Test: `tests/php/ConfigCompiledTest.php`, `tests/php/ConfigCommandTest.php`,
     `tests/php/PipelineCommandConfigTest.php`, `tests/php/TemplateRootTest.php`,
     `tests/php/Feature/TemplateRootFeatureTest.php`,
-    `vorlagen/karriere/tests/SiteHeaderRendererTest.php`,
     `tests/php/Setup/TemplateNodeDependenciesTest.php`,
     `tests/php/Feature/SetupTemplateNodeFeatureTest.php`,
     `tests/py/test_set_config_spec_repo.py`
@@ -229,8 +223,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     section mit lang, h1 (Titel) und p (Meldung), mit Fehlerdetails beim
     500 danach genau ein p[data-error-detail] mit dem Text der Ausnahme.
     Im HTML-Modus mit views.error_all_langs liest sie die Datei
-    var/cache/html/<error_all_langs> (Handwerk:
-    `vorlagen/handwerk/src/pages/fehler.astro`, gebaut zu fehler.html):
+    var/cache/html/<error_all_langs> (eine Vorlage mit
+    HTML-Build liefert sie als fehler.html):
     html mit lang="mul", je Sprache aus CONTENT_LANGS genau ein
     [data-error-lang="<lang>"], darin genau ein [data-error-title] und
     genau ein [data-error-message]; auf der Seite genau ein
@@ -239,8 +233,8 @@ die CI-Geheimnisse und das Deploy-Ziel.
     Sprachen und ohne Detail das Detail-Element
     (`src/Http/View/RuntimePageMarkers.php`).
     Im Twig-Weg rendert die Vorlagendatei
-    templates/error-all-langs.html.twig (Karriere:
-    `vorlagen/karriere/templates/error-all-langs.html.twig`) im
+    templates/error-all-langs.html.twig (Testvorlage:
+    `tests/vorlage/templates/error-all-langs.html.twig`) im
     Grundgerüst der Vorlage, ohne Kopf- und Fußfragment; der Titel der
     Seite verbindet die Titel aller Sprachen mit „ / “. Der HTML-Modus
     erklärt diese Seite noch nicht und nimmt die Minimalseite. Mit
@@ -257,7 +251,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
     eigenes lang); einen Standardwert wie de gibt es nicht.
   - Asset: CSS unter public/css; entsteht über bin/cli build <PIPELINE> css
     (Einstiege build:css in `package.json`, css:build in `composer.json`)
-    aus `vorlagen/karriere/build/assets/css/entries.json` (allgemein
+    aus `tests/vorlage/build/assets/css/entries.json` (allgemein
     build/assets/css/entries.json der Vorlagenwurzel), nicht über build
     site, und ist deshalb nicht Teil der Liste. bin/cli löst TEMPLATE_PATH
     der Pipeline mit App\Http\TemplateRoot auf und übergibt die
@@ -265,7 +259,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
     Skript löst selbst keine Konfiguration auf. stylelint läuft über
     bin/cli template <PIPELINE> lint-css (Einstiege lint:css) auf
     demselben Weg. Statische Dateien unter public/js kopiert build site
-    aus `vorlagen/karriere/build/assets/static.json`;
+    aus `tests/vorlage/build/assets/static.json`;
     sie liegen ebenfalls außerhalb der Liste.
   - Asset aus einem Befehl: Ein command-Eintrag des Build-Plans erklärt mit
     dem Schlüssel public Dateien und Ordner (abschließendes /), die das
@@ -283,9 +277,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
   festgehalten und geprüft.
 - Beleg:
   - Code (Schreiber): `src/cli/php/Site/BaseContentRenderer.php`,
-    `vorlagen/karriere/php/Site/BlogRendererBase.php`,
-    `vorlagen/karriere/php/Site/HomeContentRenderer.php`; Kontaktvorlage über
-    `vorlagen/karriere/php/Site/ContactContentRenderer.php`; statische Dateien über
+    `tests/vorlage/php/SeitenRenderer.php`; statische Dateien über
     `src/cli/php/Site/StaticAssetCopier.php`; public-Ausgaben eines Befehls
     über `src/cli/php/Site/CommandBuilder.php`; CSS über
     `src/cli/php/Command/BuildCommand.php` und
@@ -298,7 +290,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/Http/AppContext.php`, ausgeliefert in `src/Http/Actions/`. Twig
     rendert zur Laufzeit nur, wenn die Vorlage templates/ hat: ohne views
     Sprachauswahl, 500 und 429 sowie die Fehlerseite ohne Sprache
-    (`vorlagen/karriere/templates/error-all-langs.html.twig`) in
+    (`tests/vorlage/templates/error-all-langs.html.twig`) in
     `src/Http/View/TwigRuntimePageView.php` und im Twig-Modus Formular und
     Bestätigung in `src/Http/Contact/TwigContactView.php`.
     `src/Http/Middleware/LangMiddleware.php`, `src/Http/ErrorHandler.php`,
@@ -337,9 +329,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `tests/php/Feature/CommandBuilderFeatureTest.php`, ihr Vorliegen im
     Artefakt `tests/py/test_verify_artifact.py`.
     `tests/php/SiteHtmlCacheTest.php` prüft nur den Cache. Ende-zu-Ende-Belege:
-    `vorlagen/karriere/tests/Feature/CvFeatureTest.php`,
-    `vorlagen/karriere/tests/Feature/HomeFeatureTest.php`,
-    `vorlagen/karriere/tests/Feature/BlogFeatureTest.php`.
+    die Verbraucher-Tests unter `tests/consumer/`.
 
 ### V3 Inhalt
 
@@ -355,7 +345,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
 - Stand: gebaut
 - Beleg:
   - Code: `src/cli/php/Site/SiteValidateService.php`,
-    `src/cli/php/Site/BaseSchemaValidator.php`, `vorlagen/karriere/build/schemas/`;
+    `src/cli/php/Site/BaseSchemaValidator.php`, `tests/vorlage/build/schemas/`;
     für Befehle `src/cli/php/Site/CommandContentValidator.php`,
     `src/cli/php/Site/ContentBinding.php`,
     `src/cli/php/Site/CommandBuilder.php` und
@@ -363,8 +353,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/cli/php/Command/BuildCommand.php`.
   - Test: `tests/php/SchemaValidatorTest.php`,
     `tests/php/BaseSchemaValidatorTest.php`,
-    `vorlagen/karriere/tests/LabelsValidatorTest.php`,
-    `vorlagen/karriere/tests/Feature/CommandContentFeatureTest.php`
+    `tests/php/Feature/CommandBuilderFeatureTest.php`
 
 ### V4 Site-Definition
 
@@ -510,7 +499,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
 - Stand: fehlt als vollständige Deklaration: Renderer-Liste, Seiten und
   Beobachtungspfade (watch) deklariert; Navigationspfade noch verstreut.
 - Beleg:
-  - Code: Renderer-Liste in `vorlagen/karriere/build/build-plan.yaml` mit Schema
+  - Code: Renderer-Liste in `tests/vorlage/build/build-plan.yaml` mit Schema
     `src/resources/schemas/build-plan.schema.json`, geladen von
     `src/cli/php/Site/BuildPlan.php`; Befehle in
     `src/cli/php/Site/CommandBuilder.php`; Form und Reservierung der
@@ -524,14 +513,14 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/cli/php/Site/CssEntryTargets.php`). Pfade unter src/Http/ und die
     Schemas site, contact-form und contact-messages liegen im Paket
     blaumohn/gaksash-runtime. `src/Http/SiteDefinition.php` lädt
-    `vorlagen/karriere/build/site.yaml` mit Seiten und modules und prüft
+    `tests/vorlage/build/site.yaml` mit Seiten und modules und prüft
     sie gegen `src/resources/schemas/site.schema.json`;
     `src/Http/Routes.php` registriert daraus die Kontakt-Wege vor den
     Seiten.
-    Formularschema `vorlagen/karriere/build/contact-form.yaml` mit Schema
+    Formularschema `tests/vorlage/build/contact-form.yaml` mit Schema
     `src/resources/schemas/contact-form.schema.json`, geladen von
     `src/Http/Contact/ContactForm.php`; Blöcke messages und mail in
-    `vorlagen/karriere/contact/contact.yaml` mit Schema
+    `tests/vorlage/contact/contact.yaml` mit Schema
     `src/resources/schemas/contact-messages.schema.json`, geladen von
     `src/Http/Contact/ContactMessages.php`; beide liest Routes nur mit
     Kontakt-Eintrag. Im Build prüft sie
@@ -560,7 +549,6 @@ die CI-Geheimnisse und das Deploy-Ziel.
   - Test: `tests/php/Feature/BuildPlanFeatureTest.php`,
     `tests/php/Feature/BuildPlanWatchFeatureTest.php`,
     `tests/php/Feature/CommandBuilderFeatureTest.php`,
-    `vorlagen/karriere/tests/Feature/CommandContentFeatureTest.php`,
     `tests/php/Feature/SiteDefinitionFeatureTest.php`,
     `tests/php/Feature/PageDeliveryFeatureTest.php`,
     `tests/php/Feature/ContactRouteFeatureTest.php`,
@@ -613,19 +601,19 @@ die CI-Geheimnisse und das Deploy-Ziel.
 ## Ablauf je Vorlage
 
 Jede Vorlage durchläuft denselben Ablauf: Einrichten, Bauen, lokale
-Vorschau, Tests, CI und Deploy. Die Karriere-Site ist die Instanz des
-Repos; ihre Befehle laufen direkt über bin/cli mit den Werten der
-Pipeline (TEMPLATE_PATH ist dort vorlagen/karriere) und aus
-.local/<pipeline>.yaml. Demo-Sites im selben Repo gibt es nicht mehr
-(app-844.5.62). Getrennte Repos je Site (Stufe 3) sind nur ein Ausblick.
+Vorschau, Tests, CI und Deploy. Im Gerüst-Repo laufen die Befehle
+direkt über bin/cli mit den Werten der Pipeline (TEMPLATE_PATH ist dort
+tests/vorlage) und aus .local/<pipeline>.yaml. Das Repo enthält keine
+Vorlage für Nutzer und keine Demo-Sites; Vorlagen liegen in eigenen
+Repositories (gaksash-career-template, gaksash-craft-template).
 
 ### Einrichten
 
-- Karriere: php bin/cli setup dev
+- Gerüst: php bin/cli setup dev
 - Das Einrichten legt .venv an, installiert die Abhängigkeiten des
   Gerüsts und, wenn die Vorlage eine package.json hat, ihre
-  Node-Abhängigkeiten mit npm ci in der Vorlagenwurzel (bei der
-  Handwerk-Vorlage nach vorlagen/handwerk/node_modules). Fehlt dann
+  Node-Abhängigkeiten mit npm ci in der Vorlagenwurzel (nach
+  <Vorlagenwurzel>/node_modules). Fehlt dann
   package-lock.json, bricht das Einrichten mit einer Meldung ab, die
   die Datei nennt.
 - Beleg: `src/cli/php/Command/SetupCommand.php`,
@@ -635,7 +623,7 @@ Pipeline (TEMPLATE_PATH ist dort vorlagen/karriere) und aus
 
 ### Bauen
 
-- Karriere: php bin/cli build dev
+- Gerüst: php bin/cli build dev
 - Der Build liest den Build-Plan der gewählten Vorlage, prüft die
   Inhaltsbindungen, führt die Builder aus und kopiert die erklärten
   Dateien nach public/ (V2, V4).
@@ -646,12 +634,11 @@ Pipeline (TEMPLATE_PATH ist dort vorlagen/karriere) und aus
 
 ### Lokale Vorschau
 
-- Karriere: php bin/cli start dev
+- Gerüst: php bin/cli start dev
 - Der Dev-Server beobachtet den Ordner CONTENT_PATH rekursiv,
-  templates/ der Vorlage (*.twig), falls vorhanden (Karriere), die
+  templates/ der Vorlage (*.twig), falls vorhanden, die
   CSS-Eingänge aus build/assets/css/entries.json und die Pfade aus
-  watch im Build-Plan (php bin/cli template dev watch; Handwerk: src/,
-  build/, build.mjs und astro.config.mjs). Jede Änderung baut neu.
+  watch im Build-Plan (php bin/cli template dev watch). Jede Änderung baut neu.
   Einzelheiten stehen in V4.
 - Beleg: `src/cli/php/Command/StartCommand.php`,
   `src/cli/py/dev/dev.py`, `src/cli/py/dev/watchers/`,
@@ -662,11 +649,10 @@ Pipeline (TEMPLATE_PATH ist dort vorlagen/karriere) und aus
 
 ### Tests
 
-- Karriere: composer test (PHPUnit und pytest)
-- Die Tests der Handwerk-Vorlage mit echtem Build
-  (`vorlagen/handwerk/tests/Feature/HandwerkRuntimeFeatureTest.php`) brauchen
-  vorlagen/handwerk/node_modules aus dem Einrichten der Vorlage.
-  Fehlt der Ordner, werden sie lokal mit Grund übersprungen; mit
+- Gerüst: composer test (PHPUnit und pytest)
+- Tests einer Vorlage mit echtem Build brauchen deren node_modules aus
+  dem Einrichten der Vorlage. Fehlt der Ordner, werden sie lokal mit
+  Grund übersprungen; mit
   CI_REQUIRE_TEMPLATE_DEPS=1, das der Dev-Lauf der CI setzt, schlagen
   sie stattdessen fehl.
 - Beleg: `src/Testing/TemplateDeps.php`,
@@ -675,10 +661,10 @@ Pipeline (TEMPLATE_PATH ist dort vorlagen/karriere) und aus
 
 ### CI
 
-- Karriere: php bin/cli ci dev bzw. php bin/cli ci preview; der Runner
+- Gerüst: php bin/cli ci dev bzw. php bin/cli ci preview; der Runner
   `src/cli/py/ci/runner.py` startet `bin/ci` im Container.
-- Die CI baut und prüft die Testvorlage tests/vorlage mit dem Inhalt der
-  Testinstanz tests/instanz/inhalt (TEMPLATE_PATH und CONTENT_PATH in
+- Die CI baut und prüft die Testvorlage tests/vorlage mit ihrem Inhalt
+  tests/vorlage/fixtures (TEMPLATE_PATH und CONTENT_PATH in
   pipeline-config/dev.yaml und preview.yaml); Demo-Sites gibt es nicht
   mehr.
 - Der Dev-Lauf richtet die Instanz ein, baut sie, prüft die Grenze
@@ -699,13 +685,12 @@ Pipeline (TEMPLATE_PATH ist dort vorlagen/karriere) und aus
 
 ### Deploy
 
-- Karriere: `bin/cd` aus `.github/workflows/deploy.yml` beim Push auf
-  preview oder prod; es baut das Artefakt, prüft es und deployt atomar
+- Instanz: `bin/cd` beim Push auf preview oder prod, aus dem
+  Deploy-Ablauf der Instanz (das Gerüst deployt nicht); es baut das Artefakt, prüft es und deployt atomar
   per SFTP in Slots (V5).
 - Testvorlage: kein Befehl; deployt wird sie nur im Preview-Lauf
   (php bin/cli ci preview) auf das Testziel der CI.
-- Beleg: `bin/cd`, `.github/workflows/deploy.yml`,
-  `src/cli/py/deploy/`; Test: `tests/py/test_deploy_machine.py`,
+- Beleg: `bin/cd`, `src/cli/py/deploy/`; Test: `tests/py/test_deploy_machine.py`,
   `tests/py/test_sftp_deploy.py`
 
 ### Neue Vorlage
@@ -722,7 +707,7 @@ konkrete Vorlage nennt.
 
 ## Offen
 
-- V4: fest verdrahtete Navigationspfade in
-  `vorlagen/karriere/php/Site/SiteHeaderRenderer.php` (`$routes`).
-- V6: Aufgabennamen und Handler tragen Lebenslauf-Namen statt
-  inhaltsneutraler Namen.
+- V4: Navigationspfade stehen in den Vorlagen verstreut, nicht in der
+  Site-Definition.
+- V6: Aufgabennamen und Handler der Vorlagen sind nicht
+  inhaltsneutral benannt.

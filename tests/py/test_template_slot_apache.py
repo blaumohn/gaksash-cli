@@ -1,6 +1,6 @@
 """Gepackter App-Slot mit abweichender Vorlagenwurzel unter echtem Apache.
 
-Baut die echte Karriere-Vorlage aus einer abweichenden TEMPLATE_PATH-Wurzel,
+Baut die Testvorlage des Gerüsts aus einer abweichenden TEMPLATE_PATH-Wurzel,
 packt den Slot mit prepare_deploy_dir/verify_artifact aus
 scripts/pipeline_lib.sh und startet Apache (mod_php, .htaccess aktiv):
 ein VHost mit public/ als DocumentRoot für die Site, ein zweiter mit dem
@@ -124,7 +124,9 @@ class PackedSlotApacheTest(unittest.TestCase):
     def _prepare_app(cls):
         copy_app(cls.app)
         shutil.copytree(TEST_TEMPLATE, cls.app / TEMPLATE)
-        shutil.copytree(INSTANCE / "inhalt", cls.app / "inhalt")
+        shutil.copytree(
+            TEST_TEMPLATE / "fixtures", cls.app / "inhalt"
+        )
         for sub in ["cache/html", "cache/templates", "config", "log"]:
             (cls.app / "var" / sub).mkdir(parents=True, exist_ok=True)
 

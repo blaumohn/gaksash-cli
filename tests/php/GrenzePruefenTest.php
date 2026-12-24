@@ -17,7 +17,7 @@ final class GrenzePruefenTest extends TestCase
 {
     private const SOURCE = '/vendor/blaumohn/gaksash-runtime/src/Http';
     private const USE = "<?php\n\nuse Gaksash\\Runtime\\";
-    private const MARKED = 'vorlagen/a/tests/Feature/MarkedTest.php';
+    private const MARKED = 'tests/vorlage/tests/Feature/MarkedTest.php';
     private const MARK = '// grenze-pruefen: erlaubt AppContext, '
         . "ErrorHandler (app-844.5.58)\n";
 
@@ -50,17 +50,17 @@ final class GrenzePruefenTest extends TestCase
 
     public function testTemplateMayNamePublicClass(): void
     {
-        $this->probe('vorlagen/a/php/X.php', 'Oeffentlich');
+        $this->probe('tests/vorlage/php/X.php', 'Oeffentlich');
 
         self::assertSame(0, $this->check()->getExitCode());
     }
 
     public function testTemplateNamesInternalClass(): void
     {
-        $this->probe('vorlagen/a/php/X.php', 'Intern', 3);
+        $this->probe('tests/vorlage/php/X.php', 'Intern', 3);
 
         $this->assertViolation(
-            'vorlagen/a/php/X.php:3: Gaksash\\Runtime\\Intern: '
+            'tests/vorlage/php/X.php:3: Gaksash\\Runtime\\Intern: '
             . 'interne Klasse'
         );
     }
@@ -77,16 +77,16 @@ final class GrenzePruefenTest extends TestCase
 
     public function testTemplateTestsMayNameBuildTool(): void
     {
-        $this->probe('vorlagen/a/tests/XTest.php', 'Werkzeug');
+        $this->probe('tests/vorlage/tests/XTest.php', 'Werkzeug');
 
         self::assertSame(0, $this->check()->getExitCode());
     }
 
     public function testTemplateTestsMayNotNameInternalClass(): void
     {
-        $this->probe('vorlagen/a/tests/XTest.php', 'Intern');
+        $this->probe('tests/vorlage/tests/XTest.php', 'Intern');
 
-        $this->assertViolation('vorlagen/a/tests/XTest.php:3:');
+        $this->assertViolation('tests/vorlage/tests/XTest.php:3:');
     }
 
     public function testCliMayNameBuildTool(): void
@@ -119,17 +119,17 @@ final class GrenzePruefenTest extends TestCase
     public function testFullyQualifiedNameIsFound(): void
     {
         $this->write(
-            'vorlagen/a/php/X.php',
+            'tests/vorlage/php/X.php',
             "<?php\n\n\$x = \\Gaksash\\Runtime\\Intern::class;\n"
         );
 
-        $this->assertViolation('vorlagen/a/php/X.php:3:');
+        $this->assertViolation('tests/vorlage/php/X.php:3:');
     }
 
     public function testGroupUseIsChecked(): void
     {
         $this->write(
-            'vorlagen/a/php/X.php',
+            'tests/vorlage/php/X.php',
             "<?php\n\nuse Gaksash\\Runtime\\{Oeffentlich, Intern};\n"
         );
 
@@ -139,7 +139,7 @@ final class GrenzePruefenTest extends TestCase
     public function testGroupUseWithAliasIsChecked(): void
     {
         $this->write(
-            'vorlagen/a/php/X.php',
+            'tests/vorlage/php/X.php',
             "<?php\n\nuse Gaksash\\Runtime\\"
             . "{Oeffentlich as O, Intern as I};\n"
         );
@@ -164,7 +164,7 @@ final class GrenzePruefenTest extends TestCase
     public function testGroupUseWithAliasOfPublicClassIsGreen(): void
     {
         $this->write(
-            'vorlagen/a/php/X.php',
+            'tests/vorlage/php/X.php',
             "<?php\n\nuse Gaksash\\Runtime\\{Oeffentlich as O};\n"
         );
 
@@ -174,13 +174,13 @@ final class GrenzePruefenTest extends TestCase
     public function testNamespaceImportResolvesRelativeName(): void
     {
         $this->write(
-            'vorlagen/a/php/X.php',
+            'tests/vorlage/php/X.php',
             "<?php\n\nuse Gaksash\\Runtime;\n\n"
             . "\$x = new Runtime\\Intern();\n"
         );
 
         $this->assertViolation(
-            'vorlagen/a/php/X.php:5: Gaksash\\Runtime\\Intern: '
+            'tests/vorlage/php/X.php:5: Gaksash\\Runtime\\Intern: '
             . 'interne Klasse'
         );
     }
@@ -189,13 +189,13 @@ final class GrenzePruefenTest extends TestCase
     {
         $this->classFile('Teil/Zwei', "/**\n * @internal\n */\n");
         $this->write(
-            'vorlagen/a/php/X.php',
+            'tests/vorlage/php/X.php',
             "<?php\n\nuse Gaksash\\Runtime\\Teil as T;\n\n"
             . "\$x = new T\\Zwei();\n"
         );
 
         $this->assertViolation(
-            'vorlagen/a/php/X.php:5: Gaksash\\Runtime\\Teil\\Zwei: '
+            'tests/vorlage/php/X.php:5: Gaksash\\Runtime\\Teil\\Zwei: '
             . 'interne Klasse'
         );
     }
@@ -203,7 +203,7 @@ final class GrenzePruefenTest extends TestCase
     public function testNamespaceImportWithPublicClassIsGreen(): void
     {
         $this->write(
-            'vorlagen/a/php/X.php',
+            'tests/vorlage/php/X.php',
             "<?php\n\nuse Gaksash\\Runtime;\n\n"
             . "\$x = new Runtime\\Oeffentlich();\n"
         );
@@ -252,14 +252,14 @@ final class GrenzePruefenTest extends TestCase
     public function testNamespaceImportAfterCommaIsResolved(): void
     {
         $this->write(
-            'vorlagen/a/php/X.php',
+            'tests/vorlage/php/X.php',
             "<?php\n\nuse Psr\\Log\\LoggerInterface,\n"
             . "    Gaksash\\Runtime;\n\n"
             . "\$x = new Runtime\\Intern();\n"
         );
 
         $this->assertViolation(
-            'vorlagen/a/php/X.php:6: Gaksash\\Runtime\\Intern: '
+            'tests/vorlage/php/X.php:6: Gaksash\\Runtime\\Intern: '
             . 'interne Klasse'
         );
     }
@@ -267,14 +267,14 @@ final class GrenzePruefenTest extends TestCase
     public function testNamespaceImportAfterCommaWithAlias(): void
     {
         $this->write(
-            'vorlagen/a/php/X.php',
+            'tests/vorlage/php/X.php',
             "<?php\n\nuse Psr\\Log\\LoggerInterface as L,\n"
             . "    Gaksash\\Runtime as R;\n\n"
             . "\$x = new R\\Intern();\n"
         );
 
         $this->assertViolation(
-            'vorlagen/a/php/X.php:6: Gaksash\\Runtime\\Intern: '
+            'tests/vorlage/php/X.php:6: Gaksash\\Runtime\\Intern: '
             . 'interne Klasse'
         );
     }
@@ -315,11 +315,11 @@ final class GrenzePruefenTest extends TestCase
     public function testMarkInTemplateCodeIsIgnored(): void
     {
         $this->write(
-            'vorlagen/a/php/X.php',
+            'tests/vorlage/php/X.php',
             "<?php\n" . self::MARK . "use Gaksash\\Runtime\\Intern;\n"
         );
 
-        $this->assertViolation('vorlagen/a/php/X.php:3:');
+        $this->assertViolation('tests/vorlage/php/X.php:3:');
     }
 
     public function testMarkInStringIsIgnored(): void
@@ -336,7 +336,7 @@ final class GrenzePruefenTest extends TestCase
     public function testMentionsInCommentsAndStringsAreIgnored(): void
     {
         $this->write(
-            'vorlagen/a/php/X.php',
+            'tests/vorlage/php/X.php',
             "<?php\n// Gaksash\\Runtime\\Intern\n"
             . "\$s = 'Gaksash\\Runtime\\Intern';\n"
         );

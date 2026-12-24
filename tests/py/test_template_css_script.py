@@ -267,7 +267,7 @@ class LintCssTest(unittest.TestCase):
     def test_lint_css_checks_resolved_root(self):
         with tempfile.TemporaryDirectory() as base:
             app = make_app(base, TEMPLATE, local_yaml=LOCAL_OTHER)
-            # Die kopierte Karriere-Vorlage verstößt selbst gegen
+            # Die kopierte Testvorlage verstößt selbst gegen
             # stylelint (layer-name-pattern, no-duplicate-selectors);
             # für den sauberen Fall gilt eigenes CSS.
             css_dir = app / TEMPLATE / "build/assets/css"

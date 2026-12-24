@@ -85,7 +85,7 @@ wait_for_dev_server() {
     sleep 1
   done
   echo "[readme-dev-ux] Dev-Server antwortet nicht rechtzeitig" >&2
-  cat /tmp/lebenslauf-dev-server.log >&2 || true
+  cat /tmp/gaksash-dev-server.log >&2 || true
   return 1
 }
 

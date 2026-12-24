@@ -17,7 +17,8 @@ final class ConfigCommandTest extends TestCase
         'Fehlende Pflicht-Variable: SITE_NAME';
     private const LOCAL_PROD = '/.local/prod.yaml';
     private const INSTANCE_DIR = 'tests/instanz';
-    private const INSTANCE_SITE = 'inhalt/site/site.yaml';
+    private const INSTANCE_SITE =
+        'tests/vorlage/fixtures/site/site.yaml';
     private const DEMO_SITE_NAME = 'Testinstanz';
 
     /** @var list<string> */
@@ -138,8 +139,7 @@ final class ConfigCommandTest extends TestCase
     {
         $root = $this->tempRoot();
         $site = Yaml::parseFile(
-            $this->repoRoot() . '/' . self::INSTANCE_DIR . '/'
-                . self::INSTANCE_SITE
+            $this->repoRoot() . '/' . self::INSTANCE_SITE
         );
         self::assertSame(self::DEMO_SITE_NAME, $site['name_kurz']);
         foreach (['dev', 'preview'] as $pipeline) {

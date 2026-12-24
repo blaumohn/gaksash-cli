@@ -42,22 +42,22 @@ class ContentSftpUploadTest(unittest.TestCase):
     def test_upload_relatives_content_verzeichnis(self):
         with tempfile.TemporaryDirectory() as work_dir:
             content_path = Path(work_dir) / ".local" / "content"
-            self.write_fixture(content_path / "lebenslauf", "daten-demo.yaml")
+            self.write_fixture(content_path / "seiten", "daten-demo.yaml")
             self.write_fixture(content_path / "home", "home.yaml")
             client = self.run_upload(work_dir, str(content_path))
 
-        self.assertIn("etc/content/lebenslauf", client.ensured_dirs)
+        self.assertIn("etc/content/seiten", client.ensured_dirs)
         self.assertIn("etc/content/home", client.ensured_dirs)
-        self.assertIn(("daten-demo.yaml", "etc/content/lebenslauf/daten-demo.yaml"), client.uploads)
+        self.assertIn(("daten-demo.yaml", "etc/content/seiten/daten-demo.yaml"), client.uploads)
         self.assertIn(("home.yaml", "etc/content/home/home.yaml"), client.uploads)
 
     def test_upload_absolutes_content_verzeichnis(self):
         with tempfile.TemporaryDirectory() as work_dir:
             content_path = Path(work_dir) / "absolute-content"
-            self.write_fixture(content_path / "lebenslauf", "daten-demo.yaml")
+            self.write_fixture(content_path / "seiten", "daten-demo.yaml")
             client = self.run_upload(work_dir, str(content_path))
 
-        self.assertIn(("daten-demo.yaml", "etc/content/lebenslauf/daten-demo.yaml"), client.uploads)
+        self.assertIn(("daten-demo.yaml", "etc/content/seiten/daten-demo.yaml"), client.uploads)
 
     def run_upload(self, work_dir, content_path):
         client = FakeSftpClient()

@@ -10,7 +10,7 @@ app:
 site:
   SITE_NAME: Testinstanz
 content:
-  CONTENT_PATH: inhalt
+  CONTENT_PATH: vorlage/fixtures
   CONTENT_LANGS: "de,en"
 mail:
   MAIL_TO_EMAIL: kontakt@example.invalid

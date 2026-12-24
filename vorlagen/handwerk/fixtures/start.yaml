@@ -1,9 +1,0 @@
-# Demo-Inhalt der Startseite (erfundenes Schuh-Studio, kein echter Betrieb).
-# Schema: build/schemas/start.schema.json
-hero:
-  titel:
-    de: Neue Sohlen für alte Lieblingsschuhe
-    en: New soles for your favourite old shoes
-  text:
-    de: Wir reparieren Absätze, Nähte und Sohlen von Hand in unserer kleinen Werkstatt.
-    en: We repair heels, seams and soles by hand in our small workshop.

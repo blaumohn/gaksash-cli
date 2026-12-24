@@ -10,14 +10,14 @@ declare(strict_types=1);
  * unter vendor/blaumohn/gaksash-runtime/src/Http/ und liest ihren
  * Klassen-Docblock:
  *
- * - Vorlagen-Code (vorlagen/ außerhalb von tests/, tests/vorlage/)
+ * - Vorlagen-Code (tests/vorlage/ außerhalb von tests/vorlage/tests/)
  *   und alles übrige außerhalb der CLI: nur Klassen ohne @internal.
- * - CLI (src/cli, src/Testing, bin, scripts) und Tests der Vorlagen
- *   (Ordner tests/ je Vorlage): zusätzlich Klassen, deren Vermerk
+ * - CLI (src/cli, src/Testing, bin, scripts) und Tests der Vorlage
+ *   (Ordner tests/vorlage/tests/): zusätzlich Klassen, deren Vermerk
  *   „Nur für die CLI“ sagt (Bauwerkzeuge).
  * - Testcode der CLI (tests/php, tests/consumer): frei.
  *
- * Ausnahme dateiweise: Ein Vermerk im Kommentar einer Testdatei einer
+ * Ausnahme dateiweise: Ein Vermerk im Kommentar einer Testdatei der
  * Vorlage (grenze-pruefen: erlaubt A, B (Grund)) erlaubt interne
  * Klassen; er gilt nur dort.
  *
@@ -32,14 +32,14 @@ const RUNTIME_SOURCE = 'vendor/blaumohn/gaksash-runtime/src/Http/';
 const CLI_MARK = 'Nur für die CLI';
 
 const SCAN_FOLDERS = [
-    'src', 'tests', 'bin', 'scripts', 'public', 'vorlagen',
+    'src', 'tests', 'bin', 'scripts', 'public',
 ];
 const SKIPPED_FOLDERS = ['node_modules', 'vendor', 'var', '.git'];
 
 // Ordner, die die Bauwerkzeuge nennen dürfen.
 const CLI_FOLDERS = ['src/cli/', 'src/Testing/', 'bin/', 'scripts/'];
-// Tests der Vorlagen: wie die CLI.
-const TEMPLATE_TESTS = '#^vorlagen/[^/]+/tests/#';
+// Tests der Vorlage: wie die CLI.
+const TEMPLATE_TESTS = '#^tests/vorlage/tests/#';
 // Testcode der CLI: keine Prüfung.
 const FREE_FOLDERS = ['tests/php/', 'tests/consumer/'];
 

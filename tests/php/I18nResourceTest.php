@@ -11,7 +11,7 @@ final class I18nResourceTest extends TestCase
     public function testLabelCatalogProjectsForLanguage(): void
     {
         $resource = new LabelCatalog([
-            'cv' => ['value' => ['de' => 'Lebenslauf', 'es' => 'Currículum']],
+            'cv' => ['value' => ['de' => 'Profil', 'es' => 'Currículum']],
         ]);
 
         self::assertInstanceOf(I18nResourceInterface::class, $resource);

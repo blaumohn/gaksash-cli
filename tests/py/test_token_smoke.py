@@ -68,7 +68,7 @@ class TokenSmokeProfileTest(unittest.TestCase):
     """Profile aus den privaten Artefakten des HTML-Caches."""
 
     PATTERN = "cv-private-{profile}.{lang}.html"
-    # Cache einer Karriere-Site mit den Fixtures (Profil demo).
+    # Cache einer Site mit den Fixtures (Profil demo).
     CACHE = [
         "cv-private-demo.de.html",
         "cv-private-demo.es.html",

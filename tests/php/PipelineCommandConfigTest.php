@@ -36,7 +36,7 @@ final class PipelineCommandConfigTest extends TestCase
         self::assertSame(0, $exitCode);
         self::assertStringContainsString('pipeline=dev', $tester->getDisplay());
         self::assertStringContainsString(
-            'config=inhalt',
+            'config=vorlage/fixtures',
             $tester->getDisplay()
         );
     }
@@ -109,7 +109,7 @@ final class PipelineCommandConfigTest extends TestCase
 
     /**
      * Temp-Root mit Manifest des Gerüsts und Pipeline-Datei dev der
-     * Testinstanz (CONTENT_PATH: inhalt).
+     * Testinstanz (CONTENT_PATH: vorlage/fixtures).
      */
     private function context(): CliContext
     {

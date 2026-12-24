@@ -1,9 +1,0 @@
-{
-  "files": [
-    {
-      "source": "scaffold",
-      "input": "js/contact-keep.js",
-      "output": "public/js/contact-keep.js"
-    }
-  ]
-}

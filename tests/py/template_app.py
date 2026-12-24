@@ -1,8 +1,9 @@
 """Temporärer App-Root mit der Testvorlage des Gerüsts.
 
 Testvorlage (tests/vorlage) nur unter einer abweichenden Wurzel,
-Inhalte der Testinstanz (tests/instanz/inhalt) unter inhalt/ und deren
-Pipeline-Dateien unter pipeline-config/ (TEMPLATE_PATH dort: vorlage).
+Inhalte der Testvorlage (tests/vorlage/fixtures) unter inhalt/ und die
+Pipeline-Dateien der Testinstanz unter pipeline-config/
+(TEMPLATE_PATH dort: vorlage).
 
 Hilfsmodul für Tests, die echte Befehle (bin/cli, pipeline_lib.sh,
 Dev-Server) gegen eine per TEMPLATE_PATH gewählte Wurzel ausführen.
@@ -72,7 +73,8 @@ def make_project(base, template, local_yaml):
     """Projektwurzel ohne Code unter base/projekt.
 
     Nur Daten und Werkzeug: Vorlage unter template, var-Ordner,
-    Inhalte und pipeline-config/ der Testinstanz, .local/dev.yaml,
+    Inhalte der Testvorlage, pipeline-config/ der Testinstanz,
+    .local/dev.yaml,
     public/ mit Probedatei, postcss.config.cjs und Symlinks auf
     vendor, .venv und node_modules des Repos.
     """
@@ -130,7 +132,7 @@ def _add_data(root, template):
     """Testvorlage unter template, Inhalte und Pipeline-Dateien der
     Testinstanz und die var-Ordner."""
     shutil.copytree(TEST_TEMPLATE, root / template)
-    shutil.copytree(INSTANCE / CONTENT, root / CONTENT)
+    shutil.copytree(TEST_TEMPLATE / "fixtures", root / CONTENT)
     config = root / "pipeline-config"
     config.mkdir()
     for pipeline in PIPELINES:

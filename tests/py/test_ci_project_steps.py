@@ -105,7 +105,6 @@ class ProjectStepsTest(TempTestCase):
         labels = (
             "Grenzprüfung",
             "Tests Gerüst",
-            "Tests Vorlagen",
             "Verbraucher-Test",
         )
         for label in labels:
@@ -125,7 +124,6 @@ class ProjectStepsTest(TempTestCase):
                 "SCHRITT Grenzprüfung",
                 "SCHRITT Tests Gerüst PHP",
                 "SCHRITT Tests Gerüst Python",
-                "SCHRITT Tests Vorlagen",
                 "SCHRITT Verbraucher-Test",
                 "SCHRITT QA-Tooling-Selbsttest",
             ],
@@ -640,7 +638,7 @@ class PreviewLaufTest(TempTestCase):
 
         self.assertEqual("tests/vorlage", werte["app"]["TEMPLATE_PATH"])
         self.assertEqual(
-            "tests/instanz/inhalt", werte["content"]["CONTENT_PATH"]
+            "tests/vorlage/fixtures", werte["content"]["CONTENT_PATH"]
         )
 
     def test_preview_smoke_schritte(self):

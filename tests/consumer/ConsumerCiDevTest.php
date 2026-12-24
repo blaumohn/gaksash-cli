@@ -57,7 +57,6 @@ final class ConsumerCiDevTest extends ConsumerTestCase
             [
                 'Grenzprüfung',
                 'Tests Gerüst',
-                'Tests Vorlagen',
                 'Verbraucher-Test',
                 'QA-Tooling-Selbsttest',
             ] as $step
@@ -108,11 +107,6 @@ final class ConsumerCiDevTest extends ConsumerTestCase
         ];
         $this->writeJson($manifest, $data);
         $this->install();
-        // setup dev kopiert fixtures/ der Vorlage als Beispielinhalt.
-        (new Filesystem())->mirror(
-            $this->repoRoot() . '/tests/instanz/inhalt',
-            $this->consumer . '/' . self::TEMPLATE_PATH . '/fixtures'
-        );
         (new Filesystem())->dumpFile(
             $this->consumer . '/.gitignore',
             "/vendor/\n/node_modules/\n/.venv/\n/.local/\n/public/*\n"

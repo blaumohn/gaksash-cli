@@ -8,7 +8,7 @@ site:
   SITE_NAME: "Testseite"
 
 content:
-  CONTENT_PATH: tests/instanz/inhalt
+  CONTENT_PATH: tests/vorlage/fixtures
   CONTENT_LANGS: "de,en"
 
 captcha:
@@ -19,4 +19,4 @@ mail:
   MAIL_STDOUT: 1
 
 smtp:
-  SMTP_FROM_NAME: Lebenslauf
+  SMTP_FROM_NAME: Gaksash

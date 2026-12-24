@@ -221,7 +221,7 @@ final class SeparateRootsFeatureTest extends TestCase
             $this->project . '/' . self::TEMPLATE_PATH
         );
         $fs->mirror(
-            $this->repoRoot() . '/tests/instanz/inhalt',
+            $this->repoRoot() . '/tests/vorlage/fixtures',
             $this->project . '/inhalt'
         );
         // Der Notizen-Befehl der Testvorlage lädt vendor/autoload.php

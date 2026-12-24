@@ -12,15 +12,15 @@ require_once dirname(__DIR__, 2) . '/vorlage/autoload.php';
 /**
  * Gerüst-Tests an der Testvorlage (tests/vorlage) mit Inhalten und
  * Werten der Testinstanz (tests/instanz): Vorlage unter vorlage/,
- * Inhalte unter inhalt/ und pipeline-config/dev.yaml der Instanz im
+ * Inhalte unter vorlage/fixtures/ und pipeline-config/dev.yaml im
  * Test-Root.
  */
 abstract class FeatureTestCase extends PackageFeatureTestCase
 {
     /** Vorlagenwahl der Pipeline-Datei der Testinstanz. */
     protected const TEMPLATE_PATH = 'vorlage';
-    /** Inhaltsordner der Testinstanz im Test-Root. */
-    protected const CONTENT_PATH = 'inhalt';
+    /** Inhaltsordner der Testvorlage (fixtures/) im Test-Root. */
+    protected const CONTENT_PATH = 'vorlage/fixtures';
 
     protected function templatePath(): string
     {
@@ -46,10 +46,6 @@ abstract class FeatureTestCase extends PackageFeatureTestCase
     {
         $this->copyTemplate();
         $instance = $this->testsRoot() . '/instanz';
-        $this->copyDir(
-            $instance . '/inhalt',
-            $this->root . '/' . self::CONTENT_PATH
-        );
         $this->copyFile(
             $instance . '/dev.yaml',
             $this->pipelineFile('dev')

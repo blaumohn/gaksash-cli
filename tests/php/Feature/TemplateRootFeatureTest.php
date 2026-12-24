@@ -17,12 +17,18 @@ use Symfony\Component\Console\Tester\CommandTester;
 final class TemplateRootFeatureTest extends FeatureTestCase
 {
     private const OTHER = 'vorlagen/andere-wurzel';
+    /** Inhalt getrennt von der Vorlagenwurzel. */
+    private const CONTENT = 'inhalt';
     private const MARKER = 'MARKER-ABWEICHENDE-WURZEL';
     private const TEST_ROUTE = '/pruef-route';
 
     protected function setUp(): void
     {
         parent::setUp();
+        rename(
+            $this->root . '/' . self::CONTENT_PATH,
+            $this->root . '/' . self::CONTENT
+        );
         mkdir(dirname($this->otherRoot()), 0775, true);
         rename($this->templateRoot(), $this->otherRoot());
     }
@@ -93,7 +99,7 @@ final class TemplateRootFeatureTest extends FeatureTestCase
         $demo = $this->otherRoot() . '/fixtures/start.yaml';
         mkdir(dirname($demo), 0775, true);
         copy(
-            $this->root . '/' . self::CONTENT_PATH . '/start.yaml',
+            $this->root . '/' . self::CONTENT . '/start.yaml',
             $demo
         );
 
@@ -165,7 +171,7 @@ final class TemplateRootFeatureTest extends FeatureTestCase
     {
         return [
             'TEMPLATE_PATH' => self::OTHER,
-            'CONTENT_PATH' => self::CONTENT_PATH,
+            'CONTENT_PATH' => self::CONTENT,
         ];
     }
 

@@ -32,7 +32,7 @@ abstract class ConsumerTestCase extends TestCase
      * tests/instanz/dev.yaml; kein Standardwert.
      */
     protected const TEMPLATE_PATH = 'vorlage';
-    protected const CONTENT_PATH = 'inhalt';
+    protected const CONTENT_PATH = 'vorlage/fixtures';
     /** Werte der Testinstanz je Pipeline (Format <pipeline>.yaml). */
     protected const INSTANCE_CONFIG = 'tests/instanz/dev.yaml';
     /** Ort der versionierten Pipeline-Datei im Projekt. */
@@ -108,9 +108,10 @@ abstract class ConsumerTestCase extends TestCase
     }
 
     /**
-     * Projekt mit der Testvorlage des Gerüsts (tests/vorlage) und den
-     * Inhalten und Werten der Testinstanz (tests/instanz), die Werte als
-     * pipeline-config/dev.yaml. Das Node-Werkzeug liegt nicht im Projekt,
+     * Projekt mit der Testvorlage des Gerüsts (tests/vorlage, samt
+     * fixtures/ als Inhalt) und den Werten der Testinstanz
+     * (tests/instanz), die Werte als pipeline-config/dev.yaml. Das
+     * Node-Werkzeug liegt nicht im Projekt,
      * sondern kommt aus dem installierten Paket (install()).
      *
      * @param array<string, mixed> $data composer.json des Repos
@@ -148,10 +149,6 @@ abstract class ConsumerTestCase extends TestCase
         $fs->mirror(
             $repo . '/tests/vorlage',
             $this->consumer . '/' . self::TEMPLATE_PATH
-        );
-        $fs->mirror(
-            $repo . '/tests/instanz/inhalt',
-            $this->consumer . '/' . self::CONTENT_PATH
         );
         $this->copyInstanceConfig($this->consumer);
     }

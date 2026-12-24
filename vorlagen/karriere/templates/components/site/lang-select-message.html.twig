@@ -1,4 +1,0 @@
-<h1>{% for lang in supported_langs %}{{ translations[lang].heading }}{% if not loop.last %} / {% endif %}{% endfor %}</h1>
-{% for lang in supported_langs %}
-  <p lang="{{ lang }}">{{ translations[lang].description }}</p>
-{% endfor %}

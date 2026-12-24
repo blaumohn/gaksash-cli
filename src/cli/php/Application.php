@@ -21,7 +21,7 @@ final class Application extends SymfonyApplication
     public function __construct(
         private CliContext $context
     ) {
-        parent::__construct('lebenslauf-cli', '1.0.0');
+        parent::__construct('gaksash', '1.0.0');
         $this->registerCommands();
     }
 

@@ -1,9 +1,0 @@
-# Site-Werte der Demo-Site (erfundenes Schuh-Studio) für die Pipeline dev.
-# Aufruf: .venv/bin/python scripts/site.py vorlagen/handwerk/demo-site build dev
-#         .venv/bin/python scripts/site.py vorlagen/handwerk/demo-site start dev
-# Nur Manifest-Variablen, keine Geheimnisse: die übrigen Pflichtwerte von dev
-# stehen in pipeline-config/dev.yaml.
-TEMPLATE_PATH: vorlagen/handwerk
-SITE_NAME: Sohle und Naht Demo
-CONTENT_PATH: vorlagen/handwerk/fixtures
-CONTENT_LANGS: "de,en"

@@ -25,7 +25,6 @@ from cli.py.dev.watchers import template_root, watch_paths  # noqa: E402
 from tests.py.ports import free_port  # noqa: E402
 from tests.py.template_app import (  # noqa: E402
     CONTENT,
-    INSTANCE,
     PROBE_NAME,
     PROBE_TEXT,
     error_cases,
@@ -838,11 +837,8 @@ class ContentPreparationTest(unittest.TestCase):
             app = make_app(
                 base, TEMPLATE, LOCAL_YAML.format(content="inhalt-neu")
             )
-            # Demo-Inhalt der Vorlage: Inhalte der Testinstanz.
+            # Demo-Inhalt der Vorlage: fixtures/ der Testvorlage.
             fixtures = app / TEMPLATE / "fixtures"
-            shutil.copytree(
-                INSTANCE / CONTENT, fixtures, dirs_exist_ok=True
-            )
             subprocess.run(
                 [
                     "bash",
@@ -857,10 +853,17 @@ class ContentPreparationTest(unittest.TestCase):
                 env=app_env(app),
                 check=True,
             )
-            self.assertEqual(
-                (fixtures / "site/site.yaml").read_bytes(),
-                (app / "inhalt-neu/site/site.yaml").read_bytes(),
-            )
+            for name in (
+                "start.yaml",
+                "privat-demo.yaml",
+                "notizen.yaml",
+                "site/site.yaml",
+            ):
+                self.assertEqual(
+                    (fixtures / name).read_bytes(),
+                    (app / "inhalt-neu" / name).read_bytes(),
+                    name,
+                )
 
 
 if __name__ == "__main__":

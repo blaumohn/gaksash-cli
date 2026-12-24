@@ -78,8 +78,6 @@ run_geruest_suite() {
   run_step "Tests Gerüst PHP" composer test:php
   run_step "Tests Gerüst Python" \
     env CI_REQUIRE_TEMPLATE_DEPS=1 composer test:python
-  run_step "Tests Vorlagen" \
-    env CI_REQUIRE_TEMPLATE_DEPS=1 composer test:vorlagen
   run_step "Verbraucher-Test" composer test:consumer
   run_step "QA-Tooling-Selbsttest" package_npm run qa:tooling
 }

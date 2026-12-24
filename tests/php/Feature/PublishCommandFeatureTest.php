@@ -32,7 +32,7 @@ final class PublishCommandFeatureTest extends FeatureTestCase
         );
         $exitCode = $tester->execute([
             'pipeline'    => 'dev',
-            '--overrides' => json_encode(['CONTENT_PATH' => 'inhalt']),
+            '--overrides' => $this->contentOverrides(),
         ]);
 
         $configured = $this->pipelineConfig()->values('dev', 'runtime');
@@ -60,7 +60,7 @@ final class PublishCommandFeatureTest extends FeatureTestCase
         );
         $exitCode = $tester->execute([
             'pipeline'    => 'dev',
-            '--overrides' => json_encode(['CONTENT_PATH' => 'inhalt']),
+            '--overrides' => $this->contentOverrides(),
         ]);
 
         self::assertSame(0, $exitCode, $tester->getDisplay());
@@ -135,7 +135,7 @@ final class PublishCommandFeatureTest extends FeatureTestCase
         );
         $exitCode = $tester->execute([
             'pipeline'    => 'dev',
-            '--overrides' => json_encode(['CONTENT_PATH' => 'inhalt']),
+            '--overrides' => $this->contentOverrides(),
         ]);
         return [$exitCode, $tester->getDisplay()];
     }
@@ -211,5 +211,12 @@ final class PublishCommandFeatureTest extends FeatureTestCase
         );
         $payload['values'][$key] = $value;
         file_put_contents($path, json_encode($payload, JSON_THROW_ON_ERROR));
+    }
+
+    private function contentOverrides(): string
+    {
+        return (string) json_encode(
+            ['CONTENT_PATH' => self::CONTENT_PATH]
+        );
     }
 }

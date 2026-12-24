@@ -1,12 +1,10 @@
 <?xml version="1.0"?>
-<ruleset name="LebenslaufVorlageCodingStandard">
+<ruleset name="GaksashCodingStandard">
     <description>Projektstandard für PHP-Code.</description>
 
     <file>src</file>
     <file>tests/consumer</file>
     <file>tests/php</file>
-    <file>vorlagen/karriere/tests</file>
-    <file>vorlagen/handwerk/tests</file>
 
     <exclude-pattern type="relative">vendor/*</exclude-pattern>
     <exclude-pattern type="relative">var/*</exclude-pattern>

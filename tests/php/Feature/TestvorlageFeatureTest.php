@@ -12,7 +12,7 @@ use Symfony\Component\Filesystem\Filesystem;
 /**
  * Testvorlage des Gerüsts (tests/vorlage) mit Inhalten und Werten der
  * Testinstanz (tests/instanz). Der Code kommt aus dem Repo, die
- * Projektwurzel ist ein Temp-Ordner mit vorlage/, inhalt/ und
+ * Projektwurzel ist ein Temp-Ordner mit vorlage/ (samt fixtures/) und
  * pipeline-config/dev.yaml; der Build schreibt nichts ins Repo.
  */
 final class TestvorlageFeatureTest extends TestCase
@@ -35,10 +35,6 @@ final class TestvorlageFeatureTest extends TestCase
         $fs->mirror(
             $repo . '/tests/vorlage',
             $this->project . '/vorlage'
-        );
-        $fs->mirror(
-            $repo . '/tests/instanz/inhalt',
-            $this->project . '/inhalt'
         );
         $fs->copy(
             $repo . '/tests/instanz/dev.yaml',
@@ -72,7 +68,7 @@ final class TestvorlageFeatureTest extends TestCase
     #[DataProvider('contentFiles')]
     public function testMissingContentFileStopsBuild(string $file): void
     {
-        $path = $this->project . '/inhalt/' . $file;
+        $path = $this->project . '/vorlage/fixtures/' . $file;
         (new Filesystem())->remove($path);
 
         $tester = $this->build();
@@ -90,7 +86,7 @@ final class TestvorlageFeatureTest extends TestCase
         $text = file_get_contents($values);
         self::assertIsString($text);
         $changed = str_replace(
-            'CONTENT_PATH: inhalt',
+            'CONTENT_PATH: vorlage/fixtures',
             'CONTENT_PATH: gibt-es-nicht',
             $text
         );

@@ -32,7 +32,7 @@ final class ContactFeatureTest extends FeatureTestCase
     {
         $config = new ConfigValues([
             'CONTENT_LANGS' => 'de,en',
-            'CONTENT_PATH' => 'inhalt',
+            'CONTENT_PATH' => self::CONTENT_PATH,
             'APP_BASE_PATH' => '/',
             'SITE_NAME' => 'Testinstanz',
         ]);
@@ -48,7 +48,7 @@ final class ContactFeatureTest extends FeatureTestCase
     {
         $config = new ConfigValues([
             'CONTENT_LANGS' => ' , ',
-            'CONTENT_PATH' => 'inhalt',
+            'CONTENT_PATH' => self::CONTENT_PATH,
             'APP_BASE_PATH' => '/',
             'SITE_NAME' => 'Testinstanz',
         ]);

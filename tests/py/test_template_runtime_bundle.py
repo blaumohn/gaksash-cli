@@ -69,7 +69,7 @@ def copy_app(app):
     # Node-Werkzeug der Paketwurzel für den CSS-Build, ohne npm ci.
     (app / "node_modules").symlink_to(ROOT / "node_modules")
     shutil.copytree(ROOT / "tests/vorlage", app / TEMPLATE)
-    shutil.copytree(ROOT / "tests/instanz/inhalt", app / "inhalt")
+    shutil.copytree(ROOT / "tests/vorlage/fixtures", app / "inhalt")
     (app / "pipeline-config").mkdir()
     shutil.copy2(
         ROOT / "tests/instanz/dev.yaml",

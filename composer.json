@@ -64,8 +64,6 @@
       "Composer\\Config::disableProcessTimeout",
       "php bin/cli python dev --phase build src/cli/py/dev/dev.py -- --build"
     ],
-    "cv:build": "php bin/cli build dev cv",
-    "cv:upload": "php bin/cli build dev upload",
     "token:rotate": "php bin/cli token dev rotate",
     "captcha:cleanup": "php bin/cli captcha dev",
     "config:get": "php bin/cli config dev get",
@@ -107,11 +105,9 @@
     "qa:tooling": "npm --prefix . run qa:tooling",
     "test": [
       "@test:php",
-      "@test:vorlagen",
       "@test:python"
     ],
     "test:php": "phpunit",
-    "test:vorlagen": "sh scripts/test-vorlagen.sh",
     "test:python": ".venv/bin/python -m pytest tests/py",
     "test:consumer": [
       "Composer\\Config::disableProcessTimeout",

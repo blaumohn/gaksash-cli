@@ -37,10 +37,6 @@ final class TestvorlageRuntimeModuleFeatureTest extends TestCase
         $repo = $this->repoRoot();
         $fs = new Filesystem();
         $fs->mirror($repo . '/tests/vorlage', $this->project . '/vorlage');
-        $fs->mirror(
-            $repo . '/tests/instanz/inhalt',
-            $this->project . '/inhalt'
-        );
         $fs->copy(
             $repo . '/tests/instanz/dev.yaml',
             $this->project . '/pipeline-config/dev.yaml'
