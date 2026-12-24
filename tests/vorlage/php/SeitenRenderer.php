@@ -28,6 +28,10 @@ final class SeitenRenderer extends BaseContentRenderer
         'de' => [
             'auswahl' => 'Sprache wählen',
             'kontakt' => 'Kontakt',
+            'label-name' => 'Name',
+            'label-email' => 'E-Mail',
+            'label-message' => 'Nachricht',
+            'label-captcha' => 'Ergebnis der Aufgabe im Bild',
             'privat' => 'Nur mit Token.',
             'not-found' => 'Nicht gefunden',
             'token-invalid' => 'Token ungültig',
@@ -35,6 +39,10 @@ final class SeitenRenderer extends BaseContentRenderer
         'en' => [
             'auswahl' => 'Choose language',
             'kontakt' => 'Contact',
+            'label-name' => 'Name',
+            'label-email' => 'Email',
+            'label-message' => 'Message',
+            'label-captcha' => 'Answer to the task in the image',
             'privat' => 'Token required.',
             'not-found' => 'Not found',
             'token-invalid' => 'Invalid token',
@@ -145,7 +153,7 @@ final class SeitenRenderer extends BaseContentRenderer
                 ] + $base)
             );
         }
-        $this->writeContactTemplate($lang);
+        $this->writeContactTemplate($lang, $text);
         $output->writeln("Testvorlage gerendert ({$lang}).");
     }
 
@@ -171,8 +179,11 @@ final class SeitenRenderer extends BaseContentRenderer
         return $data;
     }
 
-    private function writeContactTemplate(string $lang): void
-    {
+    /** @param array<string, string> $text */
+    private function writeContactTemplate(
+        string $lang,
+        array $text
+    ): void {
         $path = Path::join(
             $this->rootPath,
             'var',
@@ -184,7 +195,19 @@ final class SeitenRenderer extends BaseContentRenderer
         if (!is_dir(dirname($path))) {
             mkdir(dirname($path), 0775, true);
         }
-        file_put_contents($path, "{% extends 'kontakt.html.twig' %}\n");
+        $labels = [];
+        foreach (['name', 'email', 'message', 'captcha'] as $feld) {
+            $labels[$feld] = $text["label-{$feld}"];
+        }
+        $hash = json_encode(
+            $labels,
+            JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+        );
+        file_put_contents(
+            $path,
+            "{% extends 'kontakt.html.twig' %}\n"
+            . "{% set labels = {$hash} %}\n"
+        );
     }
 
     private function contentPath(string $file): string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
+use Testvorlage\SeitenRenderer;
 
 /**
  * Verbraucher-Projekt mit setup, build und PHP-Server. Geprüft werden
@@ -108,6 +109,47 @@ abstract class ConsumerServerTestCase extends ConsumerTestCase
         );
         self::assertStringContainsString('data-kontakt', $body);
         self::assertStringContainsString('name="captcha_id"', $body);
+
+        [$status, $body] = $this->get('', "/kontakt?lang={$lang}");
+        self::assertSame(200, $status, "{$lang}: {$body}");
+        $this->assertContactLabels($lang, $body);
+    }
+
+    /**
+     * Jedes Eingabefeld des Kontaktformulars hat ein label, dessen
+     * for auf die id des Felds zeigt; der Text stammt aus den Texten
+     * der Testvorlage in der Sprache der Seite.
+     */
+    private function assertContactLabels(
+        string $lang,
+        string $body
+    ): void {
+        $texte = (new \ReflectionClassConstant(
+            SeitenRenderer::class,
+            'TEXTE'
+        ))->getValue();
+        $felder = [
+            'name' => 'label-name',
+            'email' => 'label-email',
+            'message' => 'label-message',
+            'captcha_answer' => 'label-captcha',
+        ];
+        $doc = new \DOMDocument();
+        @$doc->loadHTML('<?xml encoding="utf-8"?>' . $body);
+        $xpath = new \DOMXPath($doc);
+        foreach ($felder as $name => $textKey) {
+            $field = $xpath->query("//*[@name='{$name}']")->item(0);
+            self::assertNotNull($field, "{$lang}: Feld {$name}");
+            $id = $field->getAttribute('id');
+            self::assertNotSame('', $id, "{$lang}: id von {$name}");
+            $label = $xpath->query("//label[@for='{$id}']")->item(0);
+            self::assertNotNull($label, "{$lang}: label zu {$name}");
+            self::assertSame(
+                $texte[$lang][$textKey],
+                trim($label->textContent),
+                "{$lang}: Beschriftung von {$name}"
+            );
+        }
     }
 
     /**
