@@ -6,6 +6,12 @@
 # belong to the template repositories (see above) and to the instances
 # built on them.
 #
+# Template repositories check the public/internal boundary of the
+# runtime with
+# `php vendor/blaumohn/gaksash-cli/scripts/grenze-pruefen.php
+# --wurzel=. --lage=vorlage`
+# (optionally `--laufzeit=ORDNER`).
+#
 # ```bash
 cli ci dev
 # ```

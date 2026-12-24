@@ -24,24 +24,41 @@ declare(strict_types=1);
  * Eine unbekannte Klasse (keine Datei in vendor) ist ein Verstoß.
  * Meldung je Verstoß: Datei:Zeile, Klasse, Grund; Exit 1.
  *
+ * Lage vorlage (--lage=vorlage, für Vorlage-Repos): geprüft werden
+ * vorlage/, tests/ und scripts/. vorlage/ und scripts/ nennen nur
+ * Klassen ohne @internal; tests/ (Tests der Vorlage) dürfen zusätzlich
+ * Bauwerkzeuge nennen, und der Vermerk gilt dort.
+ *
  * Aufruf: php scripts/grenze-pruefen.php [--wurzel=ORDNER]
+ *         [--lage=cli|vorlage] [--laufzeit=ORDNER]
+ * --laufzeit: Ordner der Laufzeit (Paketwurzel mit src/Http/); Vorgabe
+ * <wurzel>/vendor/blaumohn/gaksash-runtime. Ungültige Argumente,
+ * unbekannte Lage oder fehlender Laufzeitordner: Exit 2.
  */
 
 const NAMESPACE_PREFIX = 'Gaksash\\Runtime\\';
-const RUNTIME_SOURCE = 'vendor/blaumohn/gaksash-runtime/src/Http/';
+const RUNTIME_PACKAGE = 'vendor/blaumohn/gaksash-runtime';
+const RUNTIME_HTTP = '/src/Http/';
 const CLI_MARK = 'Nur für die CLI';
-
-const SCAN_FOLDERS = [
-    'src', 'tests', 'bin', 'scripts', 'public',
-];
 const SKIPPED_FOLDERS = ['node_modules', 'vendor', 'var', '.git'];
 
-// Ordner, die die Bauwerkzeuge nennen dürfen.
-const CLI_FOLDERS = ['src/cli/', 'src/Testing/', 'bin/', 'scripts/'];
-// Tests der Vorlage: wie die CLI.
-const TEMPLATE_TESTS = '#^tests/vorlage/tests/#';
-// Testcode der CLI: keine Prüfung.
-const FREE_FOLDERS = ['tests/php/', 'tests/consumer/'];
+// Je Lage: scan = geprüfte Ordner; tools = Ordner, die die Bauwerkzeuge
+// nennen dürfen; tests = Tests der Vorlage (wie die CLI, der Vermerk
+// wirkt); free = Testcode ohne Prüfung.
+const PLACES = [
+    'cli' => [
+        'scan' => ['src', 'tests', 'bin', 'scripts', 'public'],
+        'tools' => ['src/cli/', 'src/Testing/', 'bin/', 'scripts/'],
+        'tests' => '#^tests/vorlage/tests/#',
+        'free' => ['tests/php/', 'tests/consumer/'],
+    ],
+    'vorlage' => [
+        'scan' => ['vorlage', 'tests', 'scripts'],
+        'tools' => [],
+        'tests' => '#^tests/#',
+        'free' => [],
+    ],
+];
 
 // Vermerk in einer Testdatei einer Vorlage (Kommentar), z. B.
 // „grenze-pruefen: erlaubt AppContext, ErrorHandler (app-844.5.58)“:
@@ -52,28 +69,52 @@ const ALLOW_MARK =
     '#grenze-pruefen:\s*erlaubt\s+([^()]+?)\s*\(([^)]+)\)#u';
 
 /**
- * Wurzel aus --wurzel=ORDNER (Vorgabe: Elternordner des Skripts);
- * null, wenn das Argument oder der Ordner ungültig ist.
+ * Einstellungen aus den Argumenten oder eine Fehlermeldung (Exit 2).
+ *
+ * @return array{root: string, place: array, source: string}|string
  */
-function rootFolder(array $argv): ?string
+function settings(array $argv): array|string
 {
-    $root = dirname(__DIR__);
+    $options = ['wurzel' => dirname(__DIR__), 'lage' => 'cli'];
     foreach (array_slice($argv, 1) as $argument) {
-        if (!str_starts_with($argument, '--wurzel=')) {
-            return null;
+        $known = preg_match(
+            '/^--(wurzel|lage|laufzeit)=(.*)$/s',
+            $argument,
+            $m
+        );
+        if ($known !== 1) {
+            return 'ungültiges Argument ' . $argument;
         }
-        $root = rtrim(substr($argument, strlen('--wurzel=')), '/');
+        $options[$m[1]] = $m[1] === 'lage' ? $m[2] : rtrim($m[2], '/');
     }
-    return is_dir($root) ? $root : null;
+    if (!isset(PLACES[$options['lage']])) {
+        return 'unbekannte Lage „' . $options['lage'] . '“ (erlaubt: '
+            . implode(', ', array_keys(PLACES)) . ')';
+    }
+    if (!is_dir($options['wurzel'])) {
+        return 'ungültiger Ordner ' . $options['wurzel'];
+    }
+    $explicit = isset($options['laufzeit']);
+    $runtime = $options['laufzeit']
+        ?? $options['wurzel'] . '/' . RUNTIME_PACKAGE;
+    if (($explicit || $options['lage'] === 'vorlage')
+        && !is_dir($runtime)) {
+        return 'Laufzeitordner fehlt: ' . $runtime;
+    }
+    return [
+        'root' => $options['wurzel'],
+        'place' => PLACES[$options['lage']],
+        'source' => $runtime . RUNTIME_HTTP,
+    ];
 }
 
 /**
  * @return list<string> Pfade relativ zur Wurzel, aufsteigend.
  */
-function phpFiles(string $root): array
+function phpFiles(string $root, array $place): array
 {
     $found = [];
-    foreach (SCAN_FOLDERS as $folder) {
+    foreach ($place['scan'] as $folder) {
         foreach (filesBelow($root, $folder) as $path) {
             $found[] = $path;
         }
@@ -294,11 +335,10 @@ function groupNames(array $tokens, int $index): array
 /**
  * Klassen-Docblock der Laufzeitklasse; null, wenn die Datei fehlt.
  */
-function classDocblock(string $root, string $class): ?string
+function classDocblock(string $source, string $class): ?string
 {
     $relative = substr($class, strlen(NAMESPACE_PREFIX));
-    $file = $root . '/' . RUNTIME_SOURCE
-        . str_replace('\\', '/', $relative) . '.php';
+    $file = $source . str_replace('\\', '/', $relative) . '.php';
     if (!is_file($file)) {
         return null;
     }
@@ -340,29 +380,30 @@ function isDeclaration(array $tokens, int $index): bool
  * @param list<string> $allowed Klassen aus dem Vermerk der Datei
  */
 function violation(
-    string $root,
+    array $settings,
     string $file,
     string $class,
     array $allowed
 ): ?string {
-    $docblock = classDocblock($root, $class);
+    $source = $settings['source'];
+    $place = $settings['place'];
+    $docblock = classDocblock($source, $class);
     if ($docblock === null) {
-        return isNamespace($root, $class)
+        return isNamespace($source, $class)
             ? null
-            : 'unbekannte Klasse (keine Datei unter '
-                . RUNTIME_SOURCE . ')';
+            : 'unbekannte Klasse (keine Datei unter ' . $source . ')';
     }
     if (in_array($class, $allowed, true)) {
         return null;
     }
-    if (startsWithAny($file, FREE_FOLDERS)) {
+    if (startsWithAny($file, $place['free'])) {
         return null;
     }
     if (!str_contains($docblock, '@internal')) {
         return null;
     }
     if (str_contains($docblock, CLI_MARK)) {
-        return mayUseBuildTools($file)
+        return mayUseBuildTools($place, $file)
             ? null
             : 'Bauwerkzeug der CLI (@internal, ' . CLI_MARK
                 . '), hier nicht erlaubt';
@@ -370,22 +411,20 @@ function violation(
     return 'interne Klasse (@internal) der Laufzeit';
 }
 
-function mayUseBuildTools(string $file): bool
+function mayUseBuildTools(array $place, string $file): bool
 {
-    return startsWithAny($file, CLI_FOLDERS)
-        || preg_match(TEMPLATE_TESTS, $file) === 1;
+    return startsWithAny($file, $place['tools'])
+        || preg_match($place['tests'], $file) === 1;
 }
 
 /**
  * Ein Namensraum der Laufzeit (Ordner), den ein use importiert; seine
  * Klassen prüft die Nennung mit dem Alias.
  */
-function isNamespace(string $root, string $name): bool
+function isNamespace(string $source, string $name): bool
 {
     $relative = substr($name . '\\', strlen(NAMESPACE_PREFIX));
-    return is_dir(
-        $root . '/' . RUNTIME_SOURCE . str_replace('\\', '/', $relative)
-    );
+    return is_dir($source . str_replace('\\', '/', $relative));
 }
 
 /**
@@ -394,9 +433,9 @@ function isNamespace(string $root, string $name): bool
  *
  * @return list<string> volle Klassennamen
  */
-function allowedClasses(string $file, string $code): array
+function allowedClasses(array $place, string $file, string $code): array
 {
-    if (preg_match(TEMPLATE_TESTS, $file) !== 1) {
+    if (preg_match($place['tests'], $file) !== 1) {
         return [];
     }
     $allowed = [];
@@ -431,14 +470,15 @@ function startsWithAny(string $file, array $folders): bool
 /**
  * @return list<string> Meldungen
  */
-function findViolations(string $root): array
+function findViolations(array $settings): array
 {
+    $root = $settings['root'];
     $messages = [];
-    foreach (phpFiles($root) as $file) {
+    foreach (phpFiles($root, $settings['place']) as $file) {
         $code = (string) file_get_contents($root . '/' . $file);
-        $allowed = allowedClasses($file, $code);
+        $allowed = allowedClasses($settings['place'], $file, $code);
         foreach (mentions($code) as [$class, $line]) {
-            $reason = violation($root, $file, $class, $allowed);
+            $reason = violation($settings, $file, $class, $allowed);
             if ($reason !== null) {
                 $messages[] = "$file:$line: $class: $reason";
             }
@@ -449,16 +489,17 @@ function findViolations(string $root): array
 
 function main(array $argv): int
 {
-    $root = rootFolder($argv);
-    if ($root === null) {
+    $settings = settings($argv);
+    if (is_string($settings)) {
         fwrite(
             STDERR,
-            "lint:grenze: ungültiges Argument oder Ordner "
-            . "(erwartet: [--wurzel=ORDNER] mit vorhandenem Ordner)\n"
+            'lint:grenze: ' . $settings . "\n"
+            . "(Aufruf: [--wurzel=ORDNER] [--lage=cli|vorlage] "
+            . "[--laufzeit=ORDNER])\n"
         );
         return 2;
     }
-    $messages = findViolations($root);
+    $messages = findViolations($settings);
     foreach ($messages as $message) {
         fwrite(STDERR, $message . "\n");
     }

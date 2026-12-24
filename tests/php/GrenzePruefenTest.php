@@ -344,6 +344,163 @@ final class GrenzePruefenTest extends TestCase
         self::assertSame(0, $this->check()->getExitCode());
     }
 
+    public function testVorlageFlagsInternalClassInTemplateCode(): void
+    {
+        $this->probe('vorlage/php/X.php', 'Intern', 3);
+
+        $this->assertViolation(
+            'vorlage/php/X.php:3: Gaksash\\Runtime\\Intern: '
+            . 'interne Klasse',
+            ['--lage=vorlage']
+        );
+    }
+
+    public function testVorlageAllowsPublicClass(): void
+    {
+        $this->probe('vorlage/php/X.php', 'Oeffentlich');
+
+        self::assertSame(
+            0,
+            $this->check(['--lage=vorlage'])->getExitCode()
+        );
+    }
+
+    public function testVorlageFlagsBuildTool(): void
+    {
+        $this->probe('vorlage/php/X.php', 'Werkzeug');
+
+        $this->assertViolation(
+            'vorlage/php/X.php:3: Gaksash\\Runtime\\Werkzeug: '
+            . 'Bauwerkzeug der CLI',
+            ['--lage=vorlage']
+        );
+    }
+
+    public function testVorlageFlagsInternalClassInScripts(): void
+    {
+        $this->probe('scripts/x.php', 'Werkzeug');
+
+        $this->assertViolation(
+            'scripts/x.php:3: Gaksash\\Runtime\\Werkzeug',
+            ['--lage=vorlage']
+        );
+    }
+
+    public function testVorlageMarkAllowsInternalInTests(): void
+    {
+        $this->write(
+            'tests/Feature/MarkedTest.php',
+            "<?php\n" . self::MARK
+                . "\nuse Gaksash\\Runtime\\AppContext;\n"
+        );
+        $this->classFile('AppContext', "/**\n * @internal\n */\n");
+
+        self::assertSame(
+            0,
+            $this->check(['--lage=vorlage'])->getExitCode()
+        );
+    }
+
+    public function testVorlageTestsMayNameBuildTool(): void
+    {
+        $this->probe('tests/X.php', 'Werkzeug');
+
+        self::assertSame(
+            0,
+            $this->check(['--lage=vorlage'])->getExitCode()
+        );
+    }
+
+    public function testVorlageTestsNotInternalClass(): void
+    {
+        $this->probe('tests/X.php', 'Intern', 3);
+
+        $this->assertViolation(
+            'tests/X.php:3: Gaksash\\Runtime\\Intern: interne Klasse',
+            ['--lage=vorlage']
+        );
+    }
+
+    public function testVorlageMarkOutsideTestsIgnored(): void
+    {
+        $this->write(
+            'vorlage/php/X.php',
+            "<?php\n" . self::MARK
+                . "\nuse Gaksash\\Runtime\\AppContext;\n"
+        );
+        $this->classFile('AppContext', "/**\n * @internal\n */\n");
+
+        $this->assertViolation(
+            'vorlage/php/X.php:4: Gaksash\\Runtime\\AppContext',
+            ['--lage=vorlage']
+        );
+    }
+
+    public function testVorlageReadsRuntimeFromFolder(): void
+    {
+        $runtime = $this->root . '-laufzeit';
+        $source = $runtime . '/src/Http';
+        (new Filesystem())->mkdir($source);
+        file_put_contents(
+            $source . '/Fremd.php',
+            "<?php\n\nnamespace Gaksash\\Runtime;\n\n"
+            . "/**\n * @internal\n */\nfinal class Fremd\n{\n}\n"
+        );
+        $this->probe('vorlage/php/X.php', 'Fremd', 3);
+
+        try {
+            $this->assertViolation(
+                'vorlage/php/X.php:3: Gaksash\\Runtime\\Fremd: '
+                . 'interne Klasse',
+                ['--lage=vorlage', '--laufzeit=' . $runtime]
+            );
+        } finally {
+            (new Filesystem())->remove($runtime);
+        }
+    }
+
+    public function testDefaultLocationIgnoresTemplateFolder(): void
+    {
+        $this->probe('vorlage/php/X.php', 'Intern');
+
+        self::assertSame(0, $this->check()->getExitCode());
+    }
+
+    public function testUnknownLocationAborts(): void
+    {
+        $result = $this->check(['--lage=quatsch']);
+
+        self::assertSame(2, $result->getExitCode());
+        self::assertStringContainsString(
+            'quatsch',
+            $result->getErrorOutput()
+        );
+    }
+
+    public function testMissingRuntimeFolderAborts(): void
+    {
+        $missing = $this->root . '/gibt-es-nicht';
+        $result = $this->check(['--laufzeit=' . $missing]);
+
+        self::assertSame(2, $result->getExitCode());
+        self::assertStringContainsString(
+            $missing,
+            $result->getErrorOutput()
+        );
+    }
+
+    public function testVorlageWithoutRuntimeAborts(): void
+    {
+        (new Filesystem())->remove($this->root . '/vendor');
+        $result = $this->check(['--lage=vorlage']);
+
+        self::assertSame(2, $result->getExitCode());
+        self::assertStringContainsString(
+            $this->root . '/vendor/blaumohn/gaksash-runtime',
+            $result->getErrorOutput()
+        );
+    }
+
     private function markedProbe(string $class): void
     {
         $this->write(
@@ -383,20 +540,29 @@ final class GrenzePruefenTest extends TestCase
         file_put_contents($path, $content);
     }
 
-    private function check(): Process
+    /**
+     * @param list<string> $extra weitere Argumente
+     */
+    private function check(array $extra = []): Process
     {
         $process = new Process([
             PHP_BINARY,
             dirname(__DIR__, 2) . '/scripts/grenze-pruefen.php',
             '--wurzel=' . $this->root,
+            ...$extra,
         ]);
         $process->run();
         return $process;
     }
 
-    private function assertViolation(string $expected): void
-    {
-        $result = $this->check();
+    /**
+     * @param list<string> $extra weitere Argumente
+     */
+    private function assertViolation(
+        string $expected,
+        array $extra = []
+    ): void {
+        $result = $this->check($extra);
 
         self::assertSame(1, $result->getExitCode());
         self::assertStringContainsString(
