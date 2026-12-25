@@ -48,3 +48,13 @@ cp vendor/blaumohn/gaksash-cli/src/resources/github/deploy.yml \
 # `SSH_KNOWN_HOST_LINE` (host and user may also be variables). If a
 # value the pipeline requires is missing, the deploy stops in the setup
 # step and names it.
+#
+# State under `var/state`: A follow-up deploy switches the app folder
+# and first carries over all files from the subfolders of `var/state`
+# (including deeper levels), such as `tokens` and the markers of
+# custom modules; a template does not need to declare anything. The
+# deploy log names the number of files per folder. Not carried over
+# are `var/state/locks`, files directly under `var/state`, symbolic
+# links and unfinished files (`.tmp`). An error while carrying over
+# aborts the deploy before the switch. A change between the carry-over
+# and the switch can be lost.

@@ -47,3 +47,13 @@ cp vendor/blaumohn/gaksash-cli/src/resources/github/deploy.yml \
 # `SSH_KNOWN_HOST_LINE` (Host und Benutzer auch als Variable möglich).
 # Fehlt ein Wert, den die Pipeline verlangt, bricht der Deploy im
 # Schritt Setup ab und nennt ihn.
+#
+# Zustand unter `var/state`: Ein Folge-Deploy wechselt den App-Ordner
+# und übernimmt vorher alle Dateien aus den Unterordnern von
+# `var/state` (auch aus tieferen Ebenen), etwa `tokens` und die
+# Vermerke eigener Module; eine Vorlage muss dafür nichts erklären. Das
+# Deploy-Log nennt je Ordner die Zahl der Dateien. Nicht übernommen
+# werden `var/state/locks`, Dateien direkt unter `var/state`,
+# symbolische Links und halbfertige Dateien (`.tmp`). Ein Fehler beim
+# Übernehmen bricht den Deploy vor dem Wechsel ab. Eine Änderung
+# zwischen Übernahme und Wechsel kann verloren gehen.

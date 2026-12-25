@@ -1,3 +1,4 @@
+import errno
 import importlib.util
 import json
 import stat
@@ -14,6 +15,7 @@ import requests.exceptions
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from cli.py.deploy.machine import DeployMachine  # noqa: E402
 from cli.py.deploy.slot_store import (  # noqa: E402
     HtaccessSlotFile,
     SlotStore,
@@ -111,7 +113,7 @@ class FakeClient:
         return False
 
     def listdir_attr(self, _path):
-        raise OSError("leer")
+        raise OSError(errno.ENOENT, "leer")
 
 
 class FakeTokenFile:
@@ -531,30 +533,148 @@ class SmokeCheckTest(unittest.TestCase):
         mock_run.assert_not_called()
 
 
+def machine_fake_ops():
+    path = Path(__file__).with_name("test_deploy_machine.py")
+    spec = importlib.util.spec_from_file_location("machine_fakes", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.FakeOps()
+
+
+class FileClient:
+    """Kleiner Datei-Client über einem Dict.
+
+    Pfad -> bytes oder "link"; Ordner stehen in dirs.
+    """
+
+    def __init__(self, files, dirs=(), fail=None):
+        self.files = dict(files)
+        self.dirs = set(dirs)
+        self.fail = fail or {}
+        self.written = {}
+        self.ensured = []
+
+    def _fail(self, op, path):
+        exc = self.fail.get((op, path))
+        if exc is not None:
+            raise exc
+
+    def listdir_attr(self, path):
+        self._fail("list", path)
+        if path not in self.dirs:
+            raise OSError(errno.ENOENT, "No such file")
+        names = {}
+        for name, value in self.files.items():
+            parent, _, leaf = name.rpartition("/")
+            if parent == path:
+                names[leaf] = (
+                    stat.S_IFLNK if value == "link" else stat.S_IFREG
+                )
+        for name in self.dirs:
+            parent, _, leaf = name.rpartition("/")
+            if parent == path:
+                names[leaf] = stat.S_IFDIR
+        result = []
+        for leaf, mode in names.items():
+            entry = MagicMock()
+            entry.filename = leaf
+            entry.st_mode = mode
+            result.append(entry)
+        return result
+
+    def open(self, path, _mode="r"):
+        self._fail("open", path)
+        if path not in self.files:
+            raise OSError(errno.ENOENT, "No such file")
+        return FakeTokenFile(self.files[path])
+
+    def ensure_dir(self, path):
+        self.ensured.append(path)
+
+    def put_bytes(self, path, data):
+        self._fail("put", path)
+        self.written[path] = data
+
+
 class TokenMigrationTest(unittest.TestCase):
-    def test_migrate_tokens_copies_token_files(self):
-        entry = MagicMock()
-        entry.filename = "tok-abc"
-        entry.st_mode = stat.S_IFREG
+    def migrate(self, client):
+        logs = []
+        RuntimeTokenMigrator(client, logs.append).migrate("a", "b")
+        return logs
 
-        client = MagicMock()
-        client.listdir_attr.return_value = [entry]
-        client.open.return_value = FakeTokenFile(b"token-data")
-
-        RuntimeTokenMigrator(client, lambda _: None).migrate(
-            "app-a",
-            "app-b",
+    def test_copies_state_subfolders_nested(self):
+        client = FileClient(
+            {
+                "a/var/state/tokens/demo.json": b"t",
+                "a/var/state/angebote/kundin.angenommen": b"x",
+                "a/var/state/angebote/2026/q1.angenommen": b"y",
+            },
+            dirs={
+                "a/var/state",
+                "a/var/state/tokens",
+                "a/var/state/angebote",
+                "a/var/state/angebote/2026",
+            },
         )
-
-        client.ensure_dir.assert_called_once_with("app-b/var/state/tokens")
-        client.put_bytes.assert_called_once_with(
-            "app-b/var/state/tokens/tok-abc",
-            b"token-data",
+        logs = self.migrate(client)
+        self.assertEqual(
+            client.written,
+            {
+                "b/var/state/tokens/demo.json": b"t",
+                "b/var/state/angebote/kundin.angenommen": b"x",
+                "b/var/state/angebote/2026/q1.angenommen": b"y",
+            },
         )
+        self.assertIn("b/var/state/angebote/2026", client.ensured)
+        self.assertIn("Zustand migriert: tokens: 1 Dateien", logs)
+        self.assertIn("Zustand migriert: angebote: 2 Dateien", logs)
 
-    def test_migrate_tokens_skips_missing_directory(self):
+    def test_skips_locks_links_tmp_top_files(self):
+        client = FileClient(
+            {
+                "a/var/state/ip_salt.state.json": b"s",
+                "a/var/state/locks/x.lock": b"l",
+                "a/var/state/m/ok": b"1",
+                "a/var/state/m/link": "link",
+                "a/var/state/m/f.tmp": b"2",
+                "a/var/state/m/f.tmp.123": b"3",
+            },
+            dirs={"a/var/state", "a/var/state/locks", "a/var/state/m"},
+        )
+        self.migrate(client)
+        self.assertEqual(client.written, {"b/var/state/m/ok": b"1"})
+
+    def test_empty_subfolder_is_no_error(self):
+        dirs = {"a/var/state", "a/var/state/leer"}
+        client = FileClient({}, dirs=dirs)
+        logs = self.migrate(client)
+        self.assertEqual(client.written, {})
+        self.assertEqual(logs, ["Zustand migriert: leer: 0 Dateien"])
+
+    def test_skips_link_directly_under_state(self):
+        client = FileClient(
+            {"a/var/state/link": "link"}, dirs={"a/var/state"}
+        )
+        logs = self.migrate(client)
+        self.assertEqual(client.written, {})
+        self.assertEqual(logs, [])
+
+    def test_enoent_on_write_aborts(self):
+        client = FileClient(
+            {"a/var/state/m/f": b"1"},
+            {"a/var/state", "a/var/state/m"},
+            fail={
+                ("put", "b/var/state/m/f"): OSError(errno.ENOENT, "weg")
+            },
+        )
+        with self.assertRaises(OSError):
+            self.migrate(client)
+
+    def test_skips_missing_state_directory(self):
         client = MagicMock()
-        client.listdir_attr.side_effect = OSError("No such directory")
+        client.listdir_attr.side_effect = OSError(
+            errno.ENOENT, "No such directory"
+        )
 
         RuntimeTokenMigrator(client, lambda _: None).migrate(
             "app-a",
@@ -562,6 +682,55 @@ class TokenMigrationTest(unittest.TestCase):
         )
 
         client.put_bytes.assert_not_called()
+
+    def test_vanished_file_is_skipped(self):
+        client = FileClient(
+            {"a/var/state/m/gone": b"1", "a/var/state/m/ok": b"2"},
+            dirs={"a/var/state", "a/var/state/m"},
+            fail={
+                ("open", "a/var/state/m/gone"): OSError(
+                    errno.ENOENT, "weg"
+                )
+            },
+        )
+        self.migrate(client)
+        self.assertEqual(client.written, {"b/var/state/m/ok": b"2"})
+
+    def test_other_errors_abort(self):
+        files = {"a/var/state/m/f": b"1"}
+        dirs = {"a/var/state", "a/var/state/m"}
+        cases = [
+            ("list", "a/var/state"),
+            ("list", "a/var/state/m"),
+            ("open", "a/var/state/m/f"),
+            ("put", "b/var/state/m/f"),
+        ]
+        for op, path in cases:
+            with self.subTest(op=op, path=path):
+                client = FileClient(
+                    files,
+                    dirs,
+                    fail={(op, path): OSError(errno.EACCES, "denied")},
+                )
+                with self.assertRaises(OSError):
+                    self.migrate(client)
+
+    def test_error_aborts_deploy_before_switch(self):
+        client = FileClient(
+            {},
+            {"a/var/state"},
+            fail={("list", "a/var/state"): OSError(errno.EIO, "io")},
+        )
+        migrator = RuntimeTokenMigrator(client, lambda _: None)
+        ops = machine_fake_ops()
+        ops.migrate_tokens = lambda _plan: migrator.migrate("a", "b")
+        machine = DeployMachine(ops)
+        machine.run()
+        self.assertEqual(
+            machine.current_state, DeployMachine.deploy_failed
+        )
+        self.assertNotIn("switch_swap", ops.called)
+        self.assertNotIn("switch_fresh", ops.called)
 
 
 if __name__ == "__main__":
