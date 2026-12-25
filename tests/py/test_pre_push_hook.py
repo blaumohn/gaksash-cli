@@ -5,6 +5,7 @@ sind Stubs im PATH, die Ordner, Commit und Argumente protokollieren.
 Kein Docker, kein Netz.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HOOK = ROOT / "scripts/hooks/pre-push"
+PRUEFEN = ROOT / "scripts/push-pruefen.sh"
 
 STUB = """#!/bin/sh
 printf '%s\\t%s\\t%s %s\\n' "$(pwd -P)" "$(git rev-parse HEAD)" \\
@@ -188,7 +190,7 @@ class PrePushHookTest(unittest.TestCase):
         self.assertEqual(0, ok.returncode, ok.stderr)
         self.assert_clone_removed()
         failed = self.push(
-            self.main, "b:neu", STUB_FAIL="run ci:dev"
+            self.main, "a:neu", STUB_FAIL="run ci:dev"
         )
         self.assertNotEqual(0, failed.returncode)
         self.assert_clone_removed()
@@ -233,6 +235,188 @@ class PrePushHookTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual([], self.calls())
         self.assertEqual([], self.remote_refs())
+
+    def pruefen(self, cwd, *args, **extra):
+        env = dict(self.env, **extra)
+        return subprocess.run(
+            ["sh", str(PRUEFEN), *args],
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+    def marker(self, commit):
+        return self.git_dir / "push-geprueft" / commit
+
+    def markers(self):
+        folder = self.git_dir / "push-geprueft"
+        return sorted(p.name for p in folder.glob("*"))
+
+    def test_hook_vermerk_zweiter_push(self):
+        first = self.push(self.main, "b")
+
+        self.assertEqual(0, first.returncode, first.stderr)
+        self.assert_runs_on(self.commits["b"])
+        self.assertTrue(self.marker(self.commits["b"]).is_file())
+        size = self.marker(self.commits["b"]).stat().st_size
+        self.assertEqual(0, size)
+        self.assertIn("git push wiederholen", first.stderr)
+        self.log.write_text("", encoding="utf-8")
+
+        second = self.push(self.main, "b:y")
+
+        self.assertEqual(0, second.returncode, second.stderr)
+        self.assertEqual([], self.calls())
+        self.assertNotIn("git push wiederholen", second.stderr)
+        self.assertEqual(
+            ["refs/heads/b", "refs/heads/y"], self.remote_refs()
+        )
+
+    def test_befehl_head_dann_push(self):
+        self.git(self.main, "checkout", "-q", "b")
+
+        result = self.pruefen(self.main)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assert_runs_on(self.commits["b"])
+        self.assertEqual([self.commits["b"]], self.markers())
+        self.assertEqual([], self.remote_refs())
+        self.assert_clone_removed()
+        self.log.write_text("", encoding="utf-8")
+
+        pushed = self.push(self.main, "b")
+
+        self.assertEqual(0, pushed.returncode, pushed.stderr)
+        self.assertEqual([], self.calls())
+        self.assertEqual(["refs/heads/b"], self.remote_refs())
+
+    def test_befehl_mit_ref(self):
+        result = self.pruefen(self.main, "b")
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assert_runs_on(self.commits["b"])
+        self.assertEqual([self.commits["b"]], self.markers())
+
+    def test_befehl_arbeitsbaum_vermerk(self):
+        wt = self.tmp / "wt"
+        self.git(self.main, "worktree", "add", "-q", "-b", "c", str(wt))
+
+        result = self.pruefen(wt, "b")
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual([self.commits["b"]], self.markers())
+        self.log.write_text("", encoding="utf-8")
+        again = self.pruefen(self.main, "b")
+        self.assertEqual(0, again.returncode, again.stderr)
+        self.assertEqual([], self.calls())
+        status = self.git(wt, "status", "--porcelain")
+        self.assertEqual("", status.stdout)
+
+    def test_hook_scheitert_ohne_vermerk(self):
+        failed = self.push(self.main, "b", STUB_FAIL="run ci:dev")
+
+        self.assertNotEqual(0, failed.returncode)
+        self.assertFalse(self.marker(self.commits["b"]).exists())
+        self.assertNotIn("git push wiederholen", failed.stderr)
+        self.log.write_text("", encoding="utf-8")
+
+        retry = self.push(self.main, "b")
+
+        self.assertEqual(0, retry.returncode, retry.stderr)
+        self.assert_runs_on(self.commits["b"])
+
+    def test_befehl_scheitert_ohne_vermerk(self):
+        result = self.pruefen(self.main, "b", STUB_FAIL="run ci:dev")
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual([], self.markers_or_empty())
+        self.assert_clone_removed()
+        self.log.write_text("", encoding="utf-8")
+
+        retry = self.push(self.main, "b")
+
+        self.assertEqual(0, retry.returncode, retry.stderr)
+        self.assert_runs_on(self.commits["b"])
+
+    def markers_or_empty(self):
+        if not (self.git_dir / "push-geprueft").exists():
+            return []
+        return self.markers()
+
+    def test_unbekannter_ref(self):
+        for ref in ("gibt-es-nicht", "-x", ""):
+            with self.subTest(ref=ref):
+                result = self.pruefen(self.main, ref)
+
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("unbekannter REF", result.stderr)
+                self.assertEqual([], self.calls())
+                self.assertEqual([], self.markers_or_empty())
+                self.assert_clone_removed()
+
+    def test_anderer_commit_trotz_vermerk(self):
+        self.pruefen(self.main, "a")
+        self.log.write_text("", encoding="utf-8")
+
+        result = self.push(self.main, "b")
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assert_runs_on(self.commits["b"])
+        self.assertEqual(
+            sorted(self.commits.values()), self.markers()
+        )
+
+    def test_mehrere_refs_ohne_vermerk(self):
+        self.pruefen(self.main, "b")
+        self.log.write_text("", encoding="utf-8")
+
+        result = self.push(self.main, "b:x", "a:z")
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assert_runs_on(self.commits["a"])
+        self.assertEqual(
+            ["refs/heads/x", "refs/heads/z"], self.remote_refs()
+        )
+
+    def test_composer_eintrag_ohne_zeitgrenze(self):
+        text = (ROOT / "composer.json").read_text(encoding="utf-8")
+        entry = json.loads(text)["scripts"]["push:pruefen"]
+
+        self.assertEqual(
+            [
+                "Composer\\Config::disableProcessTimeout",
+                "sh scripts/push-pruefen.sh",
+            ],
+            entry,
+        )
+
+    def test_composer_run_mit_ref(self):
+        composer = shutil.which("composer", path=os.environ["PATH"])
+        php = shutil.which("php", path=os.environ["PATH"])
+        if composer is None or php is None:
+            self.skipTest("composer oder php nicht installiert")
+        text = (ROOT / "composer.json").read_text(encoding="utf-8")
+        entry = json.loads(text)["scripts"]["push:pruefen"]
+        entry[-1] = entry[-1].replace(
+            "scripts/push-pruefen.sh", str(PRUEFEN)
+        )
+        (self.main / "composer.json").write_text(
+            json.dumps({"scripts": {"push:pruefen": entry}}),
+            encoding="utf-8",
+        )
+
+        result = subprocess.run(
+            [php, composer, "run", "push:pruefen", "--", "b"],
+            cwd=self.main,
+            env=dict(self.env, COMPOSER_HOME=str(self.tmp / "ch")),
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assert_runs_on(self.commits["b"])
+        self.assertEqual([self.commits["b"]], self.markers())
 
 
 if __name__ == "__main__":

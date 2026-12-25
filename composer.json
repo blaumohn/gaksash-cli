@@ -91,6 +91,10 @@
     ],
     "lint:phpcs": "phpcs",
     "lint:phpstan": "phpstan analyse --debug --memory-limit=512M",
+    "push:pruefen": [
+      "Composer\\Config::disableProcessTimeout",
+      "sh scripts/push-pruefen.sh"
+    ],
     "lint:grenze": "php scripts/grenze-pruefen.php",
     "lint:python": ".venv/bin/python tools/lint-python.py",
     "lint:shell": "shellcheck bin/cd bin/ci scripts/*.sh scripts/hooks/* tests/ci/readme-dev-user-flow.sh",

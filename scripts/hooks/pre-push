@@ -2,11 +2,15 @@
 # shellcheck shell=sh
 # Pre-Push-Hook: prueft den Stand, der gepusht wird, in einem
 # temporaeren Klon unter dem Git-Verzeichnis: lint:neu und die
-# lokale CI-Testmatrix.
+# lokale CI-Testmatrix. Nach gruener Pruefung legt er den Vermerk
+# push-geprueft/<Commit> im gemeinsamen Git-Verzeichnis an; ein
+# Commit mit Vermerk wird nicht erneut geprueft. Dieselben Schritte
+# ohne Push: sh scripts/push-pruefen.sh [REF]
 # Einrichtung: sh scripts/install-hooks.sh
 set -eu
 
 WORK_DIR=""
+CHECKED=0
 UPLOAD_PACK="git -c uploadpack.allowAnySHA1InWant=true upload-pack"
 
 cleanup() {
@@ -25,8 +29,15 @@ main() {
     pushed_commits >"$list"
     # Stdin gehoert git: die Befehle lesen nichts davon.
     while read -r commit ref; do
-        check_commit "$source_repo" "$commit" "$ref" </dev/null
+        check_commit "$source_repo" "$commit" "$ref" </dev/null ||
+            exit $?
     done <"$list"
+    if [ "$CHECKED" -eq 1 ]; then
+        printf '%s\n' \
+            'pre-push: Bricht die Verbindung jetzt ab,' \
+            'pre-push: git push wiederholen; er laeuft dann' \
+            'pre-push: ohne neue Pruefung durch.' >&2
+    fi
 }
 
 # Gemeinsames Git-Verzeichnis: gleich im Hauptordner und in
@@ -46,13 +57,23 @@ check_commit() {
     source_repo="$1"
     commit="$2"
     ref="$3"
+    marker="$source_repo/push-geprueft/$commit"
+    if [ -e "$marker" ]; then
+        printf 'pre-push: Commit %s (Ref %s) schon geprueft\n' \
+            "$commit" "$ref" >&2
+        return 0
+    fi
     printf 'pre-push: pruefe Commit %s (Ref %s)\n' \
         "$commit" "$ref" >&2
     clone="$WORK_DIR/klon"
     status=0
     (check_in_clone "$source_repo" "$commit" "$clone") || status=$?
     rm -rf "$clone"
-    return "$status"
+    [ "$status" -eq 0 ] || return "$status"
+    # Erst nach allen gruenen Schritten.
+    mkdir -p "$source_repo/push-geprueft" || return $?
+    : >"$marker" || return $?
+    CHECKED=1
 }
 
 # Eigene Funktion, weil set -e in einer Liste mit || nicht wirkt;
