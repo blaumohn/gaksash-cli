@@ -1,0 +1,101 @@
+# Workflow-Vorlage des Gerüsts: Deploy eines Projekts von GitHub.
+# Nach .github/workflows/deploy.yml des Projekts kopieren. Das
+# Projekt bindet blaumohn/gaksash-cli über Composer ein; die Werte
+# kommen aus der GitHub-Umgebung (preview, prod) als Variablen und
+# Secrets.
+name: Deploy
+
+on:
+  push:
+    branches:
+      - preview
+      - prod
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: PHP einrichten
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          tools: composer:v2
+
+      # Vor Node: vendor/bin/cli und die package-lock.json des Pakets
+      # müssen da sein.
+      - name: Abhängigkeiten installieren
+        run: composer install --optimize-autoloader --no-interaction
+
+      - name: Node einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: "vendor/blaumohn/gaksash-cli/\
+            package-lock.json"
+
+      - name: Playwright-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('vendor/blaumohn/gaksash-cli/package-lock.json') }}
+
+      # Der Werteblock steht in << 'EOF': Die Shell ersetzt in den
+      # Werten weder $ noch Backticks.
+      - name: Pipeline ausführen und deployen
+        shell: bash
+        env:
+          PIPELINE_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          # Von Hand gestartet gibt es kein before: erster Deploy.
+          LAST_DEPLOY_COMMIT: ${{ github.event.before || '0000000000000000000000000000000000000000' }}
+          PIPELINE: ${{ github.ref_name }}
+        run: |
+          vendor/bin/cli deploy "$PIPELINE" << 'EOF'
+          app:
+            APP_BASE_PATH: "${{ vars.APP_BASE_PATH }}"
+            APP_ROOT_URL: "${{ vars.APP_ROOT_URL }}"
+            TRUST_PROXY: "${{ vars.TRUST_PROXY }}"
+          site:
+            SITE_NAME: "${{ vars.SITE_NAME }}"
+          content:
+            CONTENT_PATH: "${{ secrets.CONTENT_PATH || vars.CONTENT_PATH }}"
+            CONTENT_LANGS: "${{ vars.CONTENT_LANGS }}"
+          captcha:
+            CAPTCHA_TTL_SECONDS: "${{ vars.CAPTCHA_TTL_SECONDS }}"
+            CAPTCHA_MAX_GET: "${{ vars.CAPTCHA_MAX_GET }}"
+          contact:
+            CONTACT_MAX_POST: "${{ vars.CONTACT_MAX_POST }}"
+          mail:
+            MAIL_TO_EMAIL: "${{ secrets.MAIL_TO_EMAIL || vars.MAIL_TO_EMAIL }}"
+          rate_limit:
+            RATE_LIMIT_WINDOW_SECONDS: "${{ vars.RATE_LIMIT_WINDOW_SECONDS }}"
+          smtp:
+            SMTP_HOST: "${{ secrets.SMTP_HOST || vars.SMTP_HOST }}"
+            SMTP_PORT: "${{ vars.SMTP_PORT }}"
+            SMTP_USER: "${{ secrets.SMTP_USER || vars.SMTP_USER }}"
+            SMTP_PASS: "${{ secrets.SMTP_PASS }}"
+            SMTP_ENCRYPTION: "${{ vars.SMTP_ENCRYPTION }}"
+            SMTP_FROM_EMAIL: "${{ secrets.SMTP_FROM_EMAIL || vars.SMTP_FROM_EMAIL }}"
+            SMTP_FROM_NAME: "${{ vars.SMTP_FROM_NAME }}"
+          sftp:
+            SFTP_SERVER_DIR: "${{ secrets.SFTP_SERVER_DIR || vars.SFTP_SERVER_DIR }}"
+            SFTP_PORT: "${{ vars.SFTP_PORT }}"
+            SFTP_HOST: "${{ secrets.SFTP_HOST || vars.SFTP_HOST }}"
+            SFTP_USER: "${{ secrets.SFTP_USER || vars.SFTP_USER }}"
+            SFTP_PASS: "${{ secrets.SFTP_PASS }}"
+            SSH_KNOWN_HOST_LINE: "${{ secrets.SSH_KNOWN_HOST_LINE || vars.SSH_KNOWN_HOST_LINE }}"
+          EOF

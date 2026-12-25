@@ -6,6 +6,7 @@ use App\Cli\Command\BuildCommand;
 use App\Cli\Command\CaptchaCommand;
 use App\Cli\Command\CiCommand;
 use App\Cli\Command\ConfigCommand;
+use App\Cli\Command\DeployCommand;
 use App\Cli\Command\IpHashCommand;
 use App\Cli\Command\PublishCommand;
 use App\Cli\Command\RuntimeCommand;
@@ -32,6 +33,7 @@ final class Application extends SymfonyApplication
         $this->addCommand(new BuildCommand($this->context));
         $this->addCommand(new TemplateCommand($this->context));
         $this->addCommand(new CiCommand($this->context));
+        $this->addCommand(new DeployCommand($this->context));
         $this->addCommand(new PythonCommand($this->context));
         $this->addCommand(new TokenCommand($this->context));
         $this->addCommand(new CaptchaCommand($this->context));

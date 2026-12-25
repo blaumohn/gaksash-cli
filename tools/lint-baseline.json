@@ -378,6 +378,9 @@
  "src/resources/ci/docker-compose.ci.yml": {
   "Zeile über 72 Zeichen": 4
  },
+ "src/resources/github/deploy.yml": {
+  "Zeile über 72 Zeichen": 9
+ },
  "src/resources/pipeline-config/manifest.yaml": {
   "Zeile über 72 Zeichen": 13
  },

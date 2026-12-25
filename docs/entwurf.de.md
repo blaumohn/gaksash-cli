@@ -124,8 +124,9 @@ die CI-Geheimnisse und das Deploy-Ziel.
   erhält SITE_NAME als Umgebungsvariable BUILD_SITE_NAME. dev und preview
   tragen den Wert „Testseite“ in den Pipeline-Dateien; prod hat im Repo
   keinen Wert, der Mensch setzt ihn in .local/prod.yaml, per CLI oder als
-  GitHub-Variable SITE_NAME der Umgebung (der Deploy-Ablauf der Instanz
-  reicht sie in der Gruppe site an bin/cd weiter). Fehlt der prod-Wert, bricht der Deploy im
+  GitHub-Variable SITE_NAME der Umgebung (die Workflow-Vorlage des
+  Gerüsts reicht sie in der Gruppe site an cli deploy weiter). Fehlt
+  der prod-Wert, bricht der Deploy im
   ersten Schritt „Setup (prod)“ mit „Fehlende Pflicht-Variable: SITE_NAME“
   ab, weil die Bibliothek den Snapshot aller Phasen prüft. Bei einer
   bestehenden .local/prod.yaml bricht cli config prod init ab und lässt sie
@@ -165,7 +166,7 @@ die CI-Geheimnisse und das Deploy-Ziel.
     `src/cli/php/Setup/TemplateNodeDependencies.php`.
     Kopfzeile aus SITE_NAME in
     `tests/vorlage/php/SeitenRenderer.php`, Weitergabe im Deploy
-    durch den Deploy-Ablauf der Instanz an `bin/cd`.
+    durch die Workflow-Vorlage des Gerüsts an `cli deploy`.
     Quelle der Bibliothek in `scripts/set-config-spec-repo.py` mit
     dem Beispiel `scripts/config-spec-repos.example.json`.
   - Test: `tests/php/ConfigCompiledTest.php`, `tests/php/ConfigCommandTest.php`,
@@ -685,13 +686,39 @@ Repositories (gaksash-career-template, gaksash-craft-template).
 
 ### Deploy
 
-- Instanz: `bin/cd` beim Push auf preview oder prod, aus dem
-  Deploy-Ablauf der Instanz (das Gerüst deployt nicht); es baut das Artefakt, prüft es und deployt atomar
-  per SFTP in Slots (V5).
-- Testvorlage: kein Befehl; deployt wird sie nur im Preview-Lauf
-  (php bin/cli ci preview) auf das Testziel der CI.
-- Beleg: `bin/cd`, `src/cli/py/deploy/`; Test: `tests/py/test_deploy_machine.py`,
-  `tests/py/test_sftp_deploy.py`
+- Befehl: `cli deploy <pipeline>` (preview oder prod) startet `bin/cd`
+  des Pakets in der Projektwurzel, mit PIPELINE und stdin, stdout und
+  stderr des Aufrufers (bin/cd prüft, ob stdin ein Terminal ist). Die
+  Werte der Pipeline kommen von stdin und landen in
+  .local/<pipeline>.yaml, LAST_DEPLOY_COMMIT und PIPELINE_RUN_ID aus der
+  Umgebung. Der Name gilt wie bei `cli ci` nur, wenn
+  pipeline-config/<name>.yaml im Projekt liegt; dev lehnt der Befehl ab
+  (kein Deploy-Ziel). Der Exit-Code ist der von bin/cd.
+- Ablauf von `bin/cd`: Gibt es seit LAST_DEPLOY_COMMIT keine Änderungen,
+  endet es mit Exit 0 und „Kein Deploy“. Sonst installiert es die
+  Abhängigkeiten mit `composer install --optimize-autoloader` (nicht mit
+  dem Composer-Skript install:ci, das nur das Gerüst hat), baut das
+  Artefakt, prüft es und deployt atomar per SFTP in Slots (V5).
+- Workflow-Vorlage: `src/resources/github/deploy.yml`. Das Projekt
+  kopiert sie nach .github/workflows/deploy.yml. Sie startet bei Push
+  auf preview und prod und von Hand (workflow_dispatch; der Lauf gilt
+  dann als erster Deploy, LAST_DEPLOY_COMMIT ist 40 Nullen), installiert
+  mit Composer vor Node, nutzt Node 24 und die package-lock.json unter
+  vendor/blaumohn/gaksash-cli/ und ruft vendor/bin/cli deploy mit dem
+  Zweignamen auf. Der Werteblock steht in `<< 'EOF'`, damit die Shell in
+  Werten weder $ noch Backticks ersetzt. Er nennt je Gruppe die
+  Variablen des Manifests, die nur aus local oder cli kommen, und
+  SITE_NAME; die GitHub-Umgebung (Name = Zweig) liefert sie als Vars und
+  Secrets.
+- Vorlage-Repos übernehmen den Workflow in einem eigenen Vorgang.
+- Testvorlage: kein Workflow; deployt wird sie nur im Preview-Lauf (php
+  bin/cli ci preview) auf das Testziel der CI.
+- Beleg: `src/cli/php/Command/DeployCommand.php`, `bin/cd`,
+  `src/resources/github/deploy.yml`, `src/cli/py/deploy/`; Test:
+  `tests/php/DeployCommandTest.php`,
+  `tests/consumer/ConsumerDeployCommandTest.php`,
+  `tests/py/test_bin_cd.py`, `tests/py/test_deploy_workflow.py`,
+  `tests/py/test_deploy_machine.py`, `tests/py/test_sftp_deploy.py`
 
 ### Neue Vorlage
 

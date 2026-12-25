@@ -38,8 +38,12 @@ main() {
   fi
 
   # Mit Dev-Paketen: Build und Deploy brauchen die CLI. Das Bündel
-  # bekommt einen eigenen vendor ohne sie (prepare_deploy_dir).
-  run_step "Abhängigkeiten installieren" composer install:ci
+  # bekommt einen eigenen vendor ohne sie (prepare_deploy_dir). Wie
+  # bin/content-vorbereiten: ohne das composer-Skript install:ci, das
+  # nur das Gerüst hat; stdin (die Werte) war schon dran.
+  run_step "Abhängigkeiten installieren" \
+    composer install --optimize-autoloader --no-interaction -q \
+    < /dev/null
 
   deploy_dir="var/deploy"
   run_pipeline "$deploy_dir"
