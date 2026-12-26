@@ -323,16 +323,27 @@ class WorkCopyTrustTest(TempTestCase):
         subprocess.run(["git", "init", "-q"], cwd=other, check=True)
         return other
 
-    def lib(self, source: Path, body: str, env=None, foreign=True):
-        """foreign: alle Ordner fremd, nur die Quelle vertraut."""
+    def lib(
+        self,
+        source: Path,
+        body: str,
+        env=None,
+        foreign=True,
+        trust_source=True,
+    ):
+        """foreign: alle Ordner fremd, nur die Quelle vertraut.
+
+        trust_source=False: auch die Quelle ist fremd."""
         if foreign:
             # Systemkonfiguration: erreicht auch den Kindprozess des
             # lokalen Klons (GIT_CONFIG_COUNT erreicht ihn nicht).
             system = self.base / "gitconfig-system"
-            system.write_text(
+            trusted = (
                 f"[safe]\n\tdirectory = {source}\n"
-                f"\tdirectory = {source}/.git\n",
-                encoding="utf-8",
+                f"\tdirectory = {source}/.git\n"
+            )
+            system.write_text(
+                trusted if trust_source else "", encoding="utf-8"
             )
             env = {
                 **FOREIGN_OWNER,
@@ -388,6 +399,42 @@ class WorkCopyTrustTest(TempTestCase):
             prepare_work_repo ci {target}
             git -C {other} ls-files
             """,
+        )
+
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("dubious ownership", result.stderr)
+
+    def test_klon_fremder_quelle(self):
+        source = self.source()
+        other = self.source_copy("fremd")
+        target = self.base / "container" / "projekt"
+
+        result = self.lib(
+            source,
+            f"""
+            prepare_work_repo ci {target}
+            git -C "$WORK_REPO_DIR" ls-files
+            echo "ENV:${{GIT_CONFIG_COUNT:-0}}"
+            git -C {other} ls-files
+            """,
+            trust_source=False,
+        )
+
+        # Der Klon gelingt; der dritte Ordner bleibt fremd.
+        self.assertIn("composer.json", result.stdout)
+        self.assertIn("ENV:1", result.stdout)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("dubious ownership", result.stderr)
+
+    def test_klon_ohne_vertrauen(self):
+        # Gegenprobe: Der Test oben belegt wirklich die Quelle.
+        source = self.source()
+        target = self.base / "container" / "projekt"
+
+        result = self.lib(
+            source,
+            f"git -c safe.directory= clone --local {source} {target}",
+            trust_source=False,
         )
 
         self.assertNotEqual(0, result.returncode)

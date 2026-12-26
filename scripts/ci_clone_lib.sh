@@ -10,9 +10,23 @@ prepare_repo_dir() {
   # Der Ordner kann im Container einem anderen Benutzer gehören
   # (tmpfs am Pfad der Projektwurzel): git braucht safe.directory.
   trust_work_repo "$dir"
-  git clone --local --no-hardlinks "$SOURCE_REPO_DIR" "$dir"
+  clone_source "$dir"
   (cd "$dir" && apply_working_state && commit_working_state)
   echo "$dir"
+}
+
+# Klon von SOURCE_REPO_DIR nach DIR. Die Quelle (/repo:ro) kann einem
+# anderen Benutzer gehören (GitHub: runner, Container: ci); git prüft
+# sie und ihr .git. Das Vertrauen gilt nur für diesen Klonbefehl und
+# den upload-pack, den er startet (-c erreicht ihn nicht); nichts davon
+# geht in die Umgebung.
+clone_source() {
+  local dir="${1:?dir fehlt}" src="$SOURCE_REPO_DIR" trust
+  printf -v trust -- '-c safe.directory=%q -c safe.directory=%q' \
+    "$src" "$src/.git"
+  git -c safe.directory="$src" -c safe.directory="$src/.git" \
+    clone --local --no-hardlinks \
+    --upload-pack "git $trust upload-pack" "$src" "$dir"
 }
 
 # Arbeitskopie für die Schritte von bin/ci: Pfad in WORK_REPO_DIR,

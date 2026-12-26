@@ -23,3 +23,9 @@ composer run push:pruefen -- REF
 # push` zu wiederholen. Scheitert ein Schritt, entsteht kein Vermerk.
 # Ein unbekannter `REF` endet mit Fehlermeldung, ohne Prüfung. Zum
 # Überspringen gibt es keinen Schalter.
+#
+# Nach dem Push auf `dev` und bei Pull Requests laufen dieselben
+# Prüfungen auch auf GitHub (`.github/workflows/tests.yml`): `lint:neu`,
+# `ci:dev` und `ci:preview` als drei getrennte Jobs. Die lokale
+# Prüfung bleibt der erste Schritt; auf GitHub scheitern dann kaum
+# noch Läufe.

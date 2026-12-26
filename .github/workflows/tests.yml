@@ -1,0 +1,57 @@
+# Die Prüfungen des Pre-Push-Hooks (scripts/hooks/pre-push, run_checks)
+# nach dem Push auf GitHub. Die lokale Prüfung bleibt der erste
+# Schritt. Getrennt vom Deploy-Workflow der Projekte
+# (src/resources/github/deploy.yml).
+name: Tests
+
+on:
+  push:
+    branches:
+      - dev
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruefen:
+    name: ${{ matrix.pruefung }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        pruefung:
+          - lint:neu
+          - ci:dev
+          - ci:preview
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: PHP einrichten
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          tools: composer:v2
+
+      - name: Node einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Abhängigkeiten installieren
+        run: composer install
+
+      - name: Einrichten
+        run: php bin/cli setup dev
+
+      - name: Prüfen
+        run: composer run ${{ matrix.pruefung }}

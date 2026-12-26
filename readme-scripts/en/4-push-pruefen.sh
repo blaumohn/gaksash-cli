@@ -23,3 +23,8 @@ composer run push:pruefen -- REF
 # push` is enough. If a step fails, no marker is created. An unknown
 # `REF` ends with an error message and no check. There is no switch to
 # skip the checks.
+#
+# After a push to `dev` and for pull requests, the same checks also run
+# on GitHub (`.github/workflows/tests.yml`): `lint:neu`, `ci:dev` and
+# `ci:preview` as three separate jobs. The local check stays the first
+# step; then hardly any runs fail on GitHub.
